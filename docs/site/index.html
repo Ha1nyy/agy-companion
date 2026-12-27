@@ -4,18 +4,23 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark light" />
-  <title>Antigravity Companion — Use ChatGPT, OpenRouter &amp; Ollama in Google Antigravity</title>
-  <meta name="description" content="Make Google Antigravity go further: use ChatGPT Codex, OpenRouter, Ollama, OpenCode Go, and Gemini API in the native picker, stretch quota with /lead-worker, and track live context, cache, and cost." />
+  <title>Antigravity Companion — Bring Your Own Model (BYOM) &amp; Subscriptions to Google Antigravity</title>
+  <meta name="description" content="Bring Your Own Model (BYOM) to Google Antigravity: add custom models and third-party AI subscriptions (ChatGPT Codex, Claude via OpenRouter, DeepSeek, Ollama Cloud, Local Ollama, OpenCode Go, and Gemini API) to the native picker alongside built-in Google models, stretch quota with /lead-worker, and track live context, cache, and cost." />
   <link rel="canonical" href="https://jacksunwei.github.io/agy-companion/" />
+  <link rel="alternate" hreflang="en" href="https://jacksunwei.github.io/agy-companion/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://jacksunwei.github.io/agy-companion/zh-CN/" />
+  <link rel="alternate" hreflang="x-default" href="https://jacksunwei.github.io/agy-companion/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Antigravity Companion" />
-  <meta property="og:title" content="Antigravity Companion — Use ChatGPT, OpenRouter &amp; Ollama in Google Antigravity" />
-  <meta property="og:description" content="Make Google Antigravity go further: use ChatGPT Codex, OpenRouter, Ollama, OpenCode Go, and Gemini API in the native picker, stretch quota with /lead-worker, and track live context, cache, and cost." />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="zh_CN" />
+  <meta property="og:title" content="Antigravity Companion — Bring Your Own Model (BYOM) &amp; Subscriptions to Google Antigravity" />
+  <meta property="og:description" content="Bring Your Own Model (BYOM) to Google Antigravity: add custom models and third-party AI subscriptions (ChatGPT Codex, Claude via OpenRouter, DeepSeek, Ollama Cloud, Local Ollama, OpenCode Go, and Gemini API) to the native picker alongside built-in Google models, stretch quota with /lead-worker, and track live context, cache, and cost." />
   <meta property="og:url" content="https://jacksunwei.github.io/agy-companion/" />
   <meta property="og:image" content="https://jacksunwei.github.io/agy-companion/assets/settings.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Antigravity Companion — Use ChatGPT, OpenRouter &amp; Ollama in Google Antigravity" />
-  <meta name="twitter:description" content="Make Google Antigravity go further: use ChatGPT Codex, OpenRouter, Ollama, OpenCode Go, and Gemini API in the native picker, stretch quota with /lead-worker, and track live context, cache, and cost." />
+  <meta name="twitter:title" content="Antigravity Companion — Bring Your Own Model (BYOM) &amp; Subscriptions to Google Antigravity" />
+  <meta name="twitter:description" content="Bring Your Own Model (BYOM) to Google Antigravity: add custom models and third-party AI subscriptions (ChatGPT Codex, Claude via OpenRouter, DeepSeek, Ollama Cloud, Local Ollama, OpenCode Go, and Gemini API) to the native picker alongside built-in Google models, stretch quota with /lead-worker, and track live context, cache, and cost." />
   <meta name="twitter:image" content="https://jacksunwei.github.io/agy-companion/assets/settings.png" />
   <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
   <link rel="preload" as="image" href="./assets/demo-poster.webp" fetchpriority="high" />
@@ -28,7 +33,7 @@
     "alternateName": "agy-companion",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "macOS, Linux, Windows",
-    "description": "Local loopback Rust plugin that makes Google Antigravity go further: adds ChatGPT Codex, OpenRouter (with Zero Data Retention), Ollama Cloud, Local Ollama, OpenCode Go, and Gemini API to the native model picker, stretches quota with /lead-worker and read-only MCP status, and tracks live context, prompt-cache hits, and cost.",
+    "description": "Local loopback Rust plugin that lets you Bring Your Own Model (BYOM) to Google Antigravity: adds ChatGPT Codex, OpenRouter (with Zero Data Retention), Ollama Cloud, Local Ollama, OpenCode Go, and Gemini API to the native model picker, stretches quota with /lead-worker and read-only MCP status, and tracks live context, prompt-cache hits, and cost.",
     "url": "https://jacksunwei.github.io/agy-companion/",
     "downloadUrl": "https://github.com/Jacksunwei/agy-companion/releases",
     "codeRepository": "https://github.com/Jacksunwei/agy-companion",
@@ -45,6 +50,14 @@
     "@context": "https://schema.org",
     "@type": "FAQPage",
     "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do I bring my own model (BYOM) or add another AI subscription to Google Antigravity?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Install Antigravity Companion with npx -y agy-companion@latest install, restart Antigravity, sign in with ChatGPT or paste your API key (OpenRouter, Ollama Cloud, OpenCode Go, Gemini API) or toggle Local Ollama on, then press Cmd+R (Ctrl+R on Linux/Windows). Built-in Google models stay signed in alongside your external models."
+        }
+      },
       {
         "@type": "Question",
         "name": "Does this replace Google AI Pro or Ultra?",
@@ -82,9 +95,11 @@
       </a>
       <nav class="nav-links" aria-label="Primary navigation">
         <a class="nav-anchor" href="#demo">Demo</a>
-        <a class="nav-anchor" href="#preview">Screenshots</a>
+        <a class="nav-anchor" href="#demos">Walkthroughs</a>
+        <a class="nav-anchor" href="#safe">Safe to Use</a>
         <a class="nav-anchor" href="#providers">Providers</a>
         <a class="nav-anchor" href="#faq">FAQ</a>
+        <a class="lang-switch" href="./zh-CN/" lang="zh-CN" hreflang="zh-CN">中文</a>
         <a class="nav-icon-link" href="https://github.com/Jacksunwei/agy-companion" rel="noopener" aria-label="GitHub" title="GitHub">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M12 0.3C5.37 0.3 0 5.67 0 12.3c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.05-.02-2.06-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.33-1.76-1.33-1.76-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.49.99.11-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6.01 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.63-5.48 5.92.43.37.81 1.1.81 2.22 0 1.6-.01 2.9-.01 3.29 0 .32.22.7.83.58C20.57 22.1 24 17.6 24 12.3 24 5.67 18.63 0.3 12 0.3z" />
@@ -102,9 +117,11 @@
     <nav id="mobile-menu" class="mobile-menu" aria-label="Mobile navigation" hidden>
       <div class="container mobile-menu-inner">
         <a href="#demo">Demo</a>
-        <a href="#preview">Screenshots</a>
+        <a href="#demos">Walkthroughs</a>
+        <a href="#safe">Safe to Use</a>
         <a href="#providers">Providers</a>
         <a href="#faq">FAQ</a>
+        <a href="./zh-CN/" lang="zh-CN" hreflang="zh-CN">中文</a>
       </div>
     </nav>
   </header>
@@ -158,67 +175,130 @@
       </div>
     </section>
 
-    <section id="preview" class="section">
-      <div class="container preview-shell" data-shot-tabs>
-        <div class="shot-tabs" role="tablist" aria-label="Product screenshots">
-          <button type="button" role="tab" id="shot-tab-picker" aria-selected="true" aria-controls="shot-panel-picker" data-shot="picker" class="shot-tab is-active">Model Picker</button>
-          <button type="button" role="tab" id="shot-tab-monitor" aria-selected="false" aria-controls="shot-panel-monitor" data-shot="monitor" class="shot-tab">Monitor</button>
-          <button type="button" role="tab" id="shot-tab-usage" aria-selected="false" aria-controls="shot-panel-usage" data-shot="usage" class="shot-tab">Usage &amp; Costs</button>
-          <button type="button" role="tab" id="shot-tab-settings" aria-selected="false" aria-controls="shot-panel-settings" data-shot="settings" class="shot-tab">Settings</button>
+    <section id="demos" class="section">
+      <div class="container demo-slideshow" data-demo-slideshow>
+        <div class="shot-tabs" role="tablist" aria-label="Feature walkthrough demos">
+          <button type="button" role="tab" id="demo-tab-0" aria-selected="true" aria-controls="demo-slide-0" data-slide-tab="0" class="shot-tab is-active">ChatGPT</button>
+          <button type="button" role="tab" id="demo-tab-1" aria-selected="false" aria-controls="demo-slide-1" data-slide-tab="1" class="shot-tab">OpenCode Go</button>
+          <button type="button" role="tab" id="demo-tab-2" aria-selected="false" aria-controls="demo-slide-2" data-slide-tab="2" class="shot-tab">Ollama Cloud</button>
+          <button type="button" role="tab" id="demo-tab-3" aria-selected="false" aria-controls="demo-slide-3" data-slide-tab="3" class="shot-tab">/lead-worker</button>
+          <button type="button" role="tab" id="demo-tab-4" aria-selected="false" aria-controls="demo-slide-4" data-slide-tab="4" class="shot-tab">Nominal Cost</button>
+          <button type="button" role="tab" id="demo-tab-5" aria-selected="false" aria-controls="demo-slide-5" data-slide-tab="5" class="shot-tab">Token Usage</button>
         </div>
 
-        <div class="preview-frame">
-          <figure id="shot-panel-picker" role="tabpanel" aria-labelledby="shot-tab-picker" class="shot-panel is-active">
-            <div class="shot-stage">
-              <img
-                src="./assets/model-picker.png"
-                width="586"
-                height="1170"
-                decoding="async"
-                alt="Google Antigravity native model picker displaying built-in Gemini and Claude models alongside AI Studio, OpenAI Codex, Ollama Cloud, and OpenRouter models"
-              />
-            </div>
-            <figcaption class="caption">External subscriptions appear directly beside built-in Google AI models.</figcaption>
+        <div class="demo-slide-frame">
+          <figure id="demo-slide-0" role="tabpanel" aria-labelledby="demo-tab-0" class="demo-slide" data-slide-title="Sign in with ChatGPT" data-slide-desc="One-click OAuth, live limits, and Codex models in your picker.">
+            <img
+              src="https://gist.githubusercontent.com/Jacksunwei/5e0ef92a5aebfdec922aaa49573536eb/raw/c00aa482e9cf5ab7ce9bcdf1034ecc6f3fd95637/demo-1-chatgpt.webp"
+              width="1080"
+              height="660"
+              loading="lazy"
+              decoding="async"
+              alt="Animated demo: signing in with ChatGPT (OpenAI Codex) via browser OAuth, reloading Antigravity with Command+R, and unlocking Codex models in the native model picker"
+            />
           </figure>
-          <figure id="shot-panel-monitor" role="tabpanel" aria-labelledby="shot-tab-monitor" class="shot-panel" hidden>
-            <div class="shot-stage">
-              <img
-                src="./assets/monitor.png"
-                width="840"
-                height="1480"
-                fetchpriority="low"
-                decoding="async"
-                alt="Antigravity Companion Monitor tab displaying context window occupancy bar, provider usage limits, prompt cache hit strip, and sub-agent rollup"
-              />
-            </div>
-            <figcaption class="caption">Live context window fill, provider &amp; OpenCode Go limits, call health dots, and main + sub-agent rollups.</figcaption>
+          <figure id="demo-slide-1" role="tabpanel" aria-labelledby="demo-tab-1" class="demo-slide" hidden data-slide-title="Connect OpenCode Go" data-slide-desc="Paste your API key for the live catalog and rolling limits.">
+            <img
+              src="https://gist.githubusercontent.com/Jacksunwei/5e0ef92a5aebfdec922aaa49573536eb/raw/c00aa482e9cf5ab7ce9bcdf1034ecc6f3fd95637/demo-2-opencode-go.webp"
+              width="1080"
+              height="660"
+              loading="lazy"
+              fetchpriority="low"
+              decoding="async"
+              alt="Animated demo: connecting an OpenCode Go API key in Settings, verifying 5h/weekly/monthly usage limits, reloading Antigravity with Command+R, and unlocking OpenCode Go models in the native model picker"
+            />
           </figure>
-          <figure id="shot-panel-usage" role="tabpanel" aria-labelledby="shot-tab-usage" class="shot-panel" hidden>
-            <div class="shot-stage">
-              <img
-                src="./assets/usage.png"
-                width="840"
-                height="1480"
-                fetchpriority="low"
-                decoding="async"
-                alt="Antigravity Companion Usage tab showing 7-day stacked cost chart, cache savings, and per-model breakdown"
-              />
-            </div>
-            <figcaption class="caption">Today, 7-day, and 30-day spend, token totals, and cache savings.</figcaption>
+          <figure id="demo-slide-2" role="tabpanel" aria-labelledby="demo-tab-2" class="demo-slide" hidden data-slide-title="Connect Ollama Cloud" data-slide-desc="Paste your API key to unlock 4 curated models and live balance.">
+            <img
+              src="https://gist.githubusercontent.com/Jacksunwei/5e0ef92a5aebfdec922aaa49573536eb/raw/c00aa482e9cf5ab7ce9bcdf1034ecc6f3fd95637/demo-3-ollama.webp"
+              width="1080"
+              height="660"
+              loading="lazy"
+              fetchpriority="low"
+              decoding="async"
+              alt="Animated demo: connecting an Ollama Cloud API key in Settings, viewing balance and 4 default enabled models, reloading Antigravity with Command+R, and unlocking all 4 Ollama Cloud models in the native model picker"
+            />
           </figure>
-          <figure id="shot-panel-settings" role="tabpanel" aria-labelledby="shot-tab-settings" class="shot-panel" hidden>
-            <div class="shot-stage">
-              <img
-                src="./assets/settings.png"
-                width="840"
-                height="1480"
-                fetchpriority="low"
-                decoding="async"
-                alt="Antigravity Companion Settings tab showing ChatGPT, Ollama Cloud, Local Ollama, OpenRouter, OpenCode Go, and Gemini API cards with quota bars"
-              />
-            </div>
-            <figcaption class="caption">One-click OAuth, API keys, live quota bars, and model toggles.</figcaption>
+          <figure id="demo-slide-3" role="tabpanel" aria-labelledby="demo-tab-3" class="demo-slide" hidden data-slide-title="Delegate with /lead-worker" data-slide-desc="Check live quotas and spawn parallel UI &amp; backend Worker sessions.">
+            <img
+              src="https://gist.githubusercontent.com/Jacksunwei/5e0ef92a5aebfdec922aaa49573536eb/raw/d71d7f5dab18822b23a11baeec9f7a94dc22ffea/demo-4-lead-worker.webp"
+              width="1080"
+              height="660"
+              loading="lazy"
+              fetchpriority="low"
+              decoding="async"
+              alt="Animated demo: running the /lead-worker skill to check live provider quotas, assign UI and backend tasks to cost-effective models, and spawn two persistent Worker sessions in the sidebar"
+            />
           </figure>
+          <figure id="demo-slide-4" role="tabpanel" aria-labelledby="demo-tab-4" class="demo-slide" hidden data-slide-title="Track nominal cost in Usage" data-slide-desc="7d / 30d nominal cost, cache savings, and Provider / Project / Model breakdowns.">
+            <img
+              src="https://gist.githubusercontent.com/Jacksunwei/5e0ef92a5aebfdec922aaa49573536eb/raw/e199c82e952dc4a1a3bfa036d663d05992373d2b/demo-5-usage.webp"
+              width="1080"
+              height="660"
+              loading="lazy"
+              fetchpriority="low"
+              decoding="async"
+              alt="Animated demo: opening the Usage tab to inspect 7-day and 30-day nominal cost, cache savings, and Provider, Project, and Model breakdowns with highlighted cards"
+            />
+          </figure>
+          <figure id="demo-slide-5" role="tabpanel" aria-labelledby="demo-tab-5" class="demo-slide" hidden data-slide-title="Inspect token usage &amp; cache hits" data-slide-desc="7d / 30d token volume, prompt-cache hit rate, and per-model breakdown.">
+            <img
+              src="https://gist.githubusercontent.com/Jacksunwei/5e0ef92a5aebfdec922aaa49573536eb/raw/e199c82e952dc4a1a3bfa036d663d05992373d2b/demo-6-tokens.webp"
+              width="1080"
+              height="660"
+              loading="lazy"
+              fetchpriority="low"
+              decoding="async"
+              alt="Animated demo: switching to Token usage inside the Usage tab to inspect 7-day and 30-day token volume, 89% cache hits, and per-model token breakdown"
+            />
+          </figure>
+
+          <div class="demo-slide-bar">
+            <div class="demo-slide-caption">
+              <h3 data-slide-caption-title>Sign in with ChatGPT</h3>
+              <p data-slide-caption-desc>One-click OAuth, live limits, and Codex models in your picker.</p>
+            </div>
+            <div class="demo-slide-nav">
+              <button type="button" class="slide-btn" data-slide-prev aria-label="Previous demo">‹</button>
+              <span class="slide-counter" data-slide-counter aria-live="polite">1 / 6</span>
+              <button type="button" class="slide-btn" data-slide-next aria-label="Next demo">›</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="safe" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Built for Antigravity, Safe to Use</h2>
+          <span class="section-note">Strict plugin contract · Zero backend extraction</span>
+        </div>
+
+        <div class="safe-grid">
+          <article class="provider-card">
+            <div class="provider-top">
+              <h3>Strictly validated plugin</h3>
+              <span class="provider-auth provider-auth-ok">Strict</span>
+            </div>
+            <p>Passes <code>agy plugin validate --strict</code> and integrates cleanly through Antigravity’s native plugin contract.</p>
+          </article>
+
+          <article class="provider-card">
+            <div class="provider-top">
+              <h3>Subscriptions in, never out</h3>
+              <span class="provider-auth">One-way</span>
+            </div>
+            <p>Routes your own accounts into Antigravity’s picker. It never exposes or relays Google Antigravity’s backend to external tools.</p>
+          </article>
+
+          <article class="provider-card">
+            <div class="provider-top">
+              <h3>ToS-safe by direction</h3>
+              <span class="provider-auth provider-auth-ok">Compliant</span>
+            </div>
+            <p>Built-in models stay strictly inside Antigravity — avoiding the reverse-proxy pattern that triggers Google Antigravity ToS bans.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -286,6 +366,14 @@
             </div>
             <p>Enhances existing Antigravity models with live context fill, cache hits, sub-agent rollups, and 30-day costs.</p>
           </article>
+
+          <article class="provider-card">
+            <div class="provider-top">
+              <h3><code>/lead-worker</code> &amp; MCP</h3>
+              <span class="provider-auth provider-auth-ok">Bundled</span>
+            </div>
+            <p>Read-only <code>provider_status</code> MCP checks live quotas and balances before dispatching parallel Worker sessions.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -294,6 +382,10 @@
       <div class="container faq-narrow">
         <h2>FAQ</h2>
         <div class="faq-list">
+          <details>
+            <summary>How do I bring my own model (BYOM) or add another AI subscription to Google Antigravity?</summary>
+            <p>Install Antigravity Companion with <code>npx -y agy-companion@latest install</code>, restart Antigravity, sign in with ChatGPT or paste your API key (OpenRouter, Ollama Cloud, OpenCode Go, Gemini API) or toggle Local Ollama on, then press <code>⌘R</code> (<code>Ctrl+R</code> on Linux/Windows). See the full <a href="./guides/add-custom-models.html">Add Custom Models &amp; Subscriptions guide</a>.</p>
+          </details>
           <details>
             <summary>Does this replace Google AI Pro or Ultra?</summary>
             <p>No. Built-in Google Antigravity models stay untouched; external providers appear alongside them, and built-in usage appears in Monitor and Usage automatically.</p>
@@ -315,6 +407,8 @@
     <div class="container footer-grid">
       <div class="footer-meta">
         <span>Antigravity Companion · Apache-2.0</span>
+        <span aria-hidden="true">·</span>
+        <a href="./guides/add-custom-models.html">Guides</a>
         <span aria-hidden="true">·</span>
         <a href="https://github.com/Jacksunwei/agy-companion/blob/main/docs/CHARTER.md" rel="noopener">Privacy</a>
       </div>
@@ -396,36 +490,60 @@
         });
       }
 
-      const shotRoot = document.querySelector("[data-shot-tabs]");
-      if (shotRoot) {
-        const tabs = Array.from(shotRoot.querySelectorAll("[data-shot]"));
-        const panels = Array.from(shotRoot.querySelectorAll(".shot-panel"));
+      const slideshow = document.querySelector("[data-demo-slideshow]");
+      if (slideshow) {
+        const tabs = Array.from(slideshow.querySelectorAll("[data-slide-tab]"));
+        const slides = Array.from(slideshow.querySelectorAll(".demo-slide"));
+        const titleEl = slideshow.querySelector("[data-slide-caption-title]");
+        const descEl = slideshow.querySelector("[data-slide-caption-desc]");
+        const counterEl = slideshow.querySelector("[data-slide-counter]");
+        const prevBtn = slideshow.querySelector("[data-slide-prev]");
+        const nextBtn = slideshow.querySelector("[data-slide-next]");
+        let current = 0;
 
-        const selectShot = (key) => {
-          tabs.forEach((tab) => {
-            const on = tab.dataset.shot === key;
+        const showSlide = (idx) => {
+          current = (idx + slides.length) % slides.length;
+          tabs.forEach((tab, i) => {
+            const on = i === current;
             tab.classList.toggle("is-active", on);
             tab.setAttribute("aria-selected", String(on));
           });
-          panels.forEach((panel) => {
-            const on = panel.id === "shot-panel-" + key;
-            panel.classList.toggle("is-active", on);
-            panel.hidden = !on;
+          slides.forEach((slide, i) => {
+            slide.hidden = i !== current;
           });
+          const active = slides[current];
+          if (titleEl) titleEl.textContent = active.dataset.slideTitle || "";
+          if (descEl) descEl.textContent = active.dataset.slideDesc || "";
+          if (counterEl) counterEl.textContent = (current + 1) + " / " + slides.length;
         };
 
         tabs.forEach((tab, idx) => {
-          tab.addEventListener("click", () => selectShot(tab.dataset.shot));
+          tab.addEventListener("click", () => showSlide(idx));
           tab.addEventListener("keydown", (e) => {
             if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
               e.preventDefault();
-              const next = tabs[(idx + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
-              selectShot(next.dataset.shot);
-              next.focus();
+              showSlide(idx + (e.key === "ArrowRight" ? 1 : -1));
+              tabs[current].focus();
             }
           });
         });
+        if (prevBtn) prevBtn.addEventListener("click", () => showSlide(current - 1));
+        if (nextBtn) nextBtn.addEventListener("click", () => showSlide(current + 1));
       }
+
+      const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const syncReducedMotion = (prefersReduced) => {
+        for (const video of document.querySelectorAll("video[autoplay]")) {
+          if (prefersReduced) {
+            video.removeAttribute("autoplay");
+            video.pause();
+          }
+        }
+      };
+      syncReducedMotion(reducedMotionQuery.matches);
+      reducedMotionQuery.addEventListener("change", (event) => {
+        syncReducedMotion(event.matches);
+      });
 
       const navToggle = document.querySelector("[data-nav-toggle]");
       const mobileMenu = document.getElementById("mobile-menu");

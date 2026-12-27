@@ -1,6 +1,6 @@
 # Antigravity Companion (agy-companion)
 
-> Open-source, loopback-only Rust plugin for **Google Antigravity** (`agy`) that connects third-party AI subscriptions, local Ollama models, and API keys — **ChatGPT (OpenAI Codex)**, **OpenRouter**, **Ollama Cloud**, **Local Ollama**, **OpenCode Go**, and **Google AI Studio (Gemini API)** — directly inside Antigravity's native model picker, alongside live context, prompt-cache, quota, and multi-day cost tracking.
+> Open-source, loopback-only Rust plugin for **Google Antigravity** (`agy`) that enables **Bring Your Own Model (BYOM)** and connects third-party AI subscriptions, local Ollama models, and API keys — **ChatGPT (OpenAI Codex)**, **OpenRouter**, **Ollama Cloud**, **Local Ollama**, **OpenCode Go**, and **Google AI Studio (Gemini API)** — directly inside Antigravity's native model picker, alongside live context, prompt-cache, quota, and multi-day cost tracking.
 
 ## Disambiguation
 
@@ -37,7 +37,10 @@ Antigravity Companion (`agy-companion`) is **not** Google's official Google AI P
 
 ## Guides & Links
 
+- [Bring Your Own Model (BYOM): How to Add Custom Models & Third-Party Subscriptions](https://jacksunwei.github.io/agy-companion/guides/add-custom-models.html): Pillar guide comparing Antigravity Companion vs `config.json` gateway mode and VS Code extensions, with 4-step BYOM setup and FAQ.
+- [如何在 Google Antigravity 添加自定义模型与第三方订阅（简体中文）](https://jacksunwei.github.io/agy-companion/zh-CN/guides/add-custom-models.html): 简体中文完整接入指南，对比单网关模式与插件方案，含 4 步上手与常见问题。
 - [Home — Antigravity Companion](https://jacksunwei.github.io/agy-companion/): Overview, 10-second install, provider matrix, architecture, screenshots, and FAQ.
+- [首页（简体中文） — Antigravity Companion](https://jacksunwei.github.io/agy-companion/zh-CN/): 简体中文首页，包含 6 个交互演示、安全合规说明、服务商列表与常见问题。
 - [ChatGPT / OpenAI Codex Guide](https://jacksunwei.github.io/agy-companion/guides/chatgpt-codex.html): OAuth PKCE setup, `GPT-6.x` reasoning effort, and 5h/weekly quota bars.
 - [OpenRouter & ZDR Guide](https://jacksunwei.github.io/agy-companion/guides/openrouter-zdr.html): Live model catalog search, Tier 3 Zero Data Retention routing, and spend limits.
 - [Ollama Cloud Guide](https://jacksunwei.github.io/agy-companion/guides/ollama-cloud.html): 12 curated models, thinking-effort controls, rate cards, and usage allowance.
@@ -45,6 +48,7 @@ Antigravity Companion (`agy-companion`) is **not** Google's official Google AI P
 - [Usage, Context & Cost Tracking Guide](https://jacksunwei.github.io/agy-companion/guides/usage-and-cost-tracking.html): Live Monitor context bar, call health dots, sub-agent rollups, multi-day Usage & Costs charts, and C1 privacy.
 - [GitHub Repository](https://github.com/Jacksunwei/agy-companion): Source code, issue tracker, and releases.
 - [README](https://github.com/Jacksunwei/agy-companion/blob/main/README.md): Full installation and configuration reference.
+- [简体中文 README](https://github.com/Jacksunwei/agy-companion/blob/main/README.zh-CN.md): 完整的简体中文安装、演示与配置说明。
 - [Project Charter](https://github.com/Jacksunwei/agy-companion/blob/main/docs/CHARTER.md): Non-negotiable privacy and security rules (`C1`–`C5`).
 - [npm Package](https://www.npmjs.com/package/agy-companion): `npx -y agy-companion@latest install`
 - [PyPI Package](https://pypi.org/project/agy-companion/): `uvx --refresh agy-companion install`
