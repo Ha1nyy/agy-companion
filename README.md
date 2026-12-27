@@ -5,8 +5,8 @@
 <h1 align="center">Antigravity Companion</h1>
 
 <p align="center">
-  <strong>A tiny, Rust-implemented Google Antigravity (<code>agy</code>) plugin for third-party AI subscriptions and BYOM/BYOK models.</strong><br />
-  Connect your existing <strong>ChatGPT</strong> (OpenAI Codex) plan, <strong>Ollama Cloud</strong> account, <strong>OpenRouter</strong> key, <strong>OpenCode Go</strong> subscription, <strong>Google AI Studio / Gemini API</strong> key, and <strong>Local Ollama</strong> models in <strong>Google Antigravity</strong>'s native model picker — alongside your built-in Antigravity models — with live context, prompt-cache, and cost tracking.
+  <strong>A lightweight, local Rust plugin that makes Google Antigravity (<code>agy</code>) go further — more models, longer quota runway, and live visibility from day one.</strong><br />
+  Use your existing <strong>ChatGPT</strong> (OpenAI Codex) plan, <strong>Ollama Cloud</strong>, <strong>Local Ollama</strong>, <strong>OpenRouter</strong>, <strong>OpenCode Go</strong>, and <strong>Gemini API</strong> right inside Antigravity's native model picker alongside built-in models, stretch frontier quota with <code>/lead-worker</code> and live MCP quota checks (<code>provider_status</code>), and track context fill, prompt-cache hits, limits, and cost in real time.
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/demo.webp" width="840" alt="Animated walkthrough of Antigravity Companion: 10-second install, connecting Gemini API, ChatGPT Codex, Ollama Cloud, OpenCode Go, and OpenRouter with ZDR, switching models in Antigravity's native picker, and watching live context, prompt-cache, and cost tracking" />
+  <img src="https://gist.githubusercontent.com/Jacksunwei/5e0ef92a5aebfdec922aaa49573536eb/raw/cbd78c3233375ed4df5ef4547b96543a86e3a0dc/demo.webp" width="840" alt="Animated walkthrough of Antigravity Companion v1.0.0: 10-second install, connecting Gemini API, ChatGPT Codex, Ollama Cloud, Local Ollama, OpenCode Go, and OpenRouter with ZDR, switching models in Antigravity's native picker, and watching live context, limits, prompt-cache, and cost tracking" />
 </p>
 
 <table>
@@ -57,7 +57,7 @@
         <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/model-picker.png" width="370" alt="Antigravity's native model picker showing built-in Gemini and Claude models alongside AI Studio, OpenAI Codex, and Ollama Cloud models with provider icons and a checkmark on the selected Ollama Cloud model" />
       </td>
       <td align="center" width="50%">
-        <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/settings.png" width="420" alt="Settings tab — connect ChatGPT, Ollama Cloud, Local Ollama, OpenRouter, OpenCode Go, and Gemini API, check your usage allowance and spend limits, and choose enabled models" />
+        <img src="https://gist.githubusercontent.com/Jacksunwei/5e0ef92a5aebfdec922aaa49573536eb/raw/c952356136b50ea5674384b12193600f2cdb2b64/settings.png" width="420" alt="Settings tab — connect ChatGPT, Ollama Cloud, Local Ollama, OpenRouter, OpenCode Go, and Gemini API, check your usage allowance and spend limits, and choose enabled models" />
       </td>
     </tr>
     <tr valign="top">
@@ -72,10 +72,10 @@
     </tr>
     <tr valign="middle">
       <td align="center" width="50%">
-        <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/monitor.png" width="420" alt="Monitor tab — live context fill, prompt cache hit rate, call health, provider usage limits, and per-model breakdown" />
+        <img src="https://gist.githubusercontent.com/Jacksunwei/5e0ef92a5aebfdec922aaa49573536eb/raw/c952356136b50ea5674384b12193600f2cdb2b64/monitor.png" width="420" alt="Monitor tab — live context fill, prompt cache hit rate, call health, provider usage limits, and per-model breakdown" />
       </td>
       <td align="center" width="50%">
-        <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/usage.png" width="420" alt="Usage tab — 7-day token and cost chart with model and provider breakdown" />
+        <img src="https://gist.githubusercontent.com/Jacksunwei/5e0ef92a5aebfdec922aaa49573536eb/raw/c952356136b50ea5674384b12193600f2cdb2b64/usage.png" width="420" alt="Usage tab — 7-day token and cost chart with model and provider breakdown" />
       </td>
     </tr>
   </tbody>

@@ -148,5 +148,32 @@
         "detail": "OpenCode Go Anthropic Messages API prompt caching and cache-write cost tracking."
       }
     ]
+  },
+  {
+    "minor": "1.0",
+    "prevLabel": "0.5",
+    "compareUrl": "https://github.com/Jacksunwei/agy-companion/blob/main/CHANGELOG.md",
+    "highlights": [
+      {
+        "kind": "new",
+        "title": "Live quota checks for agents",
+        "detail": "Agents and /lead-worker check live quotas and cooldowns before delegating."
+      },
+      {
+        "kind": "new",
+        "title": "Fast Ctrl+R model reload on Linux",
+        "detail": "Refresh the model picker right after Settings changes on Linux."
+      },
+      {
+        "kind": "new",
+        "title": "OpenCode Go limits on Monitor",
+        "detail": "See 5-hour, weekly, and monthly OpenCode Go windows right on Monitor."
+      },
+      {
+        "kind": "improved",
+        "title": "Usage limits stay visible",
+        "detail": "Last-known quotas stay visible with refresh states during hiccups."
+      }
+    ]
   }
 ]
