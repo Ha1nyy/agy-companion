@@ -9,7 +9,7 @@ pub enum TelemetryProvider {
     OpenAiCodex,
     Ollama,
     OllamaLocal,
-    OpenRouter,
+    SandBase,
     OpenCodeGo,
 }
 
@@ -22,7 +22,7 @@ impl TelemetryProvider {
         Self::OpenAiCodex,
         Self::Ollama,
         Self::OllamaLocal,
-        Self::OpenRouter,
+        Self::SandBase,
         Self::OpenCodeGo,
     ];
 
@@ -33,7 +33,7 @@ impl TelemetryProvider {
             Self::OpenAiCodex => 2,
             Self::Ollama => 3,
             Self::OllamaLocal => 4,
-            Self::OpenRouter => 5,
+            Self::SandBase => 5,
             Self::OpenCodeGo => 6,
         }
     }
@@ -45,7 +45,7 @@ impl TelemetryProvider {
             Self::OpenAiCodex => "openai-codex",
             Self::Ollama => "ollama",
             Self::OllamaLocal => "ollama-local",
-            Self::OpenRouter => "openrouter",
+            Self::SandBase => "sandbase",
             Self::OpenCodeGo => "opencode-go",
         }
     }
@@ -57,7 +57,7 @@ impl TelemetryProvider {
             "openai-codex" => Some(Self::OpenAiCodex),
             "ollama" => Some(Self::Ollama),
             "ollama-local" => Some(Self::OllamaLocal),
-            "openrouter" => Some(Self::OpenRouter),
+            "sandbase" => Some(Self::SandBase),
             "opencode-go" => Some(Self::OpenCodeGo),
             _ => None,
         }

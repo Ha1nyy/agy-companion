@@ -353,41 +353,41 @@ fn parse_explicit_canonical_slug(raw: &str) -> Option<RoutedModel> {
     parse_routing_slug(stripped).ok()
 }
 
-fn is_openrouter_identifier(raw: &str) -> bool {
+fn is_sandbase_identifier(raw: &str) -> bool {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return false;
     }
     let stripped = strip_routing_wrapper_prefixes(trimmed);
-    if companion_core::is_openrouter_proxy_slug(stripped) {
+    if companion_core::is_sandbase_proxy_slug(stripped) {
         return true;
     }
-    if let Some(rest) = stripped.strip_prefix(companion_core::OPENROUTER_PROXY_SLUG_PREFIX)
+    if let Some(rest) = stripped.strip_prefix(companion_core::SANDBASE_PROXY_SLUG_PREFIX)
         && !rest.is_empty()
     {
         let companion_canon = canonicalize_model_id(&format!("companion/{stripped}"));
-        if companion_core::validate_openrouter_config_model_id(&companion_canon).is_ok()
-            || companion_core::validate_openrouter_config_model_id(rest).is_ok()
+        if companion_core::validate_sandbase_config_model_id(&companion_canon).is_ok()
+            || companion_core::validate_sandbase_config_model_id(rest).is_ok()
         {
             return true;
         }
     }
     let bare = canonicalize_model_id(trimmed);
-    companion_core::is_openrouter_proxy_slug(&bare)
-        || (bare.contains('/') && companion_core::validate_openrouter_model_id(&bare).is_ok())
+    companion_core::is_sandbase_proxy_slug(&bare)
+        || (bare.contains('/') && companion_core::validate_sandbase_model_id(&bare).is_ok())
 }
 
-fn is_openrouter_model_candidate(
+fn is_sandbase_model_candidate(
     raw_model_url: Option<&str>,
     raw_model_id: Option<&str>,
     display_name: Option<&str>,
 ) -> bool {
-    if raw_model_url.is_some_and(is_openrouter_identifier)
-        || raw_model_id.is_some_and(is_openrouter_identifier)
+    if raw_model_url.is_some_and(is_sandbase_identifier)
+        || raw_model_id.is_some_and(is_sandbase_identifier)
     {
         return true;
     }
-    display_name.is_some_and(|d| d.to_ascii_lowercase().contains("(openrouter)"))
+    display_name.is_some_and(|d| d.to_ascii_lowercase().contains("(sandbase)"))
 }
 
 fn is_opencode_go_identifier(raw: &str) -> bool {
@@ -456,10 +456,10 @@ fn legacy_proxy_provider_from_candidates(
     catalog_model_id: Option<&str>,
     display_name: Option<&str>,
 ) -> &'static str {
-    if is_openrouter_model_candidate(raw_model_url, raw_model_id, display_name)
-        || catalog_model_id.is_some_and(|id| is_openrouter_model_candidate(None, Some(id), None))
+    if is_sandbase_model_candidate(raw_model_url, raw_model_id, display_name)
+        || catalog_model_id.is_some_and(|id| is_sandbase_model_candidate(None, Some(id), None))
     {
-        "openrouter"
+        "sandbase"
     } else if is_opencode_go_model_candidate(raw_model_url, raw_model_id, display_name)
         || catalog_model_id.is_some_and(|id| is_opencode_go_model_candidate(None, Some(id), None))
     {
@@ -779,11 +779,11 @@ pub fn resolve_attribution(
     }
 
     if source == "proxy" {
-        if provider == "openrouter"
-            && model.starts_with(companion_core::OPENROUTER_PROXY_SLUG_PREFIX)
+        if provider == "sandbase"
+            && model.starts_with(companion_core::SANDBASE_PROXY_SLUG_PREFIX)
         {
             let unwrapped = canonicalize_model_id(&format!("companion/{model}"));
-            if companion_core::validate_openrouter_config_model_id(&unwrapped).is_ok() {
+            if companion_core::validate_sandbase_config_model_id(&unwrapped).is_ok() {
                 model = unwrapped;
             }
         }

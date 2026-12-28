@@ -22,5 +22,5 @@
     "next_allowed_poll_at_ms": 1747300060000
   },
   "stale": true,
-  "last_error": "OpenRouter key poll rate-limited (HTTP 429)"
+  "last_error": "SandBase key poll rate-limited (HTTP 429)"
 }

@@ -201,18 +201,18 @@ describe("ui/src/state.ts pure state helpers", () => {
     };
     assert.equal(chooseInitialTab(ollamaOnly), "monitor");
 
-    // OpenRouter-only configured without Gemini/Codex/Ollama or hybrid_active -> monitor
-    const openrouterOnly: SettingsSnapshot = {
+    // SandBase-only configured without Gemini/Codex/Ollama or hybrid_active -> monitor
+    const sandbaseOnly: SettingsSnapshot = {
       ...day0,
       config: {
         ...day0.config,
         providers: {
           ...day0.config.providers,
-          openrouter: { ...day0.config.providers.openrouter, api_key_configured: true },
+          sandbase: { ...day0.config.providers.sandbase, api_key_configured: true },
         },
       },
     };
-    assert.equal(chooseInitialTab(openrouterOnly), "monitor");
+    assert.equal(chooseInitialTab(sandbaseOnly), "monitor");
 
     // OpenCode Go-only configured without other providers or hybrid_active -> monitor
     assert.equal(hasConfiguredByomProvider(day0), false);
@@ -401,18 +401,18 @@ describe("ui/src/state.ts pure state helpers", () => {
     };
     assert.equal(needsSettingsAttention(ollamaOnlyHealthy), false);
 
-    // OpenRouter-only user (no Gemini/Codex/Ollama, openrouter.api_key_configured: true, hybrid_active: true) -> zero attention dot!
-    const openrouterOnlyHealthy: SettingsSnapshot = {
+    // SandBase-only user (no Gemini/Codex/Ollama, sandbase.api_key_configured: true, hybrid_active: true) -> zero attention dot!
+    const sandbaseOnlyHealthy: SettingsSnapshot = {
       ...noKey,
       config: {
         ...noKey.config,
         providers: {
           ...noKey.config.providers,
-          openrouter: { ...noKey.config.providers.openrouter, api_key_configured: true },
+          sandbase: { ...noKey.config.providers.sandbase, api_key_configured: true },
         },
       },
     };
-    assert.equal(needsSettingsAttention(openrouterOnlyHealthy), false);
+    assert.equal(needsSettingsAttention(sandbaseOnlyHealthy), false);
 
     // OpenCode Go-only user (no other BYOM provider, hybrid_active: true, openCodeGoConfigured: true) -> zero attention dot!
     assert.equal(needsSettingsAttention(noKey, true), false);

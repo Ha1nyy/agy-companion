@@ -35,7 +35,7 @@ from e2e.live.rings import (  # noqa: E402
 )
 from e2e.live.sandbox import LiveSandbox, audit_c1_and_c4  # noqa: E402
 
-ALL_PROVIDERS = ("gemini", "openai-codex", "ollama", "openrouter", "opencode-go")
+ALL_PROVIDERS = ("gemini", "openai-codex", "ollama", "sandbase", "opencode-go")
 
 
 def _probe_binary_version(binary: Path) -> str:
@@ -95,7 +95,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--allow-free-only",
         action="store_true",
-        help="Use :free models for OpenRouter instead of cheap paid micro-probes.",
+        help="Use :free models for SandBase instead of cheap paid micro-probes.",
     )
     parser.add_argument(
         "--with-agy-cli",

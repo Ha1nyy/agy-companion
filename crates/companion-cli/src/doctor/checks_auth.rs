@@ -4,7 +4,7 @@ use companion_core::fs_safe::{self, FsError};
 use companion_core::{
     AuthStore, CODEX_AUTH_FILENAME, CODEX_REFRESH_LOCK_FILENAME, FileAuthStore,
     GEMINI_AUTH_FILENAME, MAX_AUTH_FILE_BYTES, OLLAMA_AUTH_FILENAME, OPENCODE_GO_AUTH_FILENAME,
-    OPENROUTER_AUTH_FILENAME, auth_dir_for_config_path,
+    SANDBASE_AUTH_FILENAME, auth_dir_for_config_path,
 };
 
 use super::{CheckStatus, DoctorCheck, current_utc_epoch_ms};
@@ -13,7 +13,7 @@ pub(super) struct AuthSummary {
     pub(super) has_stored_gemini_key: bool,
     pub(super) has_valid_codex_auth: bool,
     pub(super) has_valid_ollama_auth: bool,
-    pub(super) has_valid_openrouter_auth: bool,
+    pub(super) has_valid_sandbase_auth: bool,
     pub(super) has_valid_opencode_go_auth: bool,
 }
 
@@ -90,7 +90,7 @@ pub(super) fn check_auth_checks(
     let mut has_stored_gemini_key = false;
     let mut has_valid_codex_auth = false;
     let mut has_valid_ollama_auth = false;
-    let mut has_valid_openrouter_auth = false;
+    let mut has_valid_sandbase_auth = false;
     let mut has_valid_opencode_go_auth = false;
 
     match resolved_config_path {
@@ -126,7 +126,7 @@ pub(super) fn check_auth_checks(
                 message: "skipped because config path is invalid".to_string(),
             });
             checks.push(DoctorCheck {
-                name: "auth_openrouter".to_string(),
+                name: "auth_sandbase".to_string(),
                 status: CheckStatus::Skip,
                 critical: true,
                 message: "skipped because config path is invalid".to_string(),
@@ -166,7 +166,7 @@ pub(super) fn check_auth_checks(
                     message: msg.clone(),
                 });
                 checks.push(DoctorCheck {
-                    name: "auth_openrouter".to_string(),
+                    name: "auth_sandbase".to_string(),
                     status: CheckStatus::Fail,
                     critical: true,
                     message: msg,
@@ -206,10 +206,10 @@ pub(super) fn check_auth_checks(
                         message: "Ollama credentials file not present".to_string(),
                     });
                     checks.push(DoctorCheck {
-                        name: "auth_openrouter".to_string(),
+                        name: "auth_sandbase".to_string(),
                         status: CheckStatus::Pass,
                         critical: true,
-                        message: "OpenRouter credentials file not present".to_string(),
+                        message: "SandBase credentials file not present".to_string(),
                     });
                 }
                 Err(FsError::SymlinkRejected { .. }) => {
@@ -250,11 +250,11 @@ pub(super) fn check_auth_checks(
                             .to_string(),
                     });
                     checks.push(DoctorCheck {
-                        name: "auth_openrouter".to_string(),
+                        name: "auth_sandbase".to_string(),
                         status: CheckStatus::Fail,
                         critical: true,
                         message:
-                            "refused to load OpenRouter credentials from symlinked auth directory"
+                            "refused to load SandBase credentials from symlinked auth directory"
                                 .to_string(),
                     });
                 }
@@ -290,10 +290,10 @@ pub(super) fn check_auth_checks(
                         message: "refused to load Ollama credentials because auth path is not a directory".to_string(),
                     });
                     checks.push(DoctorCheck {
-                        name: "auth_openrouter".to_string(),
+                        name: "auth_sandbase".to_string(),
                         status: CheckStatus::Fail,
                         critical: true,
-                        message: "refused to load OpenRouter credentials because auth path is not a directory".to_string(),
+                        message: "refused to load SandBase credentials because auth path is not a directory".to_string(),
                     });
                 }
                 Err(FsError::Io { source, .. }) => {
@@ -331,7 +331,7 @@ pub(super) fn check_auth_checks(
                         message: "auth directory metadata unreadable".to_string(),
                     });
                     checks.push(DoctorCheck {
-                        name: "auth_openrouter".to_string(),
+                        name: "auth_sandbase".to_string(),
                         status: CheckStatus::Fail,
                         critical: true,
                         message: "auth directory metadata unreadable".to_string(),
@@ -370,7 +370,7 @@ pub(super) fn check_auth_checks(
                         message: msg.clone(),
                     });
                     checks.push(DoctorCheck {
-                        name: "auth_openrouter".to_string(),
+                        name: "auth_sandbase".to_string(),
                         status: CheckStatus::Fail,
                         critical: true,
                         message: msg,
@@ -404,10 +404,10 @@ pub(super) fn check_auth_checks(
                     );
                     let ollama_insp =
                         inspect_auth_file(&auth_dir, OLLAMA_AUTH_FILENAME, "auth/ollama.json");
-                    let openrouter_insp = inspect_auth_file(
+                    let sandbase_insp = inspect_auth_file(
                         &auth_dir,
-                        OPENROUTER_AUTH_FILENAME,
-                        "auth/openrouter.json",
+                        SANDBASE_AUTH_FILENAME,
+                        "auth/sandbase.json",
                     );
                     let opencode_go_insp = inspect_auth_file(
                         &auth_dir,
@@ -424,7 +424,7 @@ pub(super) fn check_auth_checks(
                         ("auth/codex.json", &codex_insp),
                         ("auth/.codex-refresh.lock", &lock_insp),
                         ("auth/ollama.json", &ollama_insp),
-                        ("auth/openrouter.json", &openrouter_insp),
+                        ("auth/sandbase.json", &sandbase_insp),
                         ("auth/opencode-go.json", &opencode_go_insp),
                     ] {
                         match insp {
@@ -659,19 +659,19 @@ pub(super) fn check_auth_checks(
                         }
                     }
 
-                    // OpenRouter credentials check
-                    match openrouter_insp {
+                    // SandBase credentials check
+                    match sandbase_insp {
                         AuthFileInspection::Missing => {
                             checks.push(DoctorCheck {
-                                name: "auth_openrouter".to_string(),
+                                name: "auth_sandbase".to_string(),
                                 status: CheckStatus::Pass,
                                 critical: true,
-                                message: "OpenRouter credentials file not present".to_string(),
+                                message: "SandBase credentials file not present".to_string(),
                             });
                         }
                         AuthFileInspection::Rejected { file_err, .. } => {
                             checks.push(DoctorCheck {
-                                name: "auth_openrouter".to_string(),
+                                name: "auth_sandbase".to_string(),
                                 status: CheckStatus::Fail,
                                 critical: true,
                                 message: file_err,
@@ -679,32 +679,32 @@ pub(super) fn check_auth_checks(
                         }
                         AuthFileInspection::Present { .. } => {
                             match FileAuthStore::for_config_path(config_path)
-                                .and_then(|store| store.load_openrouter())
+                                .and_then(|store| store.load_sandbase())
                             {
                                 Ok(Some(_)) => {
-                                    has_valid_openrouter_auth = true;
+                                    has_valid_sandbase_auth = true;
                                     checks.push(DoctorCheck {
-                                        name: "auth_openrouter".to_string(),
+                                        name: "auth_sandbase".to_string(),
                                         status: CheckStatus::Pass,
                                         critical: true,
                                         message:
-                                            "OpenRouter credentials valid (stored in auth/openrouter.json)"
+                                            "SandBase credentials valid (stored in auth/sandbase.json)"
                                                 .to_string(),
                                     });
                                 }
                                 Ok(None) => {
                                     checks.push(DoctorCheck {
-                                        name: "auth_openrouter".to_string(),
+                                        name: "auth_sandbase".to_string(),
                                         status: CheckStatus::Pass,
                                         critical: true,
                                         message:
-                                            "OpenRouter credentials file contains no active API key"
+                                            "SandBase credentials file contains no active API key"
                                                 .to_string(),
                                     });
                                 }
                                 Err(err) => {
                                     checks.push(DoctorCheck {
-                                        name: "auth_openrouter".to_string(),
+                                        name: "auth_sandbase".to_string(),
                                         status: CheckStatus::Fail,
                                         critical: true,
                                         message: err.to_string(),
@@ -777,7 +777,7 @@ pub(super) fn check_auth_checks(
         has_stored_gemini_key,
         has_valid_codex_auth,
         has_valid_ollama_auth,
-        has_valid_openrouter_auth,
+        has_valid_sandbase_auth,
         has_valid_opencode_go_auth,
     }
 }

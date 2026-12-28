@@ -1565,7 +1565,7 @@ async fn sidecar_ui_reopen_lifecycle_overlays_pending_forwards_conversation_id_a
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn sidecar_ui_openrouter_routes_enforce_s2_guards_and_serve_catalog_and_key() {
+async fn sidecar_ui_sandbase_routes_enforce_s2_guards_and_serve_catalog_and_key() {
     let mock_or_router = Router::new()
         .route(
             "/models",
@@ -1639,8 +1639,8 @@ async fn sidecar_ui_openrouter_routes_enforce_s2_guards_and_serve_catalog_and_ke
         );
     let or_listener = TcpListener::bind("127.0.0.1:0")
         .await
-        .expect("bind mock openrouter");
-    let or_addr = or_listener.local_addr().expect("mock openrouter addr");
+        .expect("bind mock sandbase");
+    let or_addr = or_listener.local_addr().expect("mock sandbase addr");
     let or_srv = tokio::spawn(async move {
         let _ = axum::serve(or_listener, mock_or_router).await;
     });
@@ -1660,7 +1660,7 @@ async fn sidecar_ui_openrouter_routes_enforce_s2_guards_and_serve_catalog_and_ke
         .build()
         .expect("client");
 
-    for path in ["/_api/get_openrouter_models", "/_api/get_openrouter_key"] {
+    for path in ["/_api/get_sandbase_models", "/_api/get_sandbase_key"] {
         // 1. Missing token -> 401
         let no_token = client
             .post(format!("http://{addr}{path}"))
@@ -1734,9 +1734,9 @@ async fn sidecar_ui_openrouter_routes_enforce_s2_guards_and_serve_catalog_and_ke
         );
     }
 
-    // 6. Unconfigured get_openrouter_key -> 200 with configured: false.
+    // 6. Unconfigured get_sandbase_key -> 200 with configured: false.
     let unconfigured_key = client
-        .post(format!("http://{addr}/_api/get_openrouter_key"))
+        .post(format!("http://{addr}/_api/get_sandbase_key"))
         .header(SIDECAR_TOKEN_HEADER, token)
         .header(header::CONTENT_TYPE, "application/json")
         .body("{}")
@@ -1749,7 +1749,7 @@ async fn sidecar_ui_openrouter_routes_enforce_s2_guards_and_serve_catalog_and_ke
     assert_eq!(unconfigured_json["configured"].as_bool(), Some(false));
     assert!(unconfigured_json.get("key_status").is_none());
 
-    // 7. Save OpenRouter settings via POST /_api/save_settings without leaking plaintext key.
+    // 7. Save SandBase settings via POST /_api/save_settings without leaking plaintext key.
     let save_resp = client
         .post(format!("http://{addr}/_api/save_settings"))
         .header(SIDECAR_TOKEN_HEADER, token)
@@ -1757,7 +1757,7 @@ async fn sidecar_ui_openrouter_routes_enforce_s2_guards_and_serve_catalog_and_ke
         .body(
             serde_json::json!({
                 "providers": {
-                    "openrouter": {
+                    "sandbase": {
                         "api_key": { "set": "sk-or-v1-sidecar-test-secret-9999" },
                         "base_url": format!("http://127.0.0.1:{}", or_addr.port()),
                         "enabled_models": ["anthropic/claude-sonnet-4.6"]
@@ -1768,28 +1768,28 @@ async fn sidecar_ui_openrouter_routes_enforce_s2_guards_and_serve_catalog_and_ke
         )
         .send()
         .await
-        .expect("save openrouter settings");
+        .expect("save sandbase settings");
     assert_eq!(save_resp.status(), StatusCode::OK);
     let save_text = save_resp.text().await.expect("save text");
     assert!(
         !save_text.contains("sk-or-v1-sidecar-test-secret-9999"),
-        "save_settings must never echo plaintext OpenRouter API key"
+        "save_settings must never echo plaintext SandBase API key"
     );
     let save_json: serde_json::Value = serde_json::from_str(&save_text).expect("save json");
     assert_eq!(
-        save_json["config"]["providers"]["openrouter"]["api_key_configured"].as_bool(),
+        save_json["config"]["providers"]["sandbase"]["api_key_configured"].as_bool(),
         Some(true)
     );
 
-    // 8. POST /_api/get_openrouter_models -> 200 with live filtered catalog + Policy 3 fields.
+    // 8. POST /_api/get_sandbase_models -> 200 with live filtered catalog + Policy 3 fields.
     let models_resp = client
-        .post(format!("http://{addr}/_api/get_openrouter_models"))
+        .post(format!("http://{addr}/_api/get_sandbase_models"))
         .header(SIDECAR_TOKEN_HEADER, token)
         .header(header::CONTENT_TYPE, "application/json")
         .body(r#"{"query":"claude","scope":"coding","force_refresh":true}"#)
         .send()
         .await
-        .expect("get_openrouter_models");
+        .expect("get_sandbase_models");
     assert_eq!(models_resp.status(), StatusCode::OK);
     let models_json: serde_json::Value = models_resp.json().await.expect("models json");
     assert_eq!(models_json["total_count"].as_u64(), Some(2));
@@ -1807,26 +1807,26 @@ async fn sidecar_ui_openrouter_routes_enforce_s2_guards_and_serve_catalog_and_ke
         .post(format!("http://{addr}/_api/save_settings"))
         .header(SIDECAR_TOKEN_HEADER, token)
         .header(header::CONTENT_TYPE, "application/json")
-        .body(r#"{"providers":{"openrouter":{"zdr_only":true}}}"#)
+        .body(r#"{"providers":{"sandbase":{"zdr_only":true}}}"#)
         .send()
         .await
         .expect("save zdr_only");
     assert_eq!(zdr_resp.status(), StatusCode::OK);
     let zdr_json: serde_json::Value = zdr_resp.json().await.expect("zdr json");
     assert_eq!(
-        zdr_json["config"]["providers"]["openrouter"]["zdr_only"].as_bool(),
+        zdr_json["config"]["providers"]["sandbase"]["zdr_only"].as_bool(),
         Some(true)
     );
 
-    // 9. POST /_api/get_openrouter_key -> 200 with live spend/limit snapshot.
+    // 9. POST /_api/get_sandbase_key -> 200 with live spend/limit snapshot.
     let key_resp = client
-        .post(format!("http://{addr}/_api/get_openrouter_key"))
+        .post(format!("http://{addr}/_api/get_sandbase_key"))
         .header(SIDECAR_TOKEN_HEADER, token)
         .header(header::CONTENT_TYPE, "application/json")
         .body(r#"{"force_refresh":true}"#)
         .send()
         .await
-        .expect("get_openrouter_key");
+        .expect("get_sandbase_key");
     assert_eq!(key_resp.status(), StatusCode::OK);
     let key_json: serde_json::Value = key_resp.json().await.expect("key json");
     assert_eq!(key_json["configured"].as_bool(), Some(true));
@@ -1837,15 +1837,15 @@ async fn sidecar_ui_openrouter_routes_enforce_s2_guards_and_serve_catalog_and_ke
         Some(31.4)
     );
 
-    // 10. POST /_api/test_connection for OpenRouter -> 200 ok.
+    // 10. POST /_api/test_connection for SandBase -> 200 ok.
     let test_conn = client
         .post(format!("http://{addr}/_api/test_connection"))
         .header(SIDECAR_TOKEN_HEADER, token)
         .header(header::CONTENT_TYPE, "application/json")
-        .body(r#"{"provider":"openrouter"}"#)
+        .body(r#"{"provider":"sandbase"}"#)
         .send()
         .await
-        .expect("test_connection openrouter");
+        .expect("test_connection sandbase");
     assert_eq!(test_conn.status(), StatusCode::OK);
     let test_json: serde_json::Value = test_conn.json().await.expect("test json");
     assert_eq!(test_json["ok"].as_bool(), Some(true));

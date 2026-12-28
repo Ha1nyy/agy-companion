@@ -276,7 +276,7 @@ async fn mock_rest_bridge_handler(
     let body = if state.return_oversized_payload.load(Ordering::SeqCst) {
         json!({
             "providers": {
-                "openrouter": {
+                "sandbase": {
                     "ready": true,
                     "quota_source": "polled",
                     "cooldown_until_utc": null,

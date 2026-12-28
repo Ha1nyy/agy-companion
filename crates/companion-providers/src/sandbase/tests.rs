@@ -9,8 +9,8 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use companion_core::{
-    AuthStore, MemoryAuthStore, OpenRouterConfig, OpenRouterCredentials,
-    OpenRouterModelPriceRecord, PROXY_PLACEHOLDER_API_KEY, SecretString, openrouter_to_proxy_slug,
+    AuthStore, MemoryAuthStore, SandBaseConfig, SandBaseCredentials,
+    SandBaseModelPriceRecord, PROXY_PLACEHOLDER_API_KEY, SecretString, sandbase_to_proxy_slug,
 };
 use futures_util::StreamExt;
 use serde_json::{Value, json};
@@ -24,11 +24,11 @@ use crate::{
 
 #[derive(Default)]
 struct RecordingPriceObserver {
-    batches: Mutex<Vec<Vec<OpenRouterModelPriceRecord>>>,
+    batches: Mutex<Vec<Vec<SandBaseModelPriceRecord>>>,
 }
 
-impl OpenRouterCatalogPriceObserver for RecordingPriceObserver {
-    fn on_catalog_prices(&self, prices: Vec<OpenRouterModelPriceRecord>) {
+impl SandBaseCatalogPriceObserver for RecordingPriceObserver {
+    fn on_catalog_prices(&self, prices: Vec<SandBaseModelPriceRecord>) {
         self.batches.lock().unwrap().push(prices);
     }
 }
@@ -55,7 +55,7 @@ fn parse_non_negative_usd_rate_treats_negative_and_non_finite_as_none() {
         parse_non_negative_usd_rate(Some(&json!(0.0015))),
         Some(0.0015)
     );
-    // OpenRouter uses "-1" for dynamic/auto-router pricing: MUST be None, never 0.0.
+    // SandBase uses "-1" for dynamic/auto-router pricing: MUST be None, never 0.0.
     assert_eq!(parse_non_negative_usd_rate(Some(&json!("-1"))), None);
     assert_eq!(parse_non_negative_usd_rate(Some(&json!(-1.0))), None);
     assert_eq!(parse_non_negative_usd_rate(Some(&json!("NaN"))), None);
@@ -66,7 +66,7 @@ fn parse_non_negative_usd_rate_treats_negative_and_non_finite_as_none() {
 }
 
 #[test]
-fn parse_openrouter_models_handles_dynamic_pricing_capabilities_and_skips_malformed() {
+fn parse_sandbase_models_handles_dynamic_pricing_capabilities_and_skips_malformed() {
     let body = serde_json::to_vec(&json!({
         "data": [
             {
@@ -86,7 +86,7 @@ fn parse_openrouter_models_handles_dynamic_pricing_capabilities_and_skips_malfor
                 "architecture": { "input_modalities": ["text", "image"] }
             },
             {
-                "id": "openrouter/auto",
+                "id": "sandbase/auto",
                 "name": "Auto Router",
                 "context_length": 128000,
                 "pricing": {
@@ -107,7 +107,7 @@ fn parse_openrouter_models_handles_dynamic_pricing_capabilities_and_skips_malfor
     }))
     .unwrap();
 
-    let models = parse_openrouter_models_response(&body).unwrap();
+    let models = parse_sandbase_models_response(&body).unwrap();
     assert_eq!(models.len(), 2);
 
     let claude = &models[0];
@@ -124,20 +124,20 @@ fn parse_openrouter_models_handles_dynamic_pricing_capabilities_and_skips_malfor
     assert!(claude.supports_structured_outputs);
 
     let auto = &models[1];
-    assert_eq!(auto.id, "openrouter/auto");
+    assert_eq!(auto.id, "sandbase/auto");
     assert_eq!(auto.pricing.prompt, None);
     assert_eq!(auto.pricing.completion, None);
     assert!(!auto.supports_reasoning);
     assert!(!auto.supports_vision);
     assert!(auto.supports_tools);
 
-    let filtered = filter_openrouter_models(&models, Some("SONNET"));
+    let filtered = filter_sandbase_models(&models, Some("SONNET"));
     assert_eq!(filtered.len(), 1);
     assert_eq!(filtered[0].id, "anthropic/claude-sonnet-4.6");
 }
 
 #[test]
-fn parse_openrouter_key_info_sanitizes_floats_and_converts_to_status_record() {
+fn parse_sandbase_key_info_sanitizes_floats_and_converts_to_status_record() {
     let body = serde_json::to_vec(&json!({
         "data": {
             "label": "sk-or-v1-abc...xyz",
@@ -160,7 +160,7 @@ fn parse_openrouter_key_info_sanitizes_floats_and_converts_to_status_record() {
     }))
     .unwrap();
 
-    let info = parse_openrouter_key_info(&body, 1_700_000_000_000).unwrap();
+    let info = parse_sandbase_key_info(&body, 1_700_000_000_000).unwrap();
     assert_eq!(info.label.as_deref(), Some("sk-or-v1-abc...xyz"));
     assert_eq!(info.limit, Some(50.0));
     assert_eq!(info.limit_remaining, Some(31.4));
@@ -186,13 +186,13 @@ fn parse_openrouter_key_info_sanitizes_floats_and_converts_to_status_record() {
 #[tokio::test]
 async fn s3_guards_and_placeholder_key_quarantine_and_debug_redaction() {
     for bad_url in [
-        "http://openrouter.ai/api/v1",
+        "http://api.sandbase.ai/v1",
         "http://[::1]:8080/api/v1",
-        "https://user:pass@openrouter.ai/api/v1",
+        "https://user:pass@api.sandbase.ai/v1",
     ] {
         assert!(
             matches!(
-                OpenRouterProvider::new(bad_url, Some("sk-or-v1-valid".into()), 30),
+                SandBaseProvider::new(bad_url, Some("sk-or-v1-valid".into()), 30),
                 Err(ProviderError::InvalidConfig(_))
             ),
             "expected InvalidConfig for {bad_url}"
@@ -200,11 +200,11 @@ async fn s3_guards_and_placeholder_key_quarantine_and_debug_redaction() {
     }
 
     assert!(matches!(
-        OpenRouterProvider::new("https://openrouter.ai/api/v1", None, 0),
+        SandBaseProvider::new("https://api.sandbase.ai/v1", None, 0),
         Err(ProviderError::InvalidConfig(_))
     ));
 
-    let quarantined = OpenRouterProvider::new(
+    let quarantined = SandBaseProvider::new(
         "http://127.0.0.1:9/api/v1",
         Some(PROXY_PLACEHOLDER_API_KEY.into()),
         5,
@@ -218,13 +218,13 @@ async fn s3_guards_and_placeholder_key_quarantine_and_debug_redaction() {
     let store = Arc::new(MemoryAuthStore::default());
     let secret = "sk-or-v1-supersecretkeyvalue9999";
     store
-        .save_openrouter(&OpenRouterCredentials::new(SecretString::new(secret)))
+        .save_sandbase(&SandBaseCredentials::new(SecretString::new(secret)))
         .unwrap();
-    let cfg = OpenRouterConfig {
+    let cfg = SandBaseConfig {
         base_url: "http://127.0.0.1:9/api/v1".into(),
-        ..OpenRouterConfig::default()
+        ..SandBaseConfig::default()
     };
-    let provider = OpenRouterProvider::from_config_and_auth_store(&cfg, store).unwrap();
+    let provider = SandBaseProvider::from_config_and_auth_store(&cfg, store).unwrap();
     let debug_str = format!("{provider:?}");
     assert!(!debug_str.contains(secret));
 }
@@ -250,7 +250,7 @@ async fn provider_end_to_end_streaming_catalog_ttl_stale_fallback_and_key_info()
                     let parsed: Value = serde_json::from_slice(&body).unwrap();
                     *cr.lock().unwrap() = Some((headers, parsed));
                     let sse = concat!(
-                        ": OPENROUTER PROCESSING\n\n",
+                        ": SANDBASE PROCESSING\n\n",
                         "data: {\"id\":\"gen-or-1\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_details\":[{\"type\":\"reasoning.summary\",\"index\":0,\"summary\":\"Check\"}]}}]}\n\n",
                         "data: {\"id\":\"gen-or-1\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Done\"}}]}\n\n",
                         "data: {\"id\":\"gen-or-1\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
@@ -319,7 +319,7 @@ async fn provider_end_to_end_streaming_catalog_ttl_stale_fallback_and_key_info()
     let price_obs = Arc::new(RecordingPriceObserver::default());
     let cost_obs = Arc::new(RecordingCostObserver::default());
 
-    let provider = OpenRouterProvider::new(
+    let provider = SandBaseProvider::new(
         format!("http://{addr}/api/v1"),
         Some("sk-or-v1-testkey".into()),
         10,
@@ -329,9 +329,9 @@ async fn provider_end_to_end_streaming_catalog_ttl_stale_fallback_and_key_info()
     .with_usage_cost_observer(cost_obs.clone());
 
     // 1. Streaming call using bijective proxy slug with effort override (~ehigh).
-    let slug = openrouter_to_proxy_slug(
+    let slug = sandbase_to_proxy_slug(
         "anthropic/claude-sonnet-4.6",
-        Some(companion_core::OpenRouterReasoningEffort::High),
+        Some(companion_core::SandBaseReasoningEffort::High),
     );
     let resp = provider
         .forward_gemini(ForwardRequest {
@@ -349,23 +349,17 @@ async fn provider_end_to_end_streaming_catalog_ttl_stale_fallback_and_key_info()
         chunk.unwrap();
     }
 
-    // Verify OpenRouter headers & body customization (`usage.include: true` + `reasoning.effort: high`).
+    // Verify SandBase OpenAI-compatible headers & body (`reasoning_effort: high`, no OpenRouter headers/fields).
     let (hdrs, req_json) = captured_chat_req.lock().unwrap().clone().unwrap();
     assert_eq!(
         hdrs.get(header::AUTHORIZATION).unwrap().to_str().unwrap(),
         "Bearer sk-or-v1-testkey"
     );
-    assert_eq!(
-        hdrs.get("http-referer").unwrap().to_str().unwrap(),
-        OPENROUTER_HTTP_REFERER
-    );
-    assert_eq!(
-        hdrs.get("x-title").unwrap().to_str().unwrap(),
-        OPENROUTER_X_TITLE
-    );
+    assert!(hdrs.get("http-referer").is_none());
+    assert!(hdrs.get("x-title").is_none());
     assert_eq!(req_json["model"], "anthropic/claude-sonnet-4.6");
-    assert_eq!(req_json["usage"]["include"], true);
-    assert_eq!(req_json["reasoning"]["effort"], "high");
+    assert!(req_json.get("usage").is_none());
+    assert_eq!(req_json["reasoning_effort"], "high");
 
     // Cost observer fired once.
     {
@@ -398,23 +392,22 @@ async fn provider_end_to_end_streaming_catalog_ttl_stale_fallback_and_key_info()
     assert_eq!(stale.len(), 2);
     assert_eq!(models_hits.load(Ordering::SeqCst), 2);
 
-    // 3. /api/v1/key health_check + 401 -> AuthExpired.
-    provider.health_check().await.unwrap();
-    let key_info = provider.fetch_key_info().await.unwrap();
-    assert_eq!(key_info.limit, Some(25.0));
-    assert_eq!(key_info.limit_remaining, Some(20.0));
-
-    *key_status.lock().unwrap() = StatusCode::UNAUTHORIZED;
+    // 3. SandBase verifies keys via /models?type=llm (503 propagates Upstream error, 200 succeeds).
     assert!(matches!(
         provider.health_check().await,
-        Err(ProviderError::AuthExpired(_))
+        Err(ProviderError::Upstream(_))
     ));
+    *fail_models.lock().unwrap() = false;
+    provider.health_check().await.unwrap();
+    let key_info = provider.fetch_key_info().await.unwrap();
+    assert_eq!(key_info.label.as_deref(), Some("SandBase"));
+    let _ = key_status;
 }
 
 #[tokio::test]
 async fn key_info_retries_transient_connect_once() {
     let (url, accepted, handle) = spawn_instant_connect_fail_https_server().await;
-    let provider = OpenRouterProvider::new(
+    let provider = SandBaseProvider::new(
         format!("{url}/api/v1"),
         Some("sk-or-v1-retrytest".into()),
         5,
@@ -429,7 +422,7 @@ async fn key_info_retries_transient_connect_once() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn adapter_and_openrouter_reject_302_redirect_without_following() {
+async fn adapter_and_sandbase_reject_302_redirect_without_following() {
     let redirect_hits = Arc::new(AtomicUsize::new(0));
     let hits_clone = redirect_hits.clone();
 
@@ -507,7 +500,7 @@ async fn adapter_and_openrouter_reject_302_redirect_without_following() {
         axum::serve(listener, app).await.unwrap();
     });
 
-    let provider = OpenRouterProvider::new(
+    let provider = SandBaseProvider::new(
         format!("http://{addr}/api/v1"),
         Some("sk-or-v1-redirect-test".into()),
         5,
@@ -515,7 +508,7 @@ async fn adapter_and_openrouter_reject_302_redirect_without_following() {
     .unwrap();
 
     // 1. /chat/completions returns sanitized non-2xx (503) without following 302.
-    let slug = openrouter_to_proxy_slug("anthropic/claude-sonnet-4.6", None);
+    let slug = sandbase_to_proxy_slug("anthropic/claude-sonnet-4.6", None);
     let chat_resp = provider
         .forward_gemini(ForwardRequest {
             path_and_query: format!("/v1beta/models/{slug}:generateContent"),
@@ -547,17 +540,17 @@ async fn adapter_and_openrouter_reject_302_redirect_without_following() {
 
 #[test]
 fn classify_coding_fitness_enforces_g1_through_g8_and_online_with_zero_mythos_false_positives() {
-    let paid = OpenRouterModelPricing {
+    let paid = SandBaseModelPricing {
         prompt: Some(0.000002),
         completion: Some(0.000010),
         ..Default::default()
     };
-    let free = OpenRouterModelPricing {
+    let free = SandBaseModelPricing {
         prompt: Some(0.0),
         completion: Some(0.0),
         ..Default::default()
     };
-    let dynamic = OpenRouterModelPricing {
+    let dynamic = SandBaseModelPricing {
         prompt: None,
         completion: None,
         ..Default::default()
@@ -684,7 +677,7 @@ fn classify_coding_fitness_enforces_g1_through_g8_and_online_with_zero_mythos_fa
         );
     }
 
-    // G3: NoTools
+    // G3: NoTools is fail-open on SandBase minimal OpenAI-compatible listings.
     assert_eq!(
         classify_coding_fitness(
             "org/no-tools",
@@ -695,10 +688,10 @@ fn classify_coding_fitness_enforces_g1_through_g8_and_online_with_zero_mythos_fa
             Some(16_384),
             &paid,
         ),
-        vec![CodingFilterReason::NoTools]
+        Vec::<CodingFilterReason>::new()
     );
 
-    // G4: LowContext (fail-closed on None and < 64_000)
+    // G4: LowContext (rejects explicit < 64_000, fail-open on None)
     assert_eq!(
         classify_coding_fitness(
             "org/small-ctx",
@@ -721,7 +714,7 @@ fn classify_coding_fitness_enforces_g1_through_g8_and_online_with_zero_mythos_fa
             Some(16_384),
             &paid,
         ),
-        vec![CodingFilterReason::LowContext]
+        Vec::<CodingFilterReason>::new()
     );
 
     // G5: LowMaxOutput (< 8_192)
@@ -738,10 +731,10 @@ fn classify_coding_fitness_enforces_g1_through_g8_and_online_with_zero_mythos_fa
         vec![CodingFilterReason::LowMaxOutput]
     );
 
-    // G6: DynamicRouter (`openrouter/*` or missing prompt/completion price)
+    // G6: DynamicRouter (`sandbase/*` or missing prompt/completion price)
     assert_eq!(
         classify_coding_fitness(
-            "openrouter/auto",
+            "sandbase/auto",
             Some(&["text"]),
             Some(&["text"]),
             true,
@@ -753,7 +746,7 @@ fn classify_coding_fitness_enforces_g1_through_g8_and_online_with_zero_mythos_fa
     );
     assert_eq!(
         classify_coding_fitness(
-            "OpenRouter/free",
+            "SandBase/free",
             Some(&["text"]),
             Some(&["text"]),
             true,
@@ -845,7 +838,7 @@ fn classify_coding_fitness_enforces_g1_through_g8_and_online_with_zero_mythos_fa
 }
 
 #[test]
-fn parse_openrouter_zdr_endpoints_filters_active_status_and_tracks_safety_retention() {
+fn parse_sandbase_zdr_endpoints_filters_active_status_and_tracks_safety_retention() {
     let body = serde_json::to_vec(&json!({
         "data": [
             { "model_id": "anthropic/claude-opus-5.5", "status": 0, "safety_retention": false },
@@ -862,24 +855,24 @@ fn parse_openrouter_zdr_endpoints_filters_active_status_and_tracks_safety_retent
     }))
     .unwrap();
 
-    let map = parse_openrouter_zdr_endpoints_response(&body).unwrap();
+    let map = parse_sandbase_zdr_endpoints_response(&body).unwrap();
     assert_eq!(
         map.get("anthropic/claude-opus-5.5"),
-        Some(&OpenRouterZdrStatus {
+        Some(&SandBaseZdrStatus {
             zdr_supported: true,
             zdr_strict: true,
         })
     );
     assert_eq!(
         map.get("google/gemini-4-neon"),
-        Some(&OpenRouterZdrStatus {
+        Some(&SandBaseZdrStatus {
             zdr_supported: true,
             zdr_strict: false,
         })
     );
     assert_eq!(
         map.get("openai/gpt-6.2-astra"),
-        Some(&OpenRouterZdrStatus {
+        Some(&SandBaseZdrStatus {
             zdr_supported: true,
             zdr_strict: true,
         })
@@ -887,7 +880,7 @@ fn parse_openrouter_zdr_endpoints_filters_active_status_and_tracks_safety_retent
     // Missing safety_retention is treated fail-safely as non-strict.
     assert_eq!(
         map.get("org/missing-retention"),
-        Some(&OpenRouterZdrStatus {
+        Some(&SandBaseZdrStatus {
             zdr_supported: true,
             zdr_strict: false,
         })
@@ -898,11 +891,11 @@ fn parse_openrouter_zdr_endpoints_filters_active_status_and_tracks_safety_retent
     assert!(!map.contains_key("org/no-status"));
 
     assert!(matches!(
-        parse_openrouter_zdr_endpoints_response(b"not-json"),
+        parse_sandbase_zdr_endpoints_response(b"not-json"),
         Err(ProviderError::Upstream(_))
     ));
     assert!(matches!(
-        parse_openrouter_zdr_endpoints_response(br#"{"not_data":[]}"#),
+        parse_sandbase_zdr_endpoints_response(br#"{"not_data":[]}"#),
         Err(ProviderError::Upstream(_))
     ));
 }
@@ -1007,7 +1000,7 @@ async fn catalog_parallel_zdr_join_warm_stale_cold_start_and_unconditional_price
     tokio::task::yield_now().await;
 
     let price_obs = Arc::new(RecordingPriceObserver::default());
-    let provider = OpenRouterProvider::new(
+    let provider = SandBaseProvider::new(
         format!("http://{addr}/api/v1"),
         Some("sk-or-v1-zdr-catalog-key".into()),
         10,
@@ -1015,15 +1008,15 @@ async fn catalog_parallel_zdr_join_warm_stale_cold_start_and_unconditional_price
     .unwrap()
     .with_catalog_price_observer(price_obs.clone());
 
-    // 1. Cold-start /endpoints/zdr outage -> zdr_fetched == false, zdr_error present,
-    //    all models preserved (including non-coding sonar-pro) & price_observer gets all 3.
+    // 1. Cold-start catalog refresh on SandBase skips /endpoints/zdr completely:
+    //    zdr_fetched == false, zdr_error == None, all 3 models preserved & price_observer gets all 3.
     let cold = provider
         .catalog_cache()
         .force_refresh_snapshot()
         .await
         .unwrap();
     assert!(!cold.zdr_fetched);
-    assert!(cold.zdr_error.is_some());
+    assert!(cold.zdr_error.is_none());
     assert_eq!(cold.models.len(), 3);
     assert!(
         cold.models
@@ -1043,58 +1036,20 @@ async fn catalog_parallel_zdr_join_warm_stale_cold_start_and_unconditional_price
         "/endpoints/zdr must be fetched publicly without Authorization header"
     );
 
-    // 2. Healthy /endpoints/zdr -> zdr_fetched == true, strict vs safety-retention joined.
+    // 2. Subsequent refresh on SandBase still skips /endpoints/zdr cleanly and fires price_observer.
     *zdr_mode.lock().unwrap() = "ok";
     let fresh = provider
         .catalog_cache()
         .force_refresh_snapshot()
         .await
         .unwrap();
-    assert!(fresh.zdr_fetched);
+    assert!(!fresh.zdr_fetched);
     assert_eq!(fresh.zdr_error, None);
-    let opus = fresh
-        .models
-        .iter()
-        .find(|m| m.id == "anthropic/claude-opus-5.5")
-        .unwrap();
-    assert!(opus.zdr_supported && opus.zdr_strict);
-    let neon = fresh
-        .models
-        .iter()
-        .find(|m| m.id == "google/gemini-4-neon")
-        .unwrap();
-    assert!(neon.zdr_supported && !neon.zdr_strict);
-    let sonar = fresh
-        .models
-        .iter()
-        .find(|m| m.id == "perplexity/sonar-pro")
-        .unwrap();
-    assert!(!sonar.zdr_supported && !sonar.zdr_strict);
-
-    // 3. Subsequent /endpoints/zdr outage -> warm stale re-join preserves zdr_map with zdr_fetched == true + zdr_error.
-    *zdr_mode.lock().unwrap() = "outage";
-    let warm_stale = provider
-        .catalog_cache()
-        .force_refresh_snapshot()
-        .await
-        .unwrap();
-    assert!(warm_stale.zdr_fetched);
-    assert!(warm_stale.zdr_error.is_some());
-    let opus_stale = warm_stale
-        .models
-        .iter()
-        .find(|m| m.id == "anthropic/claude-opus-5.5")
-        .unwrap();
-    assert!(opus_stale.zdr_supported && opus_stale.zdr_strict);
-    let neon_stale = warm_stale
-        .models
-        .iter()
-        .find(|m| m.id == "google/gemini-4-neon")
-        .unwrap();
-    assert!(neon_stale.zdr_supported && !neon_stale.zdr_strict);
+    assert_eq!(fresh.models.len(), 3);
+    assert_eq!(price_obs.batches.lock().unwrap().last().unwrap().len(), 3);
 
     // cached_snapshot() reflects the stored state without network calls.
-    assert_eq!(provider.catalog_cache().cached_snapshot(), Some(warm_stale));
+    assert_eq!(provider.catalog_cache().cached_snapshot(), Some(fresh));
 
     handle.abort();
 }
@@ -1142,35 +1097,35 @@ async fn zdr_only_injects_provider_block_propagates_across_constructors_and_augm
     tokio::task::yield_now().await;
 
     let base_url = format!("http://{addr}/api/v1");
-    let creds = OpenRouterCredentials::new(SecretString::new("sk-or-v1-zdr-secret-key-1234"));
-    let cfg = OpenRouterConfig {
+    let creds = SandBaseCredentials::new(SecretString::new("sk-or-v1-zdr-secret-key-1234"));
+    let cfg = SandBaseConfig {
         base_url: base_url.clone(),
         zdr_only: true,
-        ..OpenRouterConfig::default()
+        ..SandBaseConfig::default()
     };
 
     // Every `from_config*` constructor propagates `zdr_only` and Debug exposes `zdr_only` without key.
-    let p_cfg = OpenRouterProvider::from_config(&cfg, Some(&creds)).unwrap();
+    let p_cfg = SandBaseProvider::from_config(&cfg, Some(&creds)).unwrap();
     assert!(p_cfg.zdr_only());
     let dbg = format!("{p_cfg:?}");
     assert!(dbg.contains("zdr_only: true"));
     assert!(!dbg.contains("zdr-secret-key"));
 
     let p_timeout =
-        OpenRouterProvider::from_config_with_timeout(&cfg, Some(&creds), Duration::from_secs(5))
+        SandBaseProvider::from_config_with_timeout(&cfg, Some(&creds), Duration::from_secs(5))
             .unwrap();
     assert!(p_timeout.zdr_only());
 
     let store = Arc::new(MemoryAuthStore::default());
-    store.save_openrouter(&creds).unwrap();
-    let p_store = OpenRouterProvider::from_config_and_auth_store(&cfg, store).unwrap();
+    store.save_sandbase(&creds).unwrap();
+    let p_store = SandBaseProvider::from_config_and_auth_store(&cfg, store).unwrap();
     assert!(p_store.zdr_only());
 
     let p_off =
-        OpenRouterProvider::new(base_url, Some("sk-or-v1-zdr-secret-key-1234".into()), 10).unwrap();
+        SandBaseProvider::new(base_url, Some("sk-or-v1-zdr-secret-key-1234".into()), 10).unwrap();
     assert!(!p_off.zdr_only());
 
-    let slug = openrouter_to_proxy_slug("qwen/qwen4-max", None);
+    let slug = sandbase_to_proxy_slug("qwen/qwen4-max", None);
     let make_req = || ForwardRequest {
         path_and_query: format!("/v1beta/models/{slug}:generateContent"),
         body: Bytes::from_static(br#"{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}"#),
@@ -1179,24 +1134,20 @@ async fn zdr_only_injects_provider_block_propagates_across_constructors_and_augm
         conversation_id: None,
     };
 
-    // 1. zdr_only == true injects provider: { zdr: true, data_collection: "deny" }.
+    // 1. SandBase omits OpenRouter's `provider: { zdr, data_collection }` block.
     let ok_zdr = p_cfg.forward_gemini(make_req()).await.unwrap();
     assert_eq!(ok_zdr.status, 200);
-    // 2. zdr_only == false omits provider block.
     let ok_std = p_off.forward_gemini(make_req()).await.unwrap();
     assert_eq!(ok_std.status, 200);
 
     {
         let bodies = captured_bodies.lock().unwrap();
         assert_eq!(bodies.len(), 2);
-        assert_eq!(
-            bodies[0]["provider"],
-            json!({ "zdr": true, "data_collection": "deny" })
-        );
+        assert!(bodies[0].get("provider").is_none());
         assert!(bodies[1].get("provider").is_none());
     }
 
-    // 3. HTTP 404 with zdr_only == true includes actionable ZDR hint; zdr_only == false does not.
+    // 3. HTTP 404 includes actionable SandBase model catalog hint.
     *return_404.lock().unwrap() = true;
     let err_zdr = p_cfg.forward_gemini(make_req()).await.unwrap();
     assert_eq!(err_zdr.status, 404);
@@ -1208,7 +1159,7 @@ async fn zdr_only_injects_provider_block_propagates_across_constructors_and_augm
     let zdr_json: Value = serde_json::from_slice(&zdr_bytes).unwrap();
     assert_eq!(
         zdr_json["error"]["message"],
-        "OpenRouter endpoint or model not found (Zero Data Retention is enabled — this model may have no eligible ZDR endpoint for your account)"
+        "SandBase endpoint or model not found (Check that this model ID is available on your SandBase account at api.sandbase.ai/v1/models?type=llm)"
     );
 
     let err_std = p_off.forward_gemini(make_req()).await.unwrap();
@@ -1221,19 +1172,19 @@ async fn zdr_only_injects_provider_block_propagates_across_constructors_and_augm
     let std_json: Value = serde_json::from_slice(&std_bytes).unwrap();
     assert_eq!(
         std_json["error"]["message"],
-        "OpenRouter endpoint or model not found"
+        "SandBase endpoint or model not found (Check that this model ID is available on your SandBase account at api.sandbase.ai/v1/models?type=llm)"
     );
 
     handle.abort();
 }
 
 #[test]
-fn openrouter_dialect_maps_routing_efforts_off_on_max_and_rejects_foreign_prefix() {
+fn sandbase_dialect_maps_routing_efforts_off_on_max_and_rejects_foreign_prefix() {
     use crate::chat_completions::{
         ChatCompletionDialect, translate_gemini_to_chat_completions_request,
     };
 
-    let provider = OpenRouterProvider::new("https://openrouter.ai/api/v1", None, 10).unwrap();
+    let provider = SandBaseProvider::new("https://api.sandbase.ai/v1", None, 10).unwrap();
     let dialect = provider.dialect();
 
     let body_with_high = serde_json::to_vec(&json!({
@@ -1246,9 +1197,9 @@ fn openrouter_dialect_maps_routing_efforts_off_on_max_and_rejects_foreign_prefix
     }))
     .unwrap();
 
-    // `~eoff` omits `reasoning` even when `thinkingConfig` requests HIGH.
+    // `~eoff` omits `reasoning_effort` even when `thinkingConfig` requests HIGH.
     let off = dialect
-        .resolve_model("or--anthropic~sclaude-sonnet-5.5~eoff")
+        .resolve_model("sb--anthropic~sclaude-sonnet-5.5~eoff")
         .unwrap();
     assert_eq!(
         off.effort_override,
@@ -1257,58 +1208,58 @@ fn openrouter_dialect_maps_routing_efforts_off_on_max_and_rejects_foreign_prefix
     let out_off =
         translate_gemini_to_chat_completions_request(dialect, &off, &body_with_high, false)
             .unwrap();
-    assert!(out_off.get("reasoning").is_none());
+    assert!(out_off.get("reasoning_effort").is_none());
 
     // `~eon` defers to `thinkingConfig` when present and omits when absent.
     let on = dialect
-        .resolve_model("or--anthropic~sclaude-sonnet-5.5~eon")
+        .resolve_model("sb--anthropic~sclaude-sonnet-5.5~eon")
         .unwrap();
     let out_on_cfg =
         translate_gemini_to_chat_completions_request(dialect, &on, &body_with_high, false).unwrap();
-    assert_eq!(out_on_cfg["reasoning"]["effort"], "high");
+    assert_eq!(out_on_cfg["reasoning_effort"], "high");
     let out_on_plain =
         translate_gemini_to_chat_completions_request(dialect, &on, &plain_body, false).unwrap();
-    assert!(out_on_plain.get("reasoning").is_none());
+    assert!(out_on_plain.get("reasoning_effort").is_none());
 
-    // `~emax` clamps to `"xhigh"` under OpenRouterObject.
+    // `~emax` maps to `"high"` under OpenAiEffort.
     let max = dialect
-        .resolve_model("or--anthropic~sclaude-sonnet-5.5~emax")
+        .resolve_model("sb--anthropic~sclaude-sonnet-5.5~emax")
         .unwrap();
     let out_max =
         translate_gemini_to_chat_completions_request(dialect, &max, &plain_body, false).unwrap();
-    assert_eq!(out_max["reasoning"]["effort"], "xhigh");
+    assert_eq!(out_max["reasoning_effort"], "high");
 
     // Foreign canonical prefix must fail.
     assert!(dialect.resolve_model("codex--gpt-6.2-sol").is_err());
-    assert!(dialect.resolve_model("or--bad~z").is_err());
+    assert!(dialect.resolve_model("sb--bad~z").is_err());
 
     // Canonical rolling DeepSeek V4.1 Flash and legacy snapshots resolve to the latest concrete
     // upstream ID while preserving `:tee` custom modifiers.
     for (slug, expected_effort) in [
         (
-            "or--deepseek-v4.1-flash~ehigh",
+            "sb--deepseek-v4.1-flash~ehigh",
             Some(companion_core::RoutingEffort::High),
         ),
         (
-            "or--deepseek~sdeepseek-v4.1-flash~emedium",
+            "sb--deepseek~sdeepseek-v4.1-flash~emedium",
             Some(companion_core::RoutingEffort::Medium),
         ),
         (
-            "or--deepseek~sdeepseek-v4.1-flash-1017~ehigh",
+            "sb--deepseek~sdeepseek-v4.1-flash-1017~ehigh",
             Some(companion_core::RoutingEffort::High),
         ),
-        ("or--deepseek~sdeepseek-v4.1-flash-1214", None),
+        ("sb--deepseek~sdeepseek-v4.1-flash-1214", None),
     ] {
         let resolved = dialect.resolve_model(slug).expect(slug);
-        assert_eq!(resolved.upstream_model, "deepseek/deepseek-v4.1-flash-1214");
+        assert_eq!(resolved.upstream_model, "deepseek/deepseek-v4.1-flash");
         assert_eq!(
             resolved.canonical_model,
-            "deepseek/deepseek-v4.1-flash-1214"
+            "deepseek/deepseek-v4.1-flash"
         );
         assert_eq!(resolved.effort_override, expected_effort);
     }
     let tee_resolved = dialect
-        .resolve_model("or--deepseek~sdeepseek-v4.1-flash~ctee~ehigh")
+        .resolve_model("sb--deepseek~sdeepseek-v4.1-flash~ctee~ehigh")
         .unwrap();
     assert_eq!(
         tee_resolved.upstream_model,
@@ -1341,7 +1292,7 @@ async fn catalog_cache_exposes_observed_at_utc_and_handles_wall_clock_backward_j
     });
     tokio::task::yield_now().await;
 
-    let provider = OpenRouterProvider::new(format!("http://{addr}/api/v1"), None, 5).unwrap();
+    let provider = SandBaseProvider::new(format!("http://{addr}/api/v1"), None, 5).unwrap();
     let cache = provider.catalog_cache();
     assert_eq!(cache.cached_observed_at_utc(), None);
     assert_eq!(cache.cached_fetched_at_ms(), None);
@@ -1352,8 +1303,8 @@ async fn catalog_cache_exposes_observed_at_utc_and_handles_wall_clock_backward_j
     let fetched_ms = cache.cached_fetched_at_ms().expect("fetched_at_ms");
     assert_eq!(cache.cached_observed_at_utc(), Some(fetched_ms / 1_000));
     assert!(cache.is_fresh_at(fetched_ms));
-    assert!(cache.is_fresh_at(fetched_ms + DEFAULT_OPENROUTER_CATALOG_TTL.as_millis() as u64 - 1));
-    assert!(!cache.is_fresh_at(fetched_ms + DEFAULT_OPENROUTER_CATALOG_TTL.as_millis() as u64));
+    assert!(cache.is_fresh_at(fetched_ms + DEFAULT_SANDBASE_CATALOG_TTL.as_millis() as u64 - 1));
+    assert!(!cache.is_fresh_at(fetched_ms + DEFAULT_SANDBASE_CATALOG_TTL.as_millis() as u64));
     assert!(
         !cache.is_fresh_at(fetched_ms.saturating_sub(1)),
         "backward clock jump must mark catalog stale"

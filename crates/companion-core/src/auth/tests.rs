@@ -1448,22 +1448,22 @@ fn bearer_api_key_enforces_max_length_for_opencode_go_and_ollama() {
 }
 
 #[test]
-fn openrouter_auth_path_and_credentials_validation_redaction_and_disk_parsing() {
+fn sandbase_auth_path_and_credentials_validation_redaction_and_disk_parsing() {
     assert_eq!(
-        openrouter_auth_path(Path::new("/tmp/agy-companion/config.json")).unwrap(),
-        PathBuf::from("/tmp/agy-companion/auth/openrouter.json")
+        sandbase_auth_path(Path::new("/tmp/agy-companion/config.json")).unwrap(),
+        PathBuf::from("/tmp/agy-companion/auth/sandbase.json")
     );
-    assert!(openrouter_auth_path(Path::new("../config.json")).is_err());
+    assert!(sandbase_auth_path(Path::new("../config.json")).is_err());
 
-    // validate_openrouter_api_key accepts valid keys, trims ASCII spaces, and rejects invalid/oversized/placeholder
+    // validate_sandbase_api_key accepts valid keys, trims ASCII spaces, and rejects invalid/oversized/placeholder
     assert_eq!(
-        validate_openrouter_api_key("  sk-or-v1-abc123456789xyz  ").unwrap(),
+        validate_sandbase_api_key("  sk-or-v1-abc123456789xyz  ").unwrap(),
         "sk-or-v1-abc123456789xyz"
     );
-    let exact_max = "k".repeat(MAX_OPENROUTER_API_KEY_BYTES);
-    assert_eq!(validate_openrouter_api_key(&exact_max).unwrap(), exact_max);
+    let exact_max = "k".repeat(MAX_SANDBASE_API_KEY_BYTES);
+    assert_eq!(validate_sandbase_api_key(&exact_max).unwrap(), exact_max);
 
-    let too_long = "k".repeat(MAX_OPENROUTER_API_KEY_BYTES + 1);
+    let too_long = "k".repeat(MAX_SANDBASE_API_KEY_BYTES + 1);
     for bad in [
         "",
         "   ",
@@ -1478,14 +1478,14 @@ fn openrouter_auth_path_and_credentials_validation_redaction_and_disk_parsing() 
         too_long.as_str(),
     ] {
         let err =
-            validate_openrouter_api_key(bad).expect_err(&format!("expected rejection for {bad:?}"));
+            validate_sandbase_api_key(bad).expect_err(&format!("expected rejection for {bad:?}"));
         assert!(matches!(err, CoreError::InvalidAuthCredentials { .. }));
         assert!(!err.to_string().contains("sk-or-v1"));
     }
 
     // Custom Debug never leaks plaintext secret
-    let creds = OpenRouterCredentials::parse("sk-or-v1-super-secret-value-9999").unwrap();
-    assert_eq!(creds.schema_version, OPENROUTER_CREDENTIALS_SCHEMA_VERSION);
+    let creds = SandBaseCredentials::parse("sk-or-v1-super-secret-value-9999").unwrap();
+    assert_eq!(creds.schema_version, SANDBASE_CREDENTIALS_SCHEMA_VERSION);
     assert_eq!(creds.api_key_hint().as_deref(), Some("sk-o...9999"));
     let dbg = format!("{creds:?}");
     assert!(dbg.contains("[REDACTED]"));
@@ -1493,7 +1493,7 @@ fn openrouter_auth_path_and_credentials_validation_redaction_and_disk_parsing() 
     assert!(!dbg.contains("sk-or-v1"));
 
     // Disk parser handles missing/null/empty/placeholder as Ok(None), rejects future schema and control chars
-    let path = Path::new("openrouter.json");
+    let path = Path::new("sandbase.json");
     for none_json in [
         r#"{}"#,
         r#"{"schema_version": 1}"#,
@@ -1504,12 +1504,12 @@ fn openrouter_auth_path_and_credentials_validation_redaction_and_disk_parsing() 
         &format!(r#"{{"schema_version": 1, "api_key": "  {PROXY_PLACEHOLDER_API_KEY}  "}}"#),
     ] {
         assert_eq!(
-            OpenRouterCredentials::from_json_str(none_json, path).unwrap(),
+            SandBaseCredentials::from_json_str(none_json, path).unwrap(),
             None
         );
     }
 
-    let loaded = OpenRouterCredentials::from_json_str(
+    let loaded = SandBaseCredentials::from_json_str(
         r#"{"schema_version": 1, "api_key": "  sk-or-v1-diskkey1234  "}"#,
         path,
     )
@@ -1518,7 +1518,7 @@ fn openrouter_auth_path_and_credentials_validation_redaction_and_disk_parsing() 
     assert_eq!(loaded.api_key.expose(), "sk-or-v1-diskkey1234");
 
     assert!(matches!(
-        OpenRouterCredentials::from_json_str(
+        SandBaseCredentials::from_json_str(
             r#"{"schema_version": 2, "api_key": "sk-or-v1-valid"}"#,
             path
         ),
@@ -1528,29 +1528,29 @@ fn openrouter_auth_path_and_credentials_validation_redaction_and_disk_parsing() 
         })
     ));
     let parse_err =
-        OpenRouterCredentials::from_json_str(r#"{"api_key": "sk-or-v1-secret-bad"#, path)
+        SandBaseCredentials::from_json_str(r#"{"api_key": "sk-or-v1-secret-bad"#, path)
             .unwrap_err();
     assert!(matches!(parse_err, CoreError::ParseAuth { .. }));
     assert!(!parse_err.to_string().contains("sk-or-v1-secret-bad"));
 }
 
 #[test]
-fn file_and_memory_auth_store_openrouter_roundtrip_0600_and_symlink_guards() {
+fn file_and_memory_auth_store_sandbase_roundtrip_0600_and_symlink_guards() {
     let tmp = TempDir::new().unwrap();
     let cfg_path = tmp.path().join("config.json");
     let store = FileAuthStore::for_config_path(&cfg_path).unwrap();
 
-    assert_eq!(store.load_openrouter().unwrap(), None);
-    assert_eq!(store.inspect_openrouter_stamp(), FileStamp::Missing);
-    let (stamp, creds_opt) = store.load_openrouter_with_stamp().unwrap();
+    assert_eq!(store.load_sandbase().unwrap(), None);
+    assert_eq!(store.inspect_sandbase_stamp(), FileStamp::Missing);
+    let (stamp, creds_opt) = store.load_sandbase_with_stamp().unwrap();
     assert_eq!(stamp, FileStamp::Missing);
     assert_eq!(creds_opt, None);
-    store.clear_openrouter().unwrap();
+    store.clear_sandbase().unwrap();
 
-    let creds = OpenRouterCredentials::parse("sk-or-v1-file-roundtrip-8888").unwrap();
-    store.save_openrouter(&creds).unwrap();
-    assert_eq!(store.load_openrouter().unwrap(), Some(creds.clone()));
-    let (present_stamp, loaded_opt) = store.load_openrouter_with_stamp().unwrap();
+    let creds = SandBaseCredentials::parse("sk-or-v1-file-roundtrip-8888").unwrap();
+    store.save_sandbase(&creds).unwrap();
+    assert_eq!(store.load_sandbase().unwrap(), Some(creds.clone()));
+    let (present_stamp, loaded_opt) = store.load_sandbase_with_stamp().unwrap();
     assert!(matches!(present_stamp, FileStamp::Present { .. }));
     assert_eq!(loaded_opt, Some(creds.clone()));
 
@@ -1562,7 +1562,7 @@ fn file_and_memory_auth_store_openrouter_roundtrip_0600_and_symlink_guards() {
             .permissions()
             .mode()
             & 0o777;
-        let file_mode = fs::metadata(store.openrouter_path())
+        let file_mode = fs::metadata(store.sandbase_path())
             .unwrap()
             .permissions()
             .mode()
@@ -1570,49 +1570,49 @@ fn file_and_memory_auth_store_openrouter_roundtrip_0600_and_symlink_guards() {
         assert_eq!(auth_mode, 0o700);
         assert_eq!(file_mode, 0o600);
 
-        // Symlinked openrouter.json rejected
+        // Symlinked sandbase.json rejected
         let victim = tmp.path().join("victim.txt");
         fs::write(&victim, b"untouched").unwrap();
-        fs::remove_file(store.openrouter_path()).unwrap();
-        symlink(&victim, store.openrouter_path()).unwrap();
+        fs::remove_file(store.sandbase_path()).unwrap();
+        symlink(&victim, store.sandbase_path()).unwrap();
         assert!(matches!(
-            store.load_openrouter(),
+            store.load_sandbase(),
             Err(CoreError::Fs(FsError::SymlinkRejected { .. }))
         ));
         assert!(matches!(
-            store.save_openrouter(&creds),
+            store.save_sandbase(&creds),
             Err(CoreError::Fs(FsError::SymlinkRejected { .. }))
         ));
         assert!(matches!(
-            store.clear_openrouter(),
+            store.clear_sandbase(),
             Err(CoreError::Fs(FsError::SymlinkRejected { .. }))
         ));
         assert_eq!(fs::read(&victim).unwrap(), b"untouched");
-        fs::remove_file(store.openrouter_path()).unwrap();
+        fs::remove_file(store.sandbase_path()).unwrap();
     }
 
     // Re-save and clear
-    store.save_openrouter(&creds).unwrap();
-    store.clear_openrouter().unwrap();
-    assert_eq!(store.load_openrouter().unwrap(), None);
+    store.save_sandbase(&creds).unwrap();
+    store.clear_sandbase().unwrap();
+    assert_eq!(store.load_sandbase().unwrap(), None);
 
     // MemoryAuthStore roundtrip
     let mem = MemoryAuthStore::new();
-    assert_eq!(mem.load_openrouter().unwrap(), None);
-    mem.save_openrouter(&creds).unwrap();
-    assert_eq!(mem.load_openrouter().unwrap(), Some(creds.clone()));
+    assert_eq!(mem.load_sandbase().unwrap(), None);
+    mem.save_sandbase(&creds).unwrap();
+    assert_eq!(mem.load_sandbase().unwrap(), Some(creds.clone()));
     let mut bad = creds;
     bad.api_key = SecretString::new("sk-or-v1-bad\nkey");
     assert!(matches!(
-        mem.save_openrouter(&bad),
+        mem.save_sandbase(&bad),
         Err(CoreError::InvalidAuthCredentials { .. })
     ));
-    mem.clear_openrouter().unwrap();
-    assert_eq!(mem.load_openrouter().unwrap(), None);
+    mem.clear_sandbase().unwrap();
+    assert_eq!(mem.load_sandbase().unwrap(), None);
 
-    let seeded = MemoryAuthStore::with_openrouter_key(SecretString::new("sk-or-v1-seeded-1234"));
+    let seeded = MemoryAuthStore::with_sandbase_key(SecretString::new("sk-or-v1-seeded-1234"));
     assert_eq!(
-        seeded.load_openrouter().unwrap().unwrap().api_key.expose(),
+        seeded.load_sandbase().unwrap().unwrap().api_key.expose(),
         "sk-or-v1-seeded-1234"
     );
 }

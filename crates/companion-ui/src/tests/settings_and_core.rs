@@ -666,7 +666,7 @@ fn golden_wire_fixtures_match_rust_serialization_verbatim() {
                 codex: RedactedCodexConfig::default(),
                 ollama: RedactedOllamaConfig::default(),
                 ollama_local: companion_core::RedactedOllamaLocalConfig::default(),
-                openrouter: companion_core::RedactedOpenRouterConfig::default(),
+                sandbase: companion_core::RedactedSandBaseConfig::default(),
             },
             launcher_auto_start: Some(true),
             check_for_updates: None,
@@ -788,7 +788,7 @@ fn golden_wire_fixtures_match_rust_serialization_verbatim() {
         reopen_pending: false,
         codex_usage_limits: None,
         ollama_balance: None,
-        openrouter_key_status: None,
+        sandbase_key_status: None,
         opencode_go_usage: None,
         antigravity_subscription: None,
         antigravity_subscription_state: None,
@@ -918,7 +918,7 @@ fn golden_wire_fixtures_match_rust_serialization_verbatim() {
         reopen_pending: false,
         codex_usage_limits: None,
         ollama_balance: None,
-        openrouter_key_status: None,
+        sandbase_key_status: None,
         opencode_go_usage: None,
         antigravity_subscription: None,
         antigravity_subscription_state: None,
@@ -2030,7 +2030,7 @@ fn antigravity_subscription_state_round_trips_and_omits_when_none() {
 #[test]
 fn golden_wire_fixtures_round_trip() {
     use crate::opencode_go::{OpenCodeGoStatus, OpenCodeGoTestPayload};
-    use crate::types::{GetOpenRouterKeyResult, GetOpenRouterModelsResult};
+    use crate::types::{GetSandBaseKeyResult, GetSandBaseModelsResult};
     use companion_core::SessionUsage;
 
     fn assert_round_trip<T>(name: &str, raw: &str) -> T
@@ -2086,16 +2086,16 @@ fn golden_wire_fixtures_round_trip() {
     assert!(reopen_snap.reopen_pending);
     assert!(!reopen_snap.launcher_integration.hybrid_active);
 
-    let zdr_outage: GetOpenRouterModelsResult = assert_round_trip(
-        "openrouter_models_zdr_outage.json",
-        include_str!("../../../../ui/tests/fixtures/openrouter_models_zdr_outage.json"),
+    let zdr_outage: GetSandBaseModelsResult = assert_round_trip(
+        "sandbase_models_zdr_outage.json",
+        include_str!("../../../../ui/tests/fixtures/sandbase_models_zdr_outage.json"),
     );
     assert!(!zdr_outage.zdr_fetched);
     assert!(zdr_outage.zdr_error.is_some());
 
-    let key_error: GetOpenRouterKeyResult = assert_round_trip(
-        "openrouter_key_error.json",
-        include_str!("../../../../ui/tests/fixtures/openrouter_key_error.json"),
+    let key_error: GetSandBaseKeyResult = assert_round_trip(
+        "sandbase_key_error.json",
+        include_str!("../../../../ui/tests/fixtures/sandbase_key_error.json"),
     );
     assert!(key_error.configured);
     assert!(key_error.stale);
@@ -2252,7 +2252,7 @@ async fn save_settings_migrates_existing_legacy_deepseek_config_on_key_only_save
                     "gemma4:31b"
                 ]
             },
-            "openrouter": {
+            "sandbase": {
                 "enabled_models": [
                     "deepseek/deepseek-v4.1-flash",
                     "deepseek/deepseek-v4.1-flash-1214",
@@ -2292,7 +2292,7 @@ async fn save_settings_migrates_existing_legacy_deepseek_config_on_key_only_save
         vec!["deepseek-v4.1-flash".to_string(), "gemma4:31b".to_string()]
     );
     assert_eq!(
-        snap.config.providers.openrouter.enabled_models,
+        snap.config.providers.sandbase.enabled_models,
         vec![
             "deepseek-v4.1-flash".to_string(),
             "deepseek/deepseek-v4.1-flash:tee".to_string()
@@ -2311,7 +2311,7 @@ async fn save_settings_migrates_existing_legacy_deepseek_config_on_key_only_save
         serde_json::json!(["deepseek-v4.1-flash", "gemma4:31b"])
     );
     assert_eq!(
-        persisted["providers"]["openrouter"]["enabled_models"],
+        persisted["providers"]["sandbase"]["enabled_models"],
         serde_json::json!(["deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash:tee"])
     );
 }

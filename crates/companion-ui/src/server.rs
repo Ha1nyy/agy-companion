@@ -11,23 +11,23 @@ use companion_core::integration::{IntegrationOptions, IntegrationStatus};
 #[cfg(feature = "sqlite")]
 use companion_core::ollama_quota::OllamaQuotaStore;
 #[cfg(feature = "sqlite")]
-use companion_core::openrouter_quota::OpenRouterQuotaStore;
+use companion_core::sandbase_quota::SandBaseQuotaStore;
 use companion_core::protocol::PROTOCOL_VERSION;
 use companion_core::{
     AuthStore, CloudCodeStatus, CodexCredentials, CodexRateLimitsSnapshot, Config, CoreError,
     FileAuthStore, GeminiCredentials, HostPlatform, OllamaBalanceSnapshot, OllamaCredentials,
-    OpenRouterCredentials, ProxyHealthSummary, SecretString, StatsSnapshot,
+    SandBaseCredentials, ProxyHealthSummary, SecretString, StatsSnapshot,
     curated_codex_model_presets, curated_model_presets, curated_ollama_model_presets,
 };
 #[cfg(feature = "sqlite")]
 use companion_core::{
-    CODEX_AUTH_FILENAME, CodexSignInBinding, OpenRouterKeyStatusRecord, inspect_auth_file_stamp,
+    CODEX_AUTH_FILENAME, CodexSignInBinding, SandBaseKeyStatusRecord, inspect_auth_file_stamp,
 };
 #[cfg(feature = "sqlite")]
 use companion_providers::CodexProvider;
 use companion_providers::{
     CodexAuthManager, DEFAULT_PROBE_TIMEOUT, LocalOllamaCatalogCache, LoopbackProxyClient,
-    OpenCodeGoUsageCache, OpenRouterCatalogCache, evaluate_health,
+    OpenCodeGoUsageCache, SandBaseCatalogCache, evaluate_health,
 };
 
 #[cfg(feature = "sqlite")]
@@ -35,7 +35,7 @@ use crate::swr_quota::{
     SwrQuotaL2Record, SwrQuotaSlot, compute_binding_fingerprint, normalize_binding_base_url,
 };
 use crate::types::{
-    AccountPlanStatus, OllamaBalanceStatus, OpenRouterKeyStatusSnapshot, SettingsSnapshot, UiError,
+    AccountPlanStatus, OllamaBalanceStatus, SandBaseKeyStatusSnapshot, SettingsSnapshot, UiError,
     UiServerOptions,
 };
 use crate::ui_resource::{EMBEDDED_UI_HTML, load_ui_html_override, resolve_ui_html_override_path};
@@ -72,17 +72,17 @@ pub(crate) struct LoadedConfigAndAuth {
     pub(crate) gemini_creds: Option<GeminiCredentials>,
     pub(crate) codex_auth: LoadedCodexAuth,
     pub(crate) ollama_creds: Option<OllamaCredentials>,
-    pub(crate) openrouter_creds: Option<OpenRouterCredentials>,
+    pub(crate) sandbase_creds: Option<SandBaseCredentials>,
 }
 
-pub(crate) struct OpenRouterCatalogSlot {
+pub(crate) struct SandBaseCatalogSlot {
     pub(crate) base_url: String,
     pub(crate) api_key: Option<SecretString>,
-    pub(crate) cache: OpenRouterCatalogCache,
+    pub(crate) cache: SandBaseCatalogCache,
     pub(crate) fetched_at_ms: Option<u64>,
 }
 
-impl OpenRouterCatalogSlot {
+impl SandBaseCatalogSlot {
     pub(crate) fn is_fresh_at(&self, now_ms: u64, ttl: Duration) -> bool {
         let ttl_ms = u64::try_from(ttl.as_millis()).unwrap_or(u64::MAX);
         self.fetched_at_ms
@@ -109,10 +109,10 @@ pub struct CompanionUiServer {
     #[cfg(feature = "dev-debug")]
     pub(crate) debug_config_write_lock: Arc<tokio::sync::Mutex<()>>,
     pub(crate) latched_hybrid_active: Arc<AtomicBool>,
-    pub(crate) openrouter_catalog: Arc<Mutex<Option<OpenRouterCatalogSlot>>>,
-    pub(crate) openrouter_key_error_streak: Arc<AtomicU32>,
+    pub(crate) sandbase_catalog: Arc<Mutex<Option<SandBaseCatalogSlot>>>,
+    pub(crate) sandbase_key_error_streak: Arc<AtomicU32>,
     #[cfg(feature = "sqlite")]
-    pub(crate) openrouter_key_status: Arc<SwrQuotaSlot<OpenRouterKeyStatusRecord>>,
+    pub(crate) sandbase_key_status: Arc<SwrQuotaSlot<SandBaseKeyStatusRecord>>,
     #[cfg(feature = "sqlite")]
     pub(crate) codex_quota_fallback: Arc<Mutex<LastKnownCodexQuota>>,
     #[cfg(feature = "sqlite")]
@@ -175,10 +175,10 @@ impl CompanionUiServer {
             #[cfg(feature = "dev-debug")]
             debug_config_write_lock: Arc::new(tokio::sync::Mutex::new(())),
             latched_hybrid_active: Arc::new(AtomicBool::new(false)),
-            openrouter_catalog: Arc::new(Mutex::new(None)),
-            openrouter_key_error_streak: Arc::new(AtomicU32::new(0)),
+            sandbase_catalog: Arc::new(Mutex::new(None)),
+            sandbase_key_error_streak: Arc::new(AtomicU32::new(0)),
             #[cfg(feature = "sqlite")]
-            openrouter_key_status: Arc::new(SwrQuotaSlot::new()),
+            sandbase_key_status: Arc::new(SwrQuotaSlot::new()),
             #[cfg(feature = "sqlite")]
             codex_quota_fallback: Arc::new(Mutex::new(LastKnownCodexQuota::default())),
             #[cfg(feature = "sqlite")]
@@ -223,13 +223,13 @@ impl CompanionUiServer {
             let gemini_creds = auth_store.load_gemini()?;
             let codex_auth = LoadedCodexAuth::load(auth_store.as_ref())?;
             let ollama_creds = auth_store.load_ollama()?;
-            let openrouter_creds = auth_store.load_openrouter()?;
+            let sandbase_creds = auth_store.load_sandbase()?;
             Ok::<_, CoreError>(LoadedConfigAndAuth {
                 cfg,
                 gemini_creds,
                 codex_auth,
                 ollama_creds,
-                openrouter_creds,
+                sandbase_creds,
             })
         })
         .await
@@ -237,18 +237,18 @@ impl CompanionUiServer {
         .map_err(|err| err.to_string())
     }
 
-    pub(crate) async fn load_openrouter_config_and_auth_blocking(
+    pub(crate) async fn load_sandbase_config_and_auth_blocking(
         &self,
-    ) -> Result<(Config, Option<OpenRouterCredentials>), String> {
+    ) -> Result<(Config, Option<SandBaseCredentials>), String> {
         let config_path = self.config_path.clone();
         let auth_store = Arc::clone(&self.auth_store);
         tokio::task::spawn_blocking(move || {
             let cfg = Config::load_or_default(&config_path)?;
-            let openrouter_creds = auth_store.load_openrouter()?;
-            Ok::<_, CoreError>((cfg, openrouter_creds))
+            let sandbase_creds = auth_store.load_sandbase()?;
+            Ok::<_, CoreError>((cfg, sandbase_creds))
         })
         .await
-        .map_err(|err| format!("openrouter config/auth load task failed: {err}"))?
+        .map_err(|err| format!("sandbase config/auth load task failed: {err}"))?
         .map_err(|err| err.to_string())
     }
 
@@ -610,36 +610,36 @@ impl CompanionUiServer {
     }
 
     #[cfg(feature = "sqlite")]
-    pub(crate) async fn load_openrouter_key_status_slot(
+    pub(crate) async fn load_sandbase_key_status_slot(
         &self,
         cfg: &Config,
-        creds: &OpenRouterCredentials,
-    ) -> Option<crate::swr_quota::SwrQuotaSnapshot<OpenRouterKeyStatusRecord>> {
+        creds: &SandBaseCredentials,
+    ) -> Option<crate::swr_quota::SwrQuotaSnapshot<SandBaseKeyStatusRecord>> {
         let expected_key = creds.api_key.expose().to_string();
-        let base_url = cfg.providers.openrouter.base_url.clone();
+        let base_url = cfg.providers.sandbase.base_url.clone();
         let fingerprint =
             compute_binding_fingerprint(&expected_key, normalize_binding_base_url(&base_url));
         let (binding_changed, needs_l2_hydration) =
-            self.openrouter_key_status.ensure_binding(fingerprint);
+            self.sandbase_key_status.ensure_binding(fingerprint);
 
         if binding_changed {
             let cfg_for_clear = cfg.clone();
             let clear_res = tokio::task::spawn_blocking(move || -> Result<(), CoreError> {
                 let usage_dir = cfg_for_clear.effective_usage_dir()?;
-                OpenRouterQuotaStore::new(usage_dir)?.clear_key_status()
+                SandBaseQuotaStore::new(usage_dir)?.clear_key_status()
             })
             .await;
             match clear_res {
                 Ok(Ok(())) => {}
                 Ok(Err(err)) => {
-                    self.openrouter_key_status.log_error_transition(
-                        "openrouter",
+                    self.sandbase_key_status.log_error_transition(
+                        "sandbase",
                         crate::tools::classify_core_error_kind(&err),
                     );
                 }
                 Err(_) => {
-                    self.openrouter_key_status
-                        .log_error_transition("openrouter", "task_join_error");
+                    self.sandbase_key_status
+                        .log_error_transition("sandbase", "task_join_error");
                 }
             }
         }
@@ -649,19 +649,19 @@ impl CompanionUiServer {
             let store = Arc::clone(&self.auth_store);
             let expected_key_for_read = expected_key.clone();
             let read_res = tokio::task::spawn_blocking(
-                move || -> Result<Option<SwrQuotaL2Record<OpenRouterKeyStatusRecord>>, CoreError> {
-                    let current = store.load_openrouter()?;
+                move || -> Result<Option<SwrQuotaL2Record<SandBaseKeyStatusRecord>>, CoreError> {
+                    let current = store.load_sandbase()?;
                     if current.as_ref().map(|c| c.api_key.expose())
                         != Some(expected_key_for_read.as_str())
                     {
                         return Ok(None);
                     }
                     let usage_dir = cfg_for_read.effective_usage_dir()?;
-                    let cache = OpenRouterQuotaStore::new(usage_dir)?;
+                    let cache = SandBaseQuotaStore::new(usage_dir)?;
                     let Some(record) = cache.load_key_status()? else {
                         return Ok(None);
                     };
-                    let after = store.load_openrouter()?;
+                    let after = store.load_sandbase()?;
                     if after.as_ref().map(|c| c.api_key.expose())
                         != Some(expected_key_for_read.as_str())
                     {
@@ -680,45 +680,45 @@ impl CompanionUiServer {
             .await;
             match read_res {
                 Ok(Ok(record)) => {
-                    self.openrouter_key_status
+                    self.sandbase_key_status
                         .hydrate_from_l2(fingerprint, record);
                 }
                 Ok(Err(err)) => {
-                    self.openrouter_key_status.log_error_transition(
-                        "openrouter",
+                    self.sandbase_key_status.log_error_transition(
+                        "sandbase",
                         crate::tools::classify_core_error_kind(&err),
                     );
                 }
                 Err(_) => {
-                    self.openrouter_key_status
-                        .log_error_transition("openrouter", "task_join_error");
+                    self.sandbase_key_status
+                        .log_error_transition("sandbase", "task_join_error");
                 }
             }
         }
 
-        self.openrouter_key_status.snapshot(fingerprint)
+        self.sandbase_key_status.snapshot(fingerprint)
     }
 
     #[cfg(feature = "sqlite")]
-    async fn read_openrouter_key_status(
+    async fn read_sandbase_key_status(
         &self,
         cfg: &Config,
-        openrouter_creds: Option<&OpenRouterCredentials>,
-    ) -> Option<OpenRouterKeyStatusSnapshot> {
-        let Some(creds) = openrouter_creds else {
-            self.openrouter_key_status.invalidate_and_clear();
+        sandbase_creds: Option<&SandBaseCredentials>,
+    ) -> Option<SandBaseKeyStatusSnapshot> {
+        let Some(creds) = sandbase_creds else {
+            self.sandbase_key_status.invalidate_and_clear();
             return None;
         };
         if creds.validate().is_err() {
-            self.openrouter_key_status.invalidate_and_clear();
+            self.sandbase_key_status.invalidate_and_clear();
             return None;
         }
-        let snap = self.load_openrouter_key_status_slot(cfg, creds).await?;
+        let snap = self.load_sandbase_key_status_slot(cfg, creds).await?;
         let record = snap.value?;
         if record.fetched_at_ms == 0 {
             return None;
         }
-        let mut out = OpenRouterKeyStatusSnapshot::from(record);
+        let mut out = SandBaseKeyStatusSnapshot::from(record);
         out.next_allowed_poll_at_ms = snap.next_allowed_poll_at_ms;
         out.last_error = snap.last_error;
         Some(out)
@@ -731,7 +731,7 @@ impl CompanionUiServer {
         gemini_creds: Option<&GeminiCredentials>,
         codex_auth: Option<&LoadedCodexAuth>,
         ollama_creds: Option<&OllamaCredentials>,
-        openrouter_creds: Option<&OpenRouterCredentials>,
+        sandbase_creds: Option<&SandBaseCredentials>,
         integration_override: Option<IntegrationStatus>,
         conversation_id: Option<&str>,
     ) -> SettingsSnapshot {
@@ -821,9 +821,9 @@ impl CompanionUiServer {
         #[cfg(not(feature = "sqlite"))]
         let ollama_balance: Option<OllamaBalanceStatus> = None;
         #[cfg(feature = "sqlite")]
-        let openrouter_key_status = self.read_openrouter_key_status(cfg, openrouter_creds).await;
+        let sandbase_key_status = self.read_sandbase_key_status(cfg, sandbase_creds).await;
         #[cfg(not(feature = "sqlite"))]
-        let openrouter_key_status: Option<OpenRouterKeyStatusSnapshot> = None;
+        let sandbase_key_status: Option<SandBaseKeyStatusSnapshot> = None;
         let codex_creds = codex_auth.and_then(|auth| auth.credentials.as_ref());
         let ocgo_snap = self.opencode_go_usage_cache.snapshot();
         let opencode_go_usage =
@@ -834,7 +834,7 @@ impl CompanionUiServer {
                 gemini_creds,
                 codex_creds,
                 ollama_creds,
-                openrouter_creds,
+                sandbase_creds,
             ),
             binary_version,
             proxy,
@@ -850,7 +850,7 @@ impl CompanionUiServer {
             reopen_pending: false,
             codex_usage_limits,
             ollama_balance,
-            openrouter_key_status,
+            sandbase_key_status,
             opencode_go_usage,
             platform: HostPlatform::current(),
             account_plan,

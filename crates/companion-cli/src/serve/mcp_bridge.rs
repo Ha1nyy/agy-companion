@@ -6,13 +6,13 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use companion_core::codex_quota::CodexQuotaStore;
 use companion_core::fs_safe::{self, SymlinkPolicy};
 use companion_core::ollama_quota::OllamaQuotaStore;
-use companion_core::openrouter_quota::OpenRouterQuotaStore;
+use companion_core::sandbase_quota::SandBaseQuotaStore;
 use companion_core::{
-    LsEndpoint, OLLAMA_QUOTA_DB_FILENAME, OPENROUTER_QUOTA_DB_FILENAME, validate_path,
+    LsEndpoint, OLLAMA_QUOTA_DB_FILENAME, SANDBASE_QUOTA_DB_FILENAME, validate_path,
 };
 use companion_proxy::bridge::SidecarLsSnapshot;
 use companion_proxy::{
-    CodexQuotaLoader, OllamaQuotaLoader, OpenRouterKeyStatusLoader, SidecarSnapshotFetcher,
+    CodexQuotaLoader, OllamaQuotaLoader, SandBaseKeyStatusLoader, SidecarSnapshotFetcher,
 };
 use http::{StatusCode, header};
 use serde::{Deserialize, Serialize};
@@ -386,18 +386,18 @@ pub(crate) fn build_ollama_quota_loader(usage_dir: PathBuf) -> OllamaQuotaLoader
     })
 }
 
-pub(crate) fn build_openrouter_key_status_loader(usage_dir: PathBuf) -> OpenRouterKeyStatusLoader {
+pub(crate) fn build_sandbase_key_status_loader(usage_dir: PathBuf) -> SandBaseKeyStatusLoader {
     Arc::new(move || {
-        if !usage_dir_and_db_exist(&usage_dir, OPENROUTER_QUOTA_DB_FILENAME) {
+        if !usage_dir_and_db_exist(&usage_dir, SANDBASE_QUOTA_DB_FILENAME) {
             return None;
         }
-        let store = match OpenRouterQuotaStore::new(&usage_dir) {
+        let store = match SandBaseQuotaStore::new(&usage_dir) {
             Ok(store) => store,
             Err(err) => {
                 tracing::warn!(
-                    provider = "openrouter",
+                    provider = "sandbase",
                     error_kind = classify_quota_error_kind(&err),
-                    "failed to open openrouter-quota.db"
+                    "failed to open sandbase-quota.db"
                 );
                 return None;
             }
@@ -406,9 +406,9 @@ pub(crate) fn build_openrouter_key_status_loader(usage_dir: PathBuf) -> OpenRout
             Ok(val) => val,
             Err(err) => {
                 tracing::warn!(
-                    provider = "openrouter",
+                    provider = "sandbase",
                     error_kind = classify_quota_error_kind(&err),
-                    "failed to read openrouter-quota.db"
+                    "failed to read sandbase-quota.db"
                 );
                 None
             }

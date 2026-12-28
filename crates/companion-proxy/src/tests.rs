@@ -1742,8 +1742,8 @@ async fn hot_reloads_ollama_auth_key_rotation_revocation_and_base_url() {
 }
 
 #[tokio::test]
-async fn hot_reloads_openrouter_auth_key_rotation_revocation_and_base_url() {
-    use companion_core::{OPENROUTER_AUTH_FILENAME, OpenRouterCredentials, SecretString};
+async fn hot_reloads_sandbase_auth_key_rotation_revocation_and_base_url() {
+    use companion_core::{SANDBASE_AUTH_FILENAME, SandBaseCredentials, SecretString};
     use companion_providers::{ForwardRequest, ObservedCallCost, UsageCostObserver};
 
     struct RecordingObserver(Mutex<Vec<ObservedCallCost>>);
@@ -1753,7 +1753,7 @@ async fn hot_reloads_openrouter_auth_key_rotation_revocation_and_base_url() {
         }
     }
 
-    async fn spawn_openrouter_mock(
+    async fn spawn_sandbase_mock(
         tag: &'static str,
     ) -> (
         SocketAddr,
@@ -1805,9 +1805,9 @@ async fn hot_reloads_openrouter_auth_key_rotation_revocation_and_base_url() {
     }
 
     let (upstream1_addr, upstream1_auths, upstream1_handle) =
-        spawn_openrouter_mock("openrouter-1").await;
+        spawn_sandbase_mock("sandbase-1").await;
     let (upstream2_addr, upstream2_auths, upstream2_handle) =
-        spawn_openrouter_mock("openrouter-2").await;
+        spawn_sandbase_mock("sandbase-2").await;
 
     let tmp = TempDir::new().unwrap();
     let cfg_path = tmp.path().join("config.json");
@@ -1815,7 +1815,7 @@ async fn hot_reloads_openrouter_auth_key_rotation_revocation_and_base_url() {
     let observer = Arc::new(RecordingObserver(Mutex::new(Vec::new())));
 
     let mut cfg = Config::default();
-    cfg.providers.openrouter.base_url = format!("http://{upstream1_addr}");
+    cfg.providers.sandbase.base_url = format!("http://{upstream1_addr}");
     cfg.save_secure(&cfg_path).unwrap();
 
     let state = ProxyState::from_config_with_options(
@@ -1825,33 +1825,33 @@ async fn hot_reloads_openrouter_auth_key_rotation_revocation_and_base_url() {
             config_path: Some(cfg_path.clone()),
             auth_store: Some(auth_store.clone()),
             env_fallback: false,
-            openrouter_cost_observer: Some(observer.clone()),
+            sandbase_cost_observer: Some(observer.clone()),
             ..Default::default()
         },
     )
     .unwrap();
 
-    // 1. Starts unauthenticated when auth/openrouter.json is absent.
+    // 1. Starts unauthenticated when auth/sandbase.json is absent.
     let initial = state.active_provider().await;
-    assert!(!initial.openrouter_authenticated);
-    assert!(initial.openrouter_provider.is_none());
-    assert!(state.openrouter_provider().await.is_none());
+    assert!(!initial.sandbase_authenticated);
+    assert!(initial.sandbase_provider.is_none());
+    assert!(state.sandbase_provider().await.is_none());
 
-    // 2. Writing auth/openrouter.json hot-reloads immediately to authenticated + attaches observer.
+    // 2. Writing auth/sandbase.json hot-reloads immediately to authenticated + attaches observer.
     auth_store
-        .save_openrouter(&OpenRouterCredentials::new(SecretString::new(
+        .save_sandbase(&SandBaseCredentials::new(SecretString::new(
             "sk-or-v1-hot-reload-1",
         )))
         .unwrap();
     let active1 = state.active_provider().await;
-    assert!(active1.openrouter_authenticated);
-    assert!(state.openrouter_provider().await.is_some());
+    assert!(active1.sandbase_authenticated);
+    assert!(state.sandbase_provider().await.is_some());
     let _ = active1
-        .openrouter_provider
+        .sandbase_provider
         .as_ref()
-        .expect("openrouter_provider must exist")
+        .expect("sandbase_provider must exist")
         .forward_gemini(ForwardRequest {
-            path_and_query: "/v1beta/models/or--anthropic~sclaude-sonnet-4.6:generateContent"
+            path_and_query: "/v1beta/models/sb--anthropic~sclaude-sonnet-4.6:generateContent"
                 .to_string(),
             body: bytes::Bytes::from_static(
                 br#"{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}"#,
@@ -1861,27 +1861,27 @@ async fn hot_reloads_openrouter_auth_key_rotation_revocation_and_base_url() {
             conversation_id: None,
         })
         .await
-        .expect("forward openrouter 1");
+        .expect("forward sandbase 1");
     assert_eq!(
         upstream1_auths.lock().unwrap().last().cloned().flatten(),
         Some("Bearer sk-or-v1-hot-reload-1".to_string())
     );
     assert_eq!(observer.0.lock().unwrap().len(), 1);
 
-    // 3. Rotating auth/openrouter.json rebuilds OpenRouterProvider (never caching stale credentials).
+    // 3. Rotating auth/sandbase.json rebuilds SandBaseProvider (never caching stale credentials).
     auth_store
-        .save_openrouter(&OpenRouterCredentials::new(SecretString::new(
+        .save_sandbase(&SandBaseCredentials::new(SecretString::new(
             "sk-or-v1-hot-reload-2",
         )))
         .unwrap();
     let active2 = state.active_provider().await;
-    assert!(active2.openrouter_authenticated);
+    assert!(active2.sandbase_authenticated);
     let _ = active2
-        .openrouter_provider
+        .sandbase_provider
         .as_ref()
-        .expect("openrouter_provider must exist")
+        .expect("sandbase_provider must exist")
         .forward_gemini(ForwardRequest {
-            path_and_query: "/v1beta/models/or--anthropic~sclaude-sonnet-4.6:generateContent"
+            path_and_query: "/v1beta/models/sb--anthropic~sclaude-sonnet-4.6:generateContent"
                 .to_string(),
             body: bytes::Bytes::from_static(
                 br#"{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}"#,
@@ -1891,27 +1891,27 @@ async fn hot_reloads_openrouter_auth_key_rotation_revocation_and_base_url() {
             conversation_id: None,
         })
         .await
-        .expect("forward openrouter 2");
+        .expect("forward sandbase 2");
     assert_eq!(
         upstream1_auths.lock().unwrap().last().cloned().flatten(),
         Some("Bearer sk-or-v1-hot-reload-2".to_string())
     );
 
-    // 4. Updating providers.openrouter.base_url in config.json switches target while keeping key.
-    cfg.providers.openrouter.base_url = format!("http://{upstream2_addr}");
+    // 4. Updating providers.sandbase.base_url in config.json switches target while keeping key.
+    cfg.providers.sandbase.base_url = format!("http://{upstream2_addr}");
     cfg.save_secure(&cfg_path).unwrap();
     let active3 = state.active_provider().await;
-    assert!(active3.openrouter_authenticated);
+    assert!(active3.sandbase_authenticated);
     assert_eq!(
-        active3.openrouter_base_url,
+        active3.sandbase_base_url,
         format!("http://{upstream2_addr}")
     );
     let _ = active3
-        .openrouter_provider
+        .sandbase_provider
         .as_ref()
-        .expect("openrouter_provider must exist")
+        .expect("sandbase_provider must exist")
         .forward_gemini(ForwardRequest {
-            path_and_query: "/v1beta/models/or--anthropic~sclaude-sonnet-4.6:generateContent"
+            path_and_query: "/v1beta/models/sb--anthropic~sclaude-sonnet-4.6:generateContent"
                 .to_string(),
             body: bytes::Bytes::from_static(
                 br#"{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}"#,
@@ -1921,32 +1921,32 @@ async fn hot_reloads_openrouter_auth_key_rotation_revocation_and_base_url() {
             conversation_id: None,
         })
         .await
-        .expect("forward openrouter 3");
+        .expect("forward sandbase 3");
     assert_eq!(
         upstream2_auths.lock().unwrap().last().cloned().flatten(),
         Some("Bearer sk-or-v1-hot-reload-2".to_string())
     );
 
-    // 5. Corrupt auth/openrouter.json retains previous authenticated state fail-closed.
+    // 5. Corrupt auth/sandbase.json retains previous authenticated state fail-closed.
     let or_path = auth_store
         .auth_dir()
         .unwrap()
-        .join(OPENROUTER_AUTH_FILENAME);
+        .join(SANDBASE_AUTH_FILENAME);
     fs::write(&or_path, "{corrupt-json").unwrap();
     let after_corrupt = state.active_provider().await;
-    assert!(after_corrupt.openrouter_authenticated);
+    assert!(after_corrupt.sandbase_authenticated);
 
-    // 6. Deleting auth/openrouter.json via clear_openrouter clears active provider immediately.
-    auth_store.clear_openrouter().unwrap();
+    // 6. Deleting auth/sandbase.json via clear_sandbase clears active provider immediately.
+    auth_store.clear_sandbase().unwrap();
     let signed_out = state.active_provider().await;
-    assert!(!signed_out.openrouter_authenticated);
-    assert!(signed_out.openrouter_provider.is_none());
-    assert!(state.openrouter_provider().await.is_none());
+    assert!(!signed_out.sandbase_authenticated);
+    assert!(signed_out.sandbase_provider.is_none());
+    assert!(state.sandbase_provider().await.is_none());
 
-    // 7. Post-startup symlinked auth/openrouter.json is rejected fail-closed on Unix.
+    // 7. Post-startup symlinked auth/sandbase.json is rejected fail-closed on Unix.
     #[cfg(unix)]
     {
-        let victim = tmp.path().join("victim_openrouter.json");
+        let victim = tmp.path().join("victim_sandbase.json");
         fs::write(
             &victim,
             serde_json::json!({ "schema_version": 1, "api_key": "sk-or-v1-victim" }).to_string(),
@@ -1955,10 +1955,10 @@ async fn hot_reloads_openrouter_auth_key_rotation_revocation_and_base_url() {
         std::os::unix::fs::symlink(&victim, &or_path).unwrap();
         let after_symlink = state.active_provider().await;
         assert!(
-            !after_symlink.openrouter_authenticated,
-            "symlinked auth/openrouter.json must be rejected fail-closed"
+            !after_symlink.sandbase_authenticated,
+            "symlinked auth/sandbase.json must be rejected fail-closed"
         );
-        assert!(after_symlink.openrouter_provider.is_none());
+        assert!(after_symlink.sandbase_provider.is_none());
     }
 
     upstream1_handle.abort();
@@ -1966,8 +1966,8 @@ async fn hot_reloads_openrouter_auth_key_rotation_revocation_and_base_url() {
 }
 
 #[tokio::test]
-async fn hot_reload_rebuilds_openrouter_provider_when_zdr_only_toggles() {
-    use companion_core::{OpenRouterCredentials, SecretString};
+async fn hot_reload_rebuilds_sandbase_provider_when_zdr_only_toggles() {
+    use companion_core::{SandBaseCredentials, SecretString};
     use companion_providers::ForwardRequest;
 
     let captured_bodies: Arc<Mutex<Vec<serde_json::Value>>> = Arc::new(Mutex::new(Vec::new()));
@@ -2013,14 +2013,14 @@ async fn hot_reload_rebuilds_openrouter_provider_when_zdr_only_toggles() {
     let cfg_path = tmp.path().join("config.json");
     let auth_store = Arc::new(FileAuthStore::for_config_path(&cfg_path).unwrap());
     auth_store
-        .save_openrouter(&OpenRouterCredentials::new(SecretString::new(
+        .save_sandbase(&SandBaseCredentials::new(SecretString::new(
             "sk-or-v1-zdr-reload-key",
         )))
         .unwrap();
 
     let mut cfg = Config::default();
-    cfg.providers.openrouter.base_url = format!("http://{addr}");
-    cfg.providers.openrouter.zdr_only = false;
+    cfg.providers.sandbase.base_url = format!("http://{addr}");
+    cfg.providers.sandbase.zdr_only = false;
     cfg.save_secure(&cfg_path).unwrap();
 
     let state = ProxyState::from_config_with_options(
@@ -2038,19 +2038,19 @@ async fn hot_reload_rebuilds_openrouter_provider_when_zdr_only_toggles() {
     // 1. Starts with zdr_only == false and omits `"provider"` from outbound payload.
     let active_off = state.active_provider().await;
     let client_off = active_off
-        .openrouter_client
+        .sandbase_client
         .as_ref()
-        .expect("initial openrouter client")
+        .expect("initial sandbase client")
         .clone();
-    assert!(!active_off.openrouter_zdr_only);
+    assert!(!active_off.sandbase_zdr_only);
     assert!(!client_off.zdr_only());
 
     active_off
-        .openrouter_provider
+        .sandbase_provider
         .as_ref()
         .unwrap()
         .forward_gemini(ForwardRequest {
-            path_and_query: "/v1beta/models/or--anthropic~sclaude-sonnet-5.5:generateContent"
+            path_and_query: "/v1beta/models/sb--anthropic~sclaude-sonnet-5.5:generateContent"
                 .to_string(),
             body: bytes::Bytes::from_static(
                 br#"{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}"#,
@@ -2072,28 +2072,28 @@ async fn hot_reload_rebuilds_openrouter_provider_when_zdr_only_toggles() {
         "zdr_only=false must not inject provider.zdr"
     );
 
-    // 2. Toggling ONLY zdr_only -> true in config.json MUST rebuild OpenRouterProvider (never reuse stale client).
-    cfg.providers.openrouter.zdr_only = true;
+    // 2. Toggling ONLY zdr_only -> true in config.json MUST rebuild SandBaseProvider (never reuse stale client).
+    cfg.providers.sandbase.zdr_only = true;
     cfg.save_secure(&cfg_path).unwrap();
     let active_on = state.active_provider().await;
     let client_on = active_on
-        .openrouter_client
+        .sandbase_client
         .as_ref()
-        .expect("reloaded openrouter client")
+        .expect("reloaded sandbase client")
         .clone();
-    assert!(active_on.openrouter_zdr_only);
+    assert!(active_on.sandbase_zdr_only);
     assert!(client_on.zdr_only());
     assert!(
         !Arc::ptr_eq(&client_off, &client_on),
-        "toggling zdr_only must rebuild OpenRouterProvider rather than reusing stale client"
+        "toggling zdr_only must rebuild SandBaseProvider rather than reusing stale client"
     );
 
     active_on
-        .openrouter_provider
+        .sandbase_provider
         .as_ref()
         .unwrap()
         .forward_gemini(ForwardRequest {
-            path_and_query: "/v1beta/models/or--anthropic~sclaude-sonnet-5.5:generateContent"
+            path_and_query: "/v1beta/models/sb--anthropic~sclaude-sonnet-5.5:generateContent"
                 .to_string(),
             body: bytes::Bytes::from_static(
                 br#"{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}"#,
@@ -2116,15 +2116,15 @@ async fn hot_reload_rebuilds_openrouter_provider_when_zdr_only_toggles() {
     );
 
     // 3. Toggling zdr_only -> false rebuilds again and stops injecting `"provider"`.
-    cfg.providers.openrouter.zdr_only = false;
+    cfg.providers.sandbase.zdr_only = false;
     cfg.save_secure(&cfg_path).unwrap();
     let active_off_again = state.active_provider().await;
     let client_off_again = active_off_again
-        .openrouter_client
+        .sandbase_client
         .as_ref()
-        .expect("reloaded openrouter client off")
+        .expect("reloaded sandbase client off")
         .clone();
-    assert!(!active_off_again.openrouter_zdr_only);
+    assert!(!active_off_again.sandbase_zdr_only);
     assert!(!client_off_again.zdr_only());
     assert!(!Arc::ptr_eq(&client_on, &client_off_again));
 

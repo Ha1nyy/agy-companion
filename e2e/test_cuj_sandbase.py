@@ -1,30 +1,30 @@
-"""OpenRouter provider end-to-end opaque-box CUJs (`--suite cuj`).
+"""SandBase provider end-to-end opaque-box CUJs (`--suite cuj`).
 
 Exercises the real compiled `agy-companion` binary (proxy, Sidecar Web UI, and
-`doctor`) against hermetic loopback mock OpenRouter and mock CloudCode servers:
-1. Dark/dormant unconfigured state (`/_api/get_settings` omits `openrouter` &
-   `openrouter_key_status`, `/_api/get_openrouter_key` reports unconfigured
-   without creating `openrouter-quota.db`, `doctor --json` passes), S2 guards on
-   `/_api/get_openrouter_{models,key}` (`401`/`415`/`405`/`400`), and
+`doctor`) against hermetic loopback mock SandBase and mock CloudCode servers:
+1. Dark/dormant unconfigured state (`/_api/get_settings` omits `sandbase` &
+   `sandbase_key_status`, `/_api/get_sandbase_key` reports unconfigured
+   without creating `sandbase-quota.db`, `doctor --json` passes), S2 guards on
+   `/_api/get_sandbase_{models,key}` (`401`/`415`/`405`/`400`), and
    `PROXY_PLACEHOLDER_API_KEY` quarantine on `save_settings`.
-2. Configuration via `/_api/save_settings` (`0600` `auth/openrouter.json` inside
-   `0700` `auth/`), `/_api/test_connection` (`{"provider": "openrouter"}`),
+2. Configuration via `/_api/save_settings` (`0600` `auth/sandbase.json` inside
+   `0700` `auth/`), `/_api/test_connection` (`{"provider": "sandbase"}`),
    zero-restart hot-reload, `GET /v1beta/models`, streaming SSE with keep-alive
    comments + polymorphic `reasoning_details` (`thoughtSignature` base64
    round-trip) + tool call + `role: "tool"` flush order before trailing user
    text + trailing `choices: []` usage/cost chunk, unary `:generateContent`
    preserving canonical `openai/o3-mini-high`, `usage.db` (`v4`) attribution,
-   and `0600` `openrouter-quota.db` persistence (`openrouter_call_costs`,
-   `openrouter_key_status`, `openrouter_model_prices`).
+   and `0600` `sandbase-quota.db` persistence (`sandbase_call_costs`,
+   `sandbase_key_status`, `sandbase_model_prices`).
 3. CloudCode `/v1internal:fetchAvailableModels` injection into disjoint
    `M700..=M799` slots (`M719..=M740` for refreshed curated models,
-   `companion/or--*`, `gemini-api://or--*`, `(OpenRouter)`) without disturbing
+   `companion/or--*`, `gemini-api://or--*`, `(SandBase)`) without disturbing
    `M334..=M399` or built-ins, plus non-destructive pause when
    `enabled_models: []`.
 4. Tier 3 ZDR enforcement (`zdr_only: true`), zero-restart hot-reload from
    `false -> true -> false` via `/_api/save_settings` (proving no stale client
-   reuse), and OpenRouter HTTP `404` ZDR hint when `zdr_only == true`.
-5. `POST /_api/get_openrouter_models` Policy 3 coding-fitness tagging
+   reuse), and SandBase HTTP `404` ZDR hint when `zdr_only == true`.
+5. `POST /_api/get_sandbase_models` Policy 3 coding-fitness tagging
    (`scope: "coding"` vs omitted `"all"`, `coding_ready_count`, `zdr_fetched`,
    `zdr_supported`, `zdr_strict`, `coding_filter_reasons`).
 6. Dynamic vision & metadata hydration for non-curated models (e.g.
@@ -114,12 +114,12 @@ def _parse_sse_json_frames(raw_text: str) -> list[dict[str, Any]]:
     return frames
 
 
-def _build_openrouter_sse_chunk(payload: dict[str, Any]) -> bytes:
+def _build_sandbase_sse_chunk(payload: dict[str, Any]) -> bytes:
     encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     return b"data: " + encoded + b"\n\n"
 
 
-def _sample_openrouter_key_payload() -> dict[str, Any]:
+def _sample_sandbase_key_payload() -> dict[str, Any]:
     return {
         "data": {
             "label": "sk-or-v1-e2e",
@@ -142,7 +142,7 @@ def _sample_openrouter_key_payload() -> dict[str, Any]:
     }
 
 
-def _sample_openrouter_models_payload() -> dict[str, Any]:
+def _sample_sandbase_models_payload() -> dict[str, Any]:
     return {
         "data": [
             {
@@ -194,9 +194,9 @@ def _assert_svg_data_uri(test: E2ETestCase, uri_val: Any) -> str:
     return uri_val
 
 
-class TestCujOpenRouter(E2ETestCase):
+class TestCujSandBase(E2ETestCase):
     SUITE = "cuj"
-    FEATURE = "OPENROUTER"
+    FEATURE = "SANDBASE"
 
     def _wait_sidecar_ready(self, port: int, timeout: float = 5.0) -> None:
         deadline = time.monotonic() + timeout
@@ -266,7 +266,7 @@ class TestCujOpenRouter(E2ETestCase):
         env: Any,
         *,
         cloudcode_upstream_url: str | None = None,
-        token: str = "e2e-openrouter-sidecar-token",
+        token: str = "e2e-sandbase-sidecar-token",
     ) -> tuple[Path, int, int, str]:
         proxy_port = find_free_port()
         sidecar_port = find_free_port()
@@ -308,31 +308,31 @@ class TestCujOpenRouter(E2ETestCase):
         self.assertIsInstance(data, dict)
         return data
 
-    def test_cuj_openrouter_dark_dormant_s2_guards_and_placeholder_quarantine(self) -> None:
-        """Unconfigured OpenRouter stays dark/dormant, enforces S2 guards on /_api/get_openrouter_*, and quarantines placeholder keys."""
+    def test_cuj_sandbase_dark_dormant_s2_guards_and_placeholder_quarantine(self) -> None:
+        """Unconfigured SandBase stays dark/dormant, enforces S2 guards on /_api/get_sandbase_*, and quarantines placeholder keys."""
         binary = self.require_binary()
         env = self.make_env()
         cfg, _proxy_port, sidecar_port, token = self._start_serve_with_sidecar(env)
-        quota_db = env.usage_dir / "openrouter-quota.db"
-        auth_file = env.auth_dir_for_config(cfg) / "openrouter.json"
+        quota_db = env.usage_dir / "sandbase-quota.db"
+        auth_file = env.auth_dir_for_config(cfg) / "sandbase.json"
 
-        # 1. Dark/dormant when unconfigured: get_settings omits openrouter & openrouter_key_status.
+        # 1. Dark/dormant when unconfigured: get_settings omits sandbase & sandbase_key_status.
         snap = self._sidecar_post(sidecar_port, token, "get_settings")
-        self.assertNotIn("openrouter", snap["config"]["providers"])
-        self.assertNotIn("openrouter_key_status", snap)
-        self.assertFalse(quota_db.exists(), "openrouter-quota.db must not exist when unconfigured")
-        self.assertFalse(auth_file.exists(), "auth/openrouter.json must not exist when unconfigured")
+        self.assertNotIn("sandbase", snap["config"]["providers"])
+        self.assertNotIn("sandbase_key_status", snap)
+        self.assertFalse(quota_db.exists(), "sandbase-quota.db must not exist when unconfigured")
+        self.assertFalse(auth_file.exists(), "auth/sandbase.json must not exist when unconfigured")
 
-        # get_openrouter_key reports unconfigured and still does NOT create openrouter-quota.db.
-        key_snap = self._sidecar_post(sidecar_port, token, "get_openrouter_key")
+        # get_sandbase_key reports unconfigured and still does NOT create sandbase-quota.db.
+        key_snap = self._sidecar_post(sidecar_port, token, "get_sandbase_key")
         self.assertIs(key_snap.get("configured"), False, key_snap)
         self.assertIsNone(key_snap.get("key_status"), key_snap)
         self.assertFalse(
             quota_db.exists(),
-            "openrouter-quota.db must remain absent after unconfigured get_openrouter_key",
+            "sandbase-quota.db must remain absent after unconfigured get_sandbase_key",
         )
 
-        # doctor --json passes silently with auth_openrouter == "pass".
+        # doctor --json passes silently with auth_sandbase == "pass".
         doc_res = run_cli(
             [str(binary), "doctor", "--json", "--config", str(cfg)],
             env=env.build_env(),
@@ -341,11 +341,11 @@ class TestCujOpenRouter(E2ETestCase):
         doc = doc_res.json_stdout()
         self.assertIs(doc["ok"], True, doc)
         checks_by_name = {c["name"]: c for c in doc["checks"]}
-        self.assertIn("auth_openrouter", checks_by_name, checks_by_name.keys())
-        self.assertEqual(checks_by_name["auth_openrouter"]["status"], "pass")
+        self.assertIn("auth_sandbase", checks_by_name, checks_by_name.keys())
+        self.assertEqual(checks_by_name["auth_sandbase"]["status"], "pass")
 
-        # 2. S2 security enforcement on both /_api/get_openrouter_models & /_api/get_openrouter_key.
-        for endpoint in ("get_openrouter_models", "get_openrouter_key"):
+        # 2. S2 security enforcement on both /_api/get_sandbase_models & /_api/get_sandbase_key.
+        for endpoint in ("get_sandbase_models", "get_sandbase_key"):
             r_no_tok = self._sidecar_request(sidecar_port, "POST", endpoint, token="")
             self.assertEqual(r_no_tok.status, 401, f"{endpoint} without token: {r_no_tok.text}")
 
@@ -391,7 +391,7 @@ class TestCujOpenRouter(E2ETestCase):
                 "save_settings",
                 token=token,
                 body=json.dumps(
-                    {"providers": {"openrouter": {"api_key": {"set": bad_key}}}}
+                    {"providers": {"sandbase": {"api_key": {"set": bad_key}}}}
                 ).encode("utf-8"),
             )
             self.assertEqual(
@@ -401,11 +401,11 @@ class TestCujOpenRouter(E2ETestCase):
             )
         self.assertFalse(
             auth_file.exists(),
-            "auth/openrouter.json must not be created for rejected placeholder key",
+            "auth/sandbase.json must not be created for rejected placeholder key",
         )
 
-    def test_cuj_openrouter_hot_reload_streaming_reasoning_tools_unary_and_costs(self) -> None:
-        """Hot-reload, streaming SSE (keep-alive, reasoning_details round-trip, tool calls, trailing usage/cost), unary o3-mini-high, usage.db v4, and 0600 openrouter-quota.db."""
+    def test_cuj_sandbase_hot_reload_streaming_reasoning_tools_unary_and_costs(self) -> None:
+        """Hot-reload, streaming SSE (keep-alive, reasoning_details round-trip, tool calls, trailing usage/cost), unary o3-mini-high, usage.db v4, and 0600 sandbase-quota.db."""
         self.require_binary()
         env = self.make_env()
         or_key = "sk-or-v1-e2e-test-key"
@@ -420,12 +420,12 @@ class TestCujOpenRouter(E2ETestCase):
                     or "key" in req.query_params
                 ):
                     return JsonAction(401, {"error": {"code": 401, "message": "unauthorized"}})
-                return JsonAction(200, _sample_openrouter_key_payload())
+                return JsonAction(200, _sample_sandbase_key_payload())
 
             if req.path == "/api/v1/models":
                 if req.header("x-goog-api-key") is not None or "key" in req.query_params:
                     return JsonAction(401, {"error": {"code": 401, "message": "bad auth"}})
-                return JsonAction(200, _sample_openrouter_models_payload())
+                return JsonAction(200, _sample_sandbase_models_payload())
 
             if req.path == "/api/v1/chat/completions":
                 if (
@@ -467,8 +467,8 @@ class TestCujOpenRouter(E2ETestCase):
                 # Streaming Turn 1: keep-alive + reasoning_details + text + tool_calls + post-finish usage/cost
                 if len(chat_calls) == 1:
                     chunks = [
-                        b": OPENROUTER PROCESSING\n\n",
-                        _build_openrouter_sse_chunk(
+                        b": SANDBASE PROCESSING\n\n",
+                        _build_sandbase_sse_chunk(
                             {
                                 "id": "gen-or-e2e-turn1",
                                 "model": "anthropic/claude-sonnet-5.5",
@@ -499,7 +499,7 @@ class TestCujOpenRouter(E2ETestCase):
                                 ],
                             }
                         ),
-                        _build_openrouter_sse_chunk(
+                        _build_sandbase_sse_chunk(
                             {
                                 "id": "gen-or-e2e-turn1",
                                 "model": "anthropic/claude-sonnet-5.5",
@@ -511,7 +511,7 @@ class TestCujOpenRouter(E2ETestCase):
                                 ],
                             }
                         ),
-                        _build_openrouter_sse_chunk(
+                        _build_sandbase_sse_chunk(
                             {
                                 "id": "gen-or-e2e-turn1",
                                 "model": "anthropic/claude-sonnet-5.5",
@@ -535,7 +535,7 @@ class TestCujOpenRouter(E2ETestCase):
                                 ],
                             }
                         ),
-                        _build_openrouter_sse_chunk(
+                        _build_sandbase_sse_chunk(
                             {
                                 "id": "gen-or-e2e-turn1",
                                 "model": "anthropic/claude-sonnet-5.5",
@@ -548,7 +548,7 @@ class TestCujOpenRouter(E2ETestCase):
                                 ],
                             }
                         ),
-                        _build_openrouter_sse_chunk(
+                        _build_sandbase_sse_chunk(
                             {
                                 "id": "gen-or-e2e-turn1",
                                 "model": "anthropic/claude-sonnet-5.5",
@@ -573,7 +573,7 @@ class TestCujOpenRouter(E2ETestCase):
 
                 # Streaming Turn 2: final answer after tool_response + reasoning_details round-trip
                 chunks2 = [
-                    _build_openrouter_sse_chunk(
+                    _build_sandbase_sse_chunk(
                         {
                             "id": "gen-or-e2e-turn2",
                             "model": "anthropic/claude-sonnet-5.5",
@@ -588,7 +588,7 @@ class TestCujOpenRouter(E2ETestCase):
                             ],
                         }
                     ),
-                    _build_openrouter_sse_chunk(
+                    _build_sandbase_sse_chunk(
                         {
                             "id": "gen-or-e2e-turn2",
                             "model": "anthropic/claude-sonnet-5.5",
@@ -601,7 +601,7 @@ class TestCujOpenRouter(E2ETestCase):
                             ],
                         }
                     ),
-                    _build_openrouter_sse_chunk(
+                    _build_sandbase_sse_chunk(
                         {
                             "id": "gen-or-e2e-turn2",
                             "model": "anthropic/claude-sonnet-5.5",
@@ -624,16 +624,16 @@ class TestCujOpenRouter(E2ETestCase):
         mock_or.set_handler(handler)
 
         cfg, proxy_port, sidecar_port, token = self._start_serve_with_sidecar(env)
-        auth_file = env.auth_dir_for_config(cfg) / "openrouter.json"
+        auth_file = env.auth_dir_for_config(cfg) / "sandbase.json"
 
-        # 1. Configure OpenRouter via /_api/save_settings (no restart!).
+        # 1. Configure SandBase via /_api/save_settings (no restart!).
         self._sidecar_post(
             sidecar_port,
             token,
             "save_settings",
             {
                 "providers": {
-                    "openrouter": {
+                    "sandbase": {
                         "api_key": {"set": or_key},
                         "base_url": f"{mock_or.base_url}/api/v1",
                         "enabled_models": [
@@ -645,8 +645,8 @@ class TestCujOpenRouter(E2ETestCase):
             },
         )
 
-        # Verify 0600 auth/openrouter.json in 0700 auth/ and secret redaction.
-        self.assertTrue(auth_file.is_file(), "auth/openrouter.json must exist after save_settings")
+        # Verify 0600 auth/sandbase.json in 0700 auth/ and secret redaction.
+        self.assertTrue(auth_file.is_file(), "auth/sandbase.json must exist after save_settings")
         self.assertEqual(json.loads(auth_file.read_text(encoding="utf-8"))["api_key"], or_key)
         self.assertNotIn(or_key, cfg.read_text(encoding="utf-8"))
         if os.name != "nt":
@@ -655,16 +655,16 @@ class TestCujOpenRouter(E2ETestCase):
 
         snap = self._sidecar_post(sidecar_port, token, "get_settings")
         self.assertNotIn(or_key, json.dumps(snap))
-        or_cfg = snap["config"]["providers"]["openrouter"]
+        or_cfg = snap["config"]["providers"]["sandbase"]
         self.assertIs(or_cfg["api_key_configured"], True)
         self.assertTrue(or_cfg.get("api_key_hint"))
 
         # 2. test_connection succeeds against mock GET /api/v1/key without leaking key.
-        tc = self._sidecar_post(sidecar_port, token, "test_connection", {"provider": "openrouter"})
+        tc = self._sidecar_post(sidecar_port, token, "test_connection", {"provider": "sandbase"})
         self.assertIs(tc.get("ok"), True, f"test_connection failed: {tc}")
         self.assertNotIn(or_key, json.dumps(tc))
 
-        # 3. Hot-reload activates OpenRouter on the live proxy without restart.
+        # 3. Hot-reload activates SandBase on the live proxy without restart.
         env.bump_mtime(cfg, delta=3.0)
         env.bump_mtime(auth_file, delta=3.0)
 
@@ -675,15 +675,15 @@ class TestCujOpenRouter(E2ETestCase):
             for m in v1_models_resp.json().get("models", [])
             if isinstance(m, dict) and isinstance(m.get("name"), str)
         }
-        self.assertIn("models/or--anthropic~sclaude-sonnet-5.5", v1_names)
-        self.assertIn("models/or--openai~so3-mini-high", v1_names)
+        self.assertIn("models/sb--anthropic~sclaude-sonnet-5.5", v1_names)
+        self.assertIn("models/sb--openai~so3-mini-high", v1_names)
 
-        # 4. Streaming SSE Turn 1 (with dummy x-goog-api-key that OpenRouter MUST ignore).
+        # 4. Streaming SSE Turn 1 (with dummy x-goog-api-key that SandBase MUST ignore).
         r1 = http_raw_request(
             "127.0.0.1",
             proxy_port,
             "POST",
-            "/v1beta/models/or--anthropic~sclaude-sonnet-5.5~ehigh:streamGenerateContent?alt=sse",
+            "/v1beta/models/sb--anthropic~sclaude-sonnet-5.5~ehigh:streamGenerateContent?alt=sse",
             headers={
                 "Content-Type": "application/json",
                 "x-goog-api-key": "AIzaDummyIgnored01",
@@ -712,7 +712,7 @@ class TestCujOpenRouter(E2ETestCase):
         frames1 = _parse_sse_json_frames(r1.text)
         self.assertTrue(frames1, f"Expected Gemini SSE frames, got: {r1.text}")
 
-        # Verify outbound Turn 1 headers & body sent to mock OpenRouter.
+        # Verify outbound Turn 1 headers & body sent to mock SandBase.
         self.assertEqual(len(chat_calls), 1)
         call1 = chat_calls[0]
         self.assertEqual(call1.header("authorization"), f"Bearer {or_key}")
@@ -778,7 +778,7 @@ class TestCujOpenRouter(E2ETestCase):
             "127.0.0.1",
             proxy_port,
             "POST",
-            "/v1beta/models/or--anthropic~sclaude-sonnet-5.5~ehigh:streamGenerateContent?alt=sse",
+            "/v1beta/models/sb--anthropic~sclaude-sonnet-5.5~ehigh:streamGenerateContent?alt=sse",
             headers={"Content-Type": "application/json"},
             body=json.dumps(
                 {
@@ -845,7 +845,7 @@ class TestCujOpenRouter(E2ETestCase):
             "127.0.0.1",
             proxy_port,
             "POST",
-            "/v1beta/models/or--openai~so3-mini-high:generateContent",
+            "/v1beta/models/sb--openai~so3-mini-high:generateContent",
             headers={"Content-Type": "application/json"},
             body=json.dumps(
                 {"contents": [{"role": "user", "parts": [{"text": "Unary hello"}]}]}
@@ -867,21 +867,21 @@ class TestCujOpenRouter(E2ETestCase):
             "Canonical openai/o3-mini-high must not be stripped to openai/o3-mini",
         )
 
-        # 7. Sidecar /_api/get_openrouter_key & /_api/get_openrouter_models populate quota DB.
-        key_res = self._sidecar_post(sidecar_port, token, "get_openrouter_key")
+        # 7. Sidecar /_api/get_sandbase_key & /_api/get_sandbase_models populate quota DB.
+        key_res = self._sidecar_post(sidecar_port, token, "get_sandbase_key")
         self.assertIs(key_res.get("configured"), True, key_res)
         self.assertIsInstance(key_res.get("key_status"), dict, key_res)
 
-        models_res = self._sidecar_post(sidecar_port, token, "get_openrouter_models")
+        models_res = self._sidecar_post(sidecar_port, token, "get_sandbase_models")
         listed_models = models_res.get("models", [])
         listed_ids = {m.get("id") for m in listed_models if isinstance(m, dict)}
         self.assertIn("anthropic/claude-sonnet-5.5", listed_ids)
         self.assertIn("openai/o3-mini-high", listed_ids)
 
-        # 8. Verify usage.db (PRAGMA user_version == 4) recorded canonical OpenRouter rows.
+        # 8. Verify usage.db (PRAGMA user_version == 4) recorded canonical SandBase rows.
         _files, events = poll_usage_events(env.usage_dir, min_count=3, timeout=5.0, interval=0.02)
         self.assertEqual(len(events), 3, events)
-        self.assertTrue(all(e["provider"] == "openrouter" for e in events), events)
+        self.assertTrue(all(e["provider"] == "sandbase" for e in events), events)
         self.assertTrue(all(e["source"] == "proxy" for e in events), events)
         self.assertEqual(
             [e["model"] for e in events],
@@ -897,8 +897,8 @@ class TestCujOpenRouter(E2ETestCase):
             user_ver = conn.execute("PRAGMA user_version").fetchone()[0]
         self.assertEqual(user_ver, 4, "usage.db PRAGMA user_version must remain 4")
 
-        # 9. Verify sibling 0600 openrouter-quota.db persisted call costs, key status & model prices.
-        quota_db = env.usage_dir / "openrouter-quota.db"
+        # 9. Verify sibling 0600 sandbase-quota.db persisted call costs, key status & model prices.
+        quota_db = env.usage_dir / "sandbase-quota.db"
         deadline = time.monotonic() + 5.0
         cost_rows: dict[str, tuple[str, float | None, float | None, int]] = {}
         key_row: Any = None
@@ -911,18 +911,18 @@ class TestCujOpenRouter(E2ETestCase):
                             r[0]: (r[1], r[2], r[3], r[4])
                             for r in conn.execute(
                                 "SELECT response_id, model, cost_usd, upstream_inference_cost_usd, is_byok "
-                                "FROM openrouter_call_costs"
+                                "FROM sandbase_call_costs"
                             ).fetchall()
                         }
                         key_row = conn.execute(
                             "SELECT limit_usd, limit_remaining_usd, usage_daily_usd, usage_monthly_usd "
-                            "FROM openrouter_key_status WHERE id = 1"
+                            "FROM sandbase_key_status WHERE id = 1"
                         ).fetchone()
                         price_rows = {
                             r[0]: (r[1], r[2])
                             for r in conn.execute(
                                 "SELECT model_id, prompt_usd_per_token, completion_usd_per_token "
-                                "FROM openrouter_model_prices"
+                                "FROM sandbase_model_prices"
                             ).fetchall()
                         }
                     if (
@@ -937,7 +937,7 @@ class TestCujOpenRouter(E2ETestCase):
                     pass
             time.sleep(0.02)
 
-        self.assertTrue(quota_db.is_file(), "openrouter-quota.db must exist")
+        self.assertTrue(quota_db.is_file(), "sandbase-quota.db must exist")
         if os.name != "nt":
             self.assertEqual(stat.S_IMODE(os.lstat(quota_db).st_mode), 0o600)
 
@@ -948,7 +948,7 @@ class TestCujOpenRouter(E2ETestCase):
         self.assertEqual(cost_rows["gen-or-e2e-unary"][0], "openai/o3-mini-high")
         self.assertAlmostEqual(float(cost_rows["gen-or-e2e-unary"][1] or 0.0), 0.0011, places=7)
 
-        self.assertIsNotNone(key_row, "openrouter_key_status row must be persisted")
+        self.assertIsNotNone(key_row, "sandbase_key_status row must be persisted")
         assert key_row is not None
         self.assertAlmostEqual(float(key_row[0]), 50.0, places=5)
         self.assertAlmostEqual(float(key_row[1]), 31.4, places=5)
@@ -960,8 +960,8 @@ class TestCujOpenRouter(E2ETestCase):
         self.assertAlmostEqual(float(price_rows["anthropic/claude-sonnet-5.5"][1] or 0.0), 0.000015, places=9)
         self.assertIn("openai/o3-mini-high", price_rows, price_rows)
 
-    def test_cuj_openrouter_cloudcode_m700_slots_and_pause_semantics(self) -> None:
-        """CloudCode fetchAvailableModels injects M700..=M799 OpenRouter slots when authenticated and injects zero when paused via enabled_models: []."""
+    def test_cuj_sandbase_cloudcode_m700_slots_and_pause_semantics(self) -> None:
+        """CloudCode fetchAvailableModels injects M700..=M799 SandBase slots when authenticated and injects zero when paused via enabled_models: []."""
         self.require_binary()
         env = self.make_env()
         or_key = "sk-or-v1-e2e-cc-key"
@@ -972,9 +972,9 @@ class TestCujOpenRouter(E2ETestCase):
             if ":fetchAvailableModels" in req.path:
                 return JsonAction(200, _sample_catalog())
             if req.path == "/api/v1/key":
-                return JsonAction(200, _sample_openrouter_key_payload())
+                return JsonAction(200, _sample_sandbase_key_payload())
             if req.path == "/api/v1/models":
-                return JsonAction(200, _sample_openrouter_models_payload())
+                return JsonAction(200, _sample_sandbase_models_payload())
             return JsonAction(404, {"error": f"unexpected path {req.path}"})
 
         mock.set_handler(handler)
@@ -983,26 +983,26 @@ class TestCujOpenRouter(E2ETestCase):
             env,
             cloudcode_upstream_url=mock.base_url,
         )
-        auth_file = env.auth_dir_for_config(cfg) / "openrouter.json"
+        auth_file = env.auth_dir_for_config(cfg) / "sandbase.json"
 
-        # 1. Day-0 unconfigured catalog injects zero OpenRouter models or M700..=M799 slots.
+        # 1. Day-0 unconfigured catalog injects zero SandBase models or M700..=M799 slots.
         cat0 = self._fetch_catalog(proxy_port, "or-day0")
         models0 = cat0.get("models", {})
         self.assertFalse(any(k.startswith("companion/or--") for k in models0), models0.keys())
         m700_band = {f"MODEL_PLACEHOLDER_M{i}" for i in range(700, 800)}
         self.assertFalse(
             any(v.get("model") in m700_band for v in models0.values() if isinstance(v, dict)),
-            "M700..=M799 must be empty while OpenRouter is unconfigured",
+            "M700..=M799 must be empty while SandBase is unconfigured",
         )
 
-        # 2. Configure OpenRouter with curated + dynamic models and hot-reload.
+        # 2. Configure SandBase with curated + dynamic models and hot-reload.
         self._sidecar_post(
             sidecar_port,
             token,
             "save_settings",
             {
                 "providers": {
-                    "openrouter": {
+                    "sandbase": {
                         "api_key": {"set": or_key},
                         "base_url": f"{mock.base_url}/api/v1",
                         "enabled_models": [
@@ -1022,8 +1022,8 @@ class TestCujOpenRouter(E2ETestCase):
 
         or_entries = {k: v for k, v in models1.items() if k.startswith("companion/or--")}
         self.assertTrue(or_entries, f"Expected companion/or-- models in {sorted(models1.keys())}")
-        self.assertIn("companion/or--anthropic~sclaude-sonnet-5.5-high", or_entries)
-        self.assertIn("companion/or--openai~so3-mini-high", or_entries)
+        self.assertIn("companion/sb--anthropic~sclaude-sonnet-5.5-high", or_entries)
+        self.assertIn("companion/sb--openai~so3-mini-high", or_entries)
 
         seen_slots: set[str] = set()
         for key, entry in or_entries.items():
@@ -1034,7 +1034,7 @@ class TestCujOpenRouter(E2ETestCase):
             slot_num = int(slot.removeprefix("MODEL_PLACEHOLDER_M"))
             self.assertGreaterEqual(slot_num, 700, f"Slot {slot} for {key} outside M700..=M799")
             self.assertLessEqual(slot_num, 799, f"Slot {slot} for {key} outside M700..=M799")
-            if key.startswith("companion/or--anthropic~sclaude-sonnet-5.5-"):
+            if key.startswith("companion/sb--anthropic~sclaude-sonnet-5.5-"):
                 self.assertGreaterEqual(slot_num, 719, f"Curated slot {slot} for {key} must be in M719..=M740")
                 self.assertLessEqual(slot_num, 740, f"Curated slot {slot} for {key} must be in M719..=M740")
             self.assertNotIn(slot, seen_slots, f"Duplicate slot {slot} for {key}")
@@ -1047,7 +1047,7 @@ class TestCujOpenRouter(E2ETestCase):
                 model_url.startswith("gemini-api://or--"),
                 f"Expected gemini-api://or-- modelUrl for {key}, got {model_url!r}",
             )
-            self.assertIn("(OpenRouter)", entry.get("displayName", ""), entry)
+            self.assertIn("(SandBase)", entry.get("displayName", ""), entry)
 
             icon = entry.get("iconDetails")
             self.assertIsInstance(icon, dict, f"Missing iconDetails for {key}")
@@ -1056,35 +1056,35 @@ class TestCujOpenRouter(E2ETestCase):
 
         # Verify effort-variant URL uses ~e<effort> while groupedModels uses companion/<base_slug>.
         self.assertEqual(
-            or_entries["companion/or--anthropic~sclaude-sonnet-5.5-high"]["modelUrl"],
-            "gemini-api://or--anthropic~sclaude-sonnet-5.5~ehigh",
+            or_entries["companion/sb--anthropic~sclaude-sonnet-5.5-high"]["modelUrl"],
+            "gemini-api://sb--anthropic~sclaude-sonnet-5.5~ehigh",
         )
         self.assertEqual(
-            or_entries["companion/or--openai~so3-mini-high"]["modelUrl"],
-            "gemini-api://or--openai~so3-mini-high",
+            or_entries["companion/sb--openai~so3-mini-high"]["modelUrl"],
+            "gemini-api://sb--openai~so3-mini-high",
         )
         grouped1 = cat1.get("groupedModels", {})
-        self.assertIn("companion/or--anthropic~sclaude-sonnet-5.5", grouped1)
+        self.assertIn("companion/sb--anthropic~sclaude-sonnet-5.5", grouped1)
 
-        # 3. Non-destructive pause: enabled_models: [] injects ZERO OpenRouter models while keeping auth/openrouter.json.
+        # 3. Non-destructive pause: enabled_models: [] injects ZERO SandBase models while keeping auth/sandbase.json.
         self._sidecar_post(
             sidecar_port,
             token,
             "save_settings",
-            {"providers": {"openrouter": {"enabled_models": []}}},
+            {"providers": {"sandbase": {"enabled_models": []}}},
         )
         env.bump_mtime(cfg, delta=6.0)
-        self.assertTrue(auth_file.is_file(), "enabled_models: [] pause must keep auth/openrouter.json")
+        self.assertTrue(auth_file.is_file(), "enabled_models: [] pause must keep auth/sandbase.json")
 
         cat_paused = self._fetch_catalog(proxy_port, "or-paused")
         models_paused = cat_paused.get("models", {})
         self.assertFalse(
             any(k.startswith("companion/or--") for k in models_paused),
-            f"Paused OpenRouter must inject zero models: {sorted(models_paused.keys())}",
+            f"Paused SandBase must inject zero models: {sorted(models_paused.keys())}",
         )
         self.assertFalse(
             any(v.get("model") in m700_band for v in models_paused.values() if isinstance(v, dict)),
-            "Paused OpenRouter must claim zero M700..=M799 slots",
+            "Paused SandBase must claim zero M700..=M799 slots",
         )
 
         v1_paused = http_raw_request("127.0.0.1", proxy_port, "GET", "/v1beta/models")
@@ -1096,10 +1096,10 @@ class TestCujOpenRouter(E2ETestCase):
         }
         self.assertFalse(
             any(name.startswith("models/or--") for name in paused_names),
-            f"Paused OpenRouter must not list models in /v1beta/models: {sorted(paused_names)}",
+            f"Paused SandBase must not list models in /v1beta/models: {sorted(paused_names)}",
         )
 
-    def test_cuj_openrouter_zdr_enforcement_hot_reload_and_404_hint(self) -> None:
+    def test_cuj_sandbase_zdr_enforcement_hot_reload_and_404_hint(self) -> None:
         """Tier 3 ZDR hot-reloads false -> true -> false without restart, injects provider.zdr/data_collection, and appends ZDR hint on HTTP 404."""
         self.require_binary()
         env = self.make_env()
@@ -1110,9 +1110,9 @@ class TestCujOpenRouter(E2ETestCase):
 
         def handler(req: CapturedRequest) -> Any:
             if req.path == "/api/v1/key":
-                return JsonAction(200, _sample_openrouter_key_payload())
+                return JsonAction(200, _sample_sandbase_key_payload())
             if req.path == "/api/v1/models":
-                return JsonAction(200, _sample_openrouter_models_payload())
+                return JsonAction(200, _sample_sandbase_models_payload())
             if req.path == "/api/v1/chat/completions":
                 if req.header("authorization") != f"Bearer {or_key}":
                     return JsonAction(401, {"error": {"code": 401, "message": "unauthorized"}})
@@ -1152,16 +1152,16 @@ class TestCujOpenRouter(E2ETestCase):
         mock_or.set_handler(handler)
 
         cfg, proxy_port, sidecar_port, token = self._start_serve_with_sidecar(env)
-        auth_file = env.auth_dir_for_config(cfg) / "openrouter.json"
+        auth_file = env.auth_dir_for_config(cfg) / "sandbase.json"
 
-        # 1. Configure OpenRouter with zdr_only=False (default) and verify no provider block is sent.
+        # 1. Configure SandBase with zdr_only=False (default) and verify no provider block is sent.
         self._sidecar_post(
             sidecar_port,
             token,
             "save_settings",
             {
                 "providers": {
-                    "openrouter": {
+                    "sandbase": {
                         "api_key": {"set": or_key},
                         "base_url": f"{mock_or.base_url}/api/v1",
                         "enabled_models": ["anthropic/claude-sonnet-5.5"],
@@ -1174,13 +1174,13 @@ class TestCujOpenRouter(E2ETestCase):
         env.bump_mtime(auth_file, delta=3.0)
 
         snap_off = self._sidecar_post(sidecar_port, token, "get_settings")
-        self.assertFalse(bool(snap_off["config"]["providers"]["openrouter"].get("zdr_only", False)))
+        self.assertFalse(bool(snap_off["config"]["providers"]["sandbase"].get("zdr_only", False)))
 
         r_off = http_raw_request(
             "127.0.0.1",
             proxy_port,
             "POST",
-            "/v1beta/models/or--anthropic~sclaude-sonnet-5.5:generateContent",
+            "/v1beta/models/sb--anthropic~sclaude-sonnet-5.5:generateContent",
             headers={"Content-Type": "application/json"},
             body=json.dumps(
                 {"contents": [{"role": "user", "parts": [{"text": "standard call"}]}]}
@@ -1195,18 +1195,18 @@ class TestCujOpenRouter(E2ETestCase):
             sidecar_port,
             token,
             "save_settings",
-            {"providers": {"openrouter": {"zdr_only": True}}},
+            {"providers": {"sandbase": {"zdr_only": True}}},
         )
         env.bump_mtime(cfg, delta=6.0)
 
         snap_on = self._sidecar_post(sidecar_port, token, "get_settings")
-        self.assertIs(snap_on["config"]["providers"]["openrouter"].get("zdr_only"), True)
+        self.assertIs(snap_on["config"]["providers"]["sandbase"].get("zdr_only"), True)
 
         r_on = http_raw_request(
             "127.0.0.1",
             proxy_port,
             "POST",
-            "/v1beta/models/or--anthropic~sclaude-sonnet-5.5:generateContent",
+            "/v1beta/models/sb--anthropic~sclaude-sonnet-5.5:generateContent",
             headers={"Content-Type": "application/json"},
             body=json.dumps(
                 {"contents": [{"role": "user", "parts": [{"text": "zdr enforced call"}]}]}
@@ -1220,13 +1220,13 @@ class TestCujOpenRouter(E2ETestCase):
             f"Hot-reloaded zdr_only=true must immediately inject provider policy: {chat_bodies[1]}",
         )
 
-        # 3. HTTP 404 from OpenRouter while zdr_only=true includes actionable ZDR hint.
+        # 3. HTTP 404 from SandBase while zdr_only=true includes actionable ZDR hint.
         state_flags["return_404"] = True
         r_404_zdr = http_raw_request(
             "127.0.0.1",
             proxy_port,
             "POST",
-            "/v1beta/models/or--anthropic~sclaude-sonnet-5.5:generateContent",
+            "/v1beta/models/sb--anthropic~sclaude-sonnet-5.5:generateContent",
             headers={"Content-Type": "application/json"},
             body=json.dumps(
                 {"contents": [{"role": "user", "parts": [{"text": "no zdr endpoint"}]}]}
@@ -1245,7 +1245,7 @@ class TestCujOpenRouter(E2ETestCase):
             sidecar_port,
             token,
             "save_settings",
-            {"providers": {"openrouter": {"zdr_only": False}}},
+            {"providers": {"sandbase": {"zdr_only": False}}},
         )
         env.bump_mtime(cfg, delta=9.0)
 
@@ -1253,7 +1253,7 @@ class TestCujOpenRouter(E2ETestCase):
             "127.0.0.1",
             proxy_port,
             "POST",
-            "/v1beta/models/or--anthropic~sclaude-sonnet-5.5:generateContent",
+            "/v1beta/models/sb--anthropic~sclaude-sonnet-5.5:generateContent",
             headers={"Content-Type": "application/json"},
             body=json.dumps(
                 {"contents": [{"role": "user", "parts": [{"text": "standard 404"}]}]}
@@ -1269,8 +1269,8 @@ class TestCujOpenRouter(E2ETestCase):
             f"Standard 404 must not include ZDR hint when zdr_only=false: {r_404_std.text}",
         )
 
-    def test_cuj_openrouter_catalog_scope_coding_and_zdr_metadata(self) -> None:
-        """POST /_api/get_openrouter_models supports scope='coding' vs default 'all', coding_ready_count, /endpoints/zdr join, and coding_filter_reasons."""
+    def test_cuj_sandbase_catalog_scope_coding_and_zdr_metadata(self) -> None:
+        """POST /_api/get_sandbase_models supports scope='coding' vs default 'all', coding_ready_count, /endpoints/zdr join, and coding_filter_reasons."""
         self.require_binary()
         env = self.make_env()
         or_key = "sk-or-v1-e2e-catalog-key"
@@ -1327,7 +1327,7 @@ class TestCujOpenRouter(E2ETestCase):
                     },
                 },
                 {
-                    "id": "openrouter/auto",
+                    "id": "sandbase/auto",
                     "name": "Auto Router",
                     "context_length": 200000,
                     "pricing": {"prompt": "-1", "completion": "-1"},
@@ -1372,7 +1372,7 @@ class TestCujOpenRouter(E2ETestCase):
 
         def handler(req: CapturedRequest) -> Any:
             if req.path == "/api/v1/key":
-                return JsonAction(200, _sample_openrouter_key_payload())
+                return JsonAction(200, _sample_sandbase_key_payload())
             if req.path == "/api/v1/models":
                 return JsonAction(200, catalog_payload)
             if req.path == "/api/v1/endpoints/zdr":
@@ -1382,7 +1382,7 @@ class TestCujOpenRouter(E2ETestCase):
         mock_or.set_handler(handler)
 
         cfg, _proxy_port, sidecar_port, token = self._start_serve_with_sidecar(env)
-        auth_file = env.auth_dir_for_config(cfg) / "openrouter.json"
+        auth_file = env.auth_dir_for_config(cfg) / "sandbase.json"
 
         self._sidecar_post(
             sidecar_port,
@@ -1390,7 +1390,7 @@ class TestCujOpenRouter(E2ETestCase):
             "save_settings",
             {
                 "providers": {
-                    "openrouter": {
+                    "sandbase": {
                         "api_key": {"set": or_key},
                         "base_url": f"{mock_or.base_url}/api/v1",
                     }
@@ -1401,7 +1401,7 @@ class TestCujOpenRouter(E2ETestCase):
         env.bump_mtime(auth_file, delta=3.0)
 
         # 1. Default omitted scope returns ALL 6 models with Policy 3 & ZDR annotations.
-        res_all = self._sidecar_post(sidecar_port, token, "get_openrouter_models", {})
+        res_all = self._sidecar_post(sidecar_port, token, "get_sandbase_models", {})
         self.assertEqual(res_all.get("total_count"), 6, res_all)
         self.assertEqual(res_all.get("coding_ready_count"), 4, res_all)
         self.assertIs(res_all.get("zdr_fetched"), True, res_all)
@@ -1425,7 +1425,7 @@ class TestCujOpenRouter(E2ETestCase):
         # Mythos must not trigger G8 non_coding_specialty false positive.
         self.assertIs(by_id_all["anthropic/claude-mythos-5"]["coding_ready"], True)
 
-        auto_m = by_id_all["openrouter/auto"]
+        auto_m = by_id_all["sandbase/auto"]
         self.assertIs(auto_m["coding_ready"], False)
         self.assertIn("no_tools", auto_m.get("coding_filter_reasons", []))
         self.assertIn("dynamic_router", auto_m.get("coding_filter_reasons", []))
@@ -1440,7 +1440,7 @@ class TestCujOpenRouter(E2ETestCase):
         res_coding = self._sidecar_post(
             sidecar_port,
             token,
-            "get_openrouter_models",
+            "get_sandbase_models",
             {"scope": "coding"},
         )
         self.assertEqual(res_coding.get("total_count"), 6, res_coding)
@@ -1462,13 +1462,13 @@ class TestCujOpenRouter(E2ETestCase):
         res_free = self._sidecar_post(
             sidecar_port,
             token,
-            "get_openrouter_models",
+            "get_sandbase_models",
             {"scope": "coding", "free_only": True},
         )
         self.assertEqual([m["id"] for m in res_free.get("models", [])], ["qwen/qwen4-coder:free"])
 
-    def test_cuj_openrouter_dynamic_vision_and_output_cap_hydration(self) -> None:
-        """Dynamic non-curated OpenRouter models hydrate supportsImages, MIME types, and capped maxOutputTokens from /_api/get_openrouter_models."""
+    def test_cuj_sandbase_dynamic_vision_and_output_cap_hydration(self) -> None:
+        """Dynamic non-curated SandBase models hydrate supportsImages, MIME types, and capped maxOutputTokens from /_api/get_sandbase_models."""
         self.require_binary()
         env = self.make_env()
         or_key = "sk-or-v1-e2e-vision-key"
@@ -1528,7 +1528,7 @@ class TestCujOpenRouter(E2ETestCase):
             if ":fetchAvailableModels" in req.path:
                 return JsonAction(200, _sample_catalog())
             if req.path == "/api/v1/key":
-                return JsonAction(200, _sample_openrouter_key_payload())
+                return JsonAction(200, _sample_sandbase_key_payload())
             if req.path == "/api/v1/models":
                 return JsonAction(200, models_payload)
             if req.path == "/api/v1/endpoints/zdr":
@@ -1541,7 +1541,7 @@ class TestCujOpenRouter(E2ETestCase):
             env,
             cloudcode_upstream_url=mock.base_url,
         )
-        auth_file = env.auth_dir_for_config(cfg) / "openrouter.json"
+        auth_file = env.auth_dir_for_config(cfg) / "sandbase.json"
 
         self._sidecar_post(
             sidecar_port,
@@ -1549,7 +1549,7 @@ class TestCujOpenRouter(E2ETestCase):
             "save_settings",
             {
                 "providers": {
-                    "openrouter": {
+                    "sandbase": {
                         "api_key": {"set": or_key},
                         "base_url": f"{mock.base_url}/api/v1",
                         "enabled_models": [
@@ -1564,11 +1564,11 @@ class TestCujOpenRouter(E2ETestCase):
         env.bump_mtime(cfg, delta=3.0)
         env.bump_mtime(auth_file, delta=3.0)
 
-        # Hydrate catalog metadata via /_api/get_openrouter_models (with mock /models + /endpoints/zdr).
+        # Hydrate catalog metadata via /_api/get_sandbase_models (with mock /models + /endpoints/zdr).
         hydrated = self._sidecar_post(
             sidecar_port,
             token,
-            "get_openrouter_models",
+            "get_sandbase_models",
             {"force_refresh": True},
         )
         self.assertIs(hydrated.get("zdr_fetched"), True, hydrated)
@@ -1578,7 +1578,7 @@ class TestCujOpenRouter(E2ETestCase):
         cat = self._fetch_catalog(proxy_port, "or-dynamic-vision")
         models = cat.get("models", {})
 
-        sol = models.get("companion/or--openai~sgpt-6.2-sol")
+        sol = models.get("companion/sb--openai~sgpt-6.2-sol")
         self.assertIsInstance(sol, dict, f"Missing openai/gpt-6.2-sol in {sorted(models.keys())}")
         assert isinstance(sol, dict)
         self.assertIs(sol.get("supportsImages"), True, sol)
@@ -1591,7 +1591,7 @@ class TestCujOpenRouter(E2ETestCase):
         for mime in ("text/plain", "image/png", "image/jpeg", "image/webp", "image/gif"):
             self.assertIs(sol_mimes.get(mime), True, f"Missing MIME {mime} in {sol_mimes}")
 
-        compact = models.get("companion/or--acme~scompact-vision")
+        compact = models.get("companion/sb--acme~scompact-vision")
         self.assertIsInstance(compact, dict, f"Missing acme/compact-vision in {sorted(models.keys())}")
         assert isinstance(compact, dict)
         self.assertIs(compact.get("supportsImages"), True, compact)
@@ -1600,7 +1600,7 @@ class TestCujOpenRouter(E2ETestCase):
         self.assertLessEqual(compact.get("maxOutputTokens"), compact["maxTokens"] // 2, compact)
         self.assertEqual(compact.get("maxOutputTokens"), 65_536, compact)
 
-        text_only = models.get("companion/or--acme~stext-only-coder")
+        text_only = models.get("companion/sb--acme~stext-only-coder")
         self.assertIsInstance(text_only, dict, f"Missing acme/text-only-coder in {sorted(models.keys())}")
         assert isinstance(text_only, dict)
         self.assertIs(text_only.get("supportsImages"), False, text_only)
@@ -1608,8 +1608,8 @@ class TestCujOpenRouter(E2ETestCase):
         self.assertEqual(text_only.get("maxTokens"), 200_000, text_only)
         self.assertEqual(text_only.get("maxOutputTokens"), 32_768, text_only)
 
-    def test_cuj_openrouter_deepseek_canonical_alias_legacy_migration_and_tee(self) -> None:
-        """Legacy DeepSeek IDs migrate/dedup to canonical deepseek-v4.1-flash while :tee stays verbatim; picker emits companion/or--deepseek-v4.1-flash-high and upstream/usage.db/quota.db record deepseek/deepseek-v4.1-flash-1214."""
+    def test_cuj_sandbase_deepseek_canonical_alias_legacy_migration_and_tee(self) -> None:
+        """Legacy DeepSeek IDs migrate/dedup to canonical deepseek-v4.1-flash while :tee stays verbatim; picker emits companion/sb--deepseek-v4.1-flash-high and upstream/usage.db/quota.db record deepseek/deepseek-v4.1-flash-1214."""
         self.require_binary()
         env = self.make_env()
         or_key = "sk-or-v1-e2e-ds-alias-key"
@@ -1620,9 +1620,9 @@ class TestCujOpenRouter(E2ETestCase):
             if ":fetchAvailableModels" in req.path:
                 return JsonAction(200, _sample_catalog())
             if req.path == "/api/v1/key":
-                return JsonAction(200, _sample_openrouter_key_payload())
+                return JsonAction(200, _sample_sandbase_key_payload())
             if req.path == "/api/v1/models":
-                payload = _sample_openrouter_models_payload()
+                payload = _sample_sandbase_models_payload()
                 payload["data"].extend(
                     [
                         {
@@ -1689,13 +1689,13 @@ class TestCujOpenRouter(E2ETestCase):
         sidecar_port = find_free_port()
         while sidecar_port == proxy_port:
             sidecar_port = find_free_port()
-        token = "e2e-openrouter-ds-token"
+        token = "e2e-sandbase-ds-token"
 
         raw_cfg = env.make_config_dict(
             listen_port=proxy_port,
             cloudcode_upstream_url=mock_or.base_url,
         )
-        raw_cfg["providers"]["openrouter"] = {
+        raw_cfg["providers"]["sandbase"] = {
             "base_url": f"{mock_or.base_url}/api/v1",
             "enabled_models": [
                 "deepseek/deepseek-v4.1-flash",
@@ -1705,7 +1705,7 @@ class TestCujOpenRouter(E2ETestCase):
             ],
         }
         cfg = env.write_config(raw_cfg)
-        auth_file = env.auth_dir_for_config(cfg) / "openrouter.json"
+        auth_file = env.auth_dir_for_config(cfg) / "sandbase.json"
         env._write_api_key_auth(auth_file, or_key)
         self.start_proxy(
             env,
@@ -1721,7 +1721,7 @@ class TestCujOpenRouter(E2ETestCase):
         # 1. get_settings & save_settings migrate + deduplicate legacy DeepSeek IDs while keeping :tee verbatim.
         snap = self._sidecar_post(sidecar_port, token, "get_settings")
         self.assertEqual(
-            snap["config"]["providers"]["openrouter"]["enabled_models"],
+            snap["config"]["providers"]["sandbase"]["enabled_models"],
             ["deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash:tee"],
         )
 
@@ -1729,15 +1729,15 @@ class TestCujOpenRouter(E2ETestCase):
             sidecar_port,
             token,
             "save_settings",
-            {"providers": {"openrouter": {"timeout_secs": 600}}},
+            {"providers": {"sandbase": {"timeout_secs": 600}}},
         )
         saved_cfg = json.loads(cfg.read_text(encoding="utf-8"))
         self.assertEqual(
-            saved_cfg["providers"]["openrouter"]["enabled_models"],
+            saved_cfg["providers"]["sandbase"]["enabled_models"],
             ["deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash:tee"],
         )
 
-        # 2. /v1beta/models & fetchAvailableModels emit canonical OpenRouter DeepSeek + separate :tee.
+        # 2. /v1beta/models & fetchAvailableModels emit canonical SandBase DeepSeek + separate :tee.
         v1_models_resp = http_raw_request("127.0.0.1", proxy_port, "GET", "/v1beta/models")
         self.assertEqual(v1_models_resp.status, 200, v1_models_resp.text)
         v1_names = {
@@ -1745,47 +1745,47 @@ class TestCujOpenRouter(E2ETestCase):
             for m in v1_models_resp.json().get("models", [])
             if isinstance(m, dict) and isinstance(m.get("name"), str)
         }
-        self.assertIn("models/or--deepseek-v4.1-flash", v1_names)
-        self.assertIn("models/or--deepseek~sdeepseek-v4.1-flash~ctee", v1_names)
-        self.assertNotIn("models/or--deepseek~sdeepseek-v4.1-flash-1214", v1_names)
-        self.assertNotIn("models/or--deepseek~sdeepseek-v4.1-flash", v1_names)
+        self.assertIn("models/sb--deepseek-v4.1-flash", v1_names)
+        self.assertIn("models/sb--deepseek~sdeepseek-v4.1-flash~ctee", v1_names)
+        self.assertNotIn("models/sb--deepseek~sdeepseek-v4.1-flash-1214", v1_names)
+        self.assertNotIn("models/sb--deepseek~sdeepseek-v4.1-flash", v1_names)
 
         cat = self._fetch_catalog(proxy_port, "or-ds-alias")
         models_map = cat.get("models", {})
         grouped = cat.get("groupedModels", {})
         self.assertEqual(
-            grouped["companion/or--deepseek-v4.1-flash"]["displayName"],
-            "DeepSeek V4.1 Flash (OpenRouter)",
+            grouped["companion/sb--deepseek-v4.1-flash"]["displayName"],
+            "DeepSeek V4.1 Flash (SandBase)",
         )
         self.assertEqual(
-            grouped["companion/or--deepseek-v4.1-flash"]["defaultThinkingSuffix"],
+            grouped["companion/sb--deepseek-v4.1-flash"]["defaultThinkingSuffix"],
             "high",
         )
-        ds_med = models_map["companion/or--deepseek-v4.1-flash-medium"]
-        ds_high = models_map["companion/or--deepseek-v4.1-flash-high"]
+        ds_med = models_map["companion/sb--deepseek-v4.1-flash-medium"]
+        ds_high = models_map["companion/sb--deepseek-v4.1-flash-high"]
         self.assertEqual(ds_med["model"], "MODEL_PLACEHOLDER_M747")
         self.assertEqual(ds_high["model"], "MODEL_PLACEHOLDER_M748")
-        self.assertEqual(ds_high["modelUrl"], "gemini-api://or--deepseek-v4.1-flash~ehigh")
+        self.assertEqual(ds_high["modelUrl"], "gemini-api://sb--deepseek-v4.1-flash~ehigh")
         self.assertTrue(
-            ds_high.get("displayName", "").startswith("DeepSeek V4.1 Flash (OpenRouter)"),
+            ds_high.get("displayName", "").startswith("DeepSeek V4.1 Flash (SandBase)"),
             ds_high,
         )
         self.assertNotIn("1214", ds_high.get("displayName", ""))
         self.assertNotIn("1017", ds_high.get("displayName", ""))
 
-        tee_entry = models_map.get("companion/or--deepseek~sdeepseek-v4.1-flash~ctee")
+        tee_entry = models_map.get("companion/sb--deepseek~sdeepseek-v4.1-flash~ctee")
         self.assertIsInstance(tee_entry, dict, f"Missing :tee entry in {sorted(models_map.keys())}")
         assert isinstance(tee_entry, dict)
         self.assertEqual(
             tee_entry.get("modelUrl"),
-            "gemini-api://or--deepseek~sdeepseek-v4.1-flash~ctee",
+            "gemini-api://sb--deepseek~sdeepseek-v4.1-flash~ctee",
         )
 
         # 3. Canonical slug, legacy cached slug, and :tee custom modifier resolve upstream + record DBs accurately.
         for slug in (
-            "or--deepseek-v4.1-flash~ehigh",
-            "or--deepseek~sdeepseek-v4.1-flash~ehigh",
-            "or--deepseek~sdeepseek-v4.1-flash~ctee",
+            "sb--deepseek-v4.1-flash~ehigh",
+            "sb--deepseek~sdeepseek-v4.1-flash~ehigh",
+            "sb--deepseek~sdeepseek-v4.1-flash~ctee",
         ):
             resp = http_raw_request(
                 "127.0.0.1",
@@ -1812,7 +1812,7 @@ class TestCujOpenRouter(E2ETestCase):
 
         _files, events = poll_usage_events(env.usage_dir, min_count=3, timeout=5.0, interval=0.02)
         self.assertEqual(len(events), 3, events)
-        self.assertTrue(all(e["provider"] == "openrouter" for e in events), events)
+        self.assertTrue(all(e["provider"] == "sandbase" for e in events), events)
         self.assertEqual(
             [e["model"] for e in events],
             [
@@ -1822,7 +1822,7 @@ class TestCujOpenRouter(E2ETestCase):
             ],
         )
 
-        quota_db = env.usage_dir / "openrouter-quota.db"
+        quota_db = env.usage_dir / "sandbase-quota.db"
         deadline = time.monotonic() + 5.0
         cost_models: dict[str, str] = {}
         while time.monotonic() < deadline:
@@ -1832,7 +1832,7 @@ class TestCujOpenRouter(E2ETestCase):
                         cost_models = {
                             r[0]: r[1]
                             for r in conn.execute(
-                                "SELECT response_id, model FROM openrouter_call_costs"
+                                "SELECT response_id, model FROM sandbase_call_costs"
                             ).fetchall()
                         }
                     if all(f"gen-or-ds-{i}" in cost_models for i in (1, 2, 3)):

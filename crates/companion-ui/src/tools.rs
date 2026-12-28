@@ -9,16 +9,16 @@ use companion_core::codex_quota::CodexQuotaStore;
 #[cfg(feature = "sqlite")]
 use companion_core::ollama_quota::OllamaQuotaStore;
 #[cfg(feature = "sqlite")]
-use companion_core::openrouter_quota::OpenRouterQuotaStore;
+use companion_core::sandbase_quota::SandBaseQuotaStore;
 use companion_core::{
     ApiKey, AuthStore, Config, CoreError, GeminiCredentials, OllamaCredentials,
-    OpenRouterCredentials, SecretString, SessionUsage, UsageRange, UsageSummary, WakeDetector,
-    validate_openrouter_api_key, validate_trimmed_ascii_field, validate_upstream_url,
+    SandBaseCredentials, SecretString, SessionUsage, UsageRange, UsageSummary, WakeDetector,
+    validate_sandbase_api_key, validate_trimmed_ascii_field, validate_upstream_url,
 };
 use companion_providers::{
     CodexAuth, CodexProvider, DEFAULT_LOCAL_OLLAMA_CATALOG_TTL,
     DEFAULT_LOCAL_OLLAMA_DISCOVERY_TIMEOUT, GeminiProvider, LocalOllamaCatalogCache,
-    OllamaProvider, OpenRouterProvider, ProviderAdapter,
+    OllamaProvider, SandBaseProvider, ProviderAdapter,
 };
 #[cfg(feature = "sqlite")]
 use companion_providers::{CodexQuotaPublisher, OllamaQuotaError};
@@ -92,17 +92,17 @@ fn restore_ollama_creds(auth_store: &dyn AuthStore, prev: Option<Option<OllamaCr
     }
 }
 
-fn restore_openrouter_creds(
+fn restore_sandbase_creds(
     auth_store: &dyn AuthStore,
-    prev: Option<Option<OpenRouterCredentials>>,
+    prev: Option<Option<SandBaseCredentials>>,
 ) {
     if let Some(prev_creds) = prev {
         match prev_creds {
             Some(creds) => {
-                let _ = auth_store.save_openrouter(&creds);
+                let _ = auth_store.save_sandbase(&creds);
             }
             None => {
-                let _ = auth_store.clear_openrouter();
+                let _ = auth_store.clear_sandbase();
             }
         }
     }
@@ -213,7 +213,7 @@ impl CompanionUiServer {
                 loaded.gemini_creds.as_ref(),
                 Some(&loaded.codex_auth),
                 loaded.ollama_creds.as_ref(),
-                loaded.openrouter_creds.as_ref(),
+                loaded.sandbase_creds.as_ref(),
                 None,
                 conversation_id,
             )
@@ -233,16 +233,16 @@ impl CompanionUiServer {
             Clear,
             Set(OllamaCredentials),
         }
-        enum ValidatedOpenRouterKeyOp {
+        enum ValidatedSandBaseKeyOp {
             Clear,
-            Set(OpenRouterCredentials),
+            Set(SandBaseCredentials),
         }
 
         let SplitSettingsPatch {
             config_patch,
             gemini_api_key,
             ollama_api_key,
-            openrouter_api_key,
+            sandbase_api_key,
             has_config_changes,
         } = args.into_config_and_auth_patches()?;
 
@@ -260,11 +260,11 @@ impl CompanionUiServer {
             )),
             None => None,
         };
-        let openrouter_key_op = match openrouter_api_key {
-            Some(ApiKeyPatch::Clear) => Some(ValidatedOpenRouterKeyOp::Clear),
+        let sandbase_key_op = match sandbase_api_key {
+            Some(ApiKeyPatch::Clear) => Some(ValidatedSandBaseKeyOp::Clear),
             Some(ApiKeyPatch::Set(raw)) => {
-                let clean = validate_openrouter_api_key(&raw).map_err(|err| err.to_string())?;
-                Some(ValidatedOpenRouterKeyOp::Set(OpenRouterCredentials::new(
+                let clean = validate_sandbase_api_key(&raw).map_err(|err| err.to_string())?;
+                Some(ValidatedSandBaseKeyOp::Set(SandBaseCredentials::new(
                     SecretString::new(clean),
                 )))
             }
@@ -279,12 +279,12 @@ impl CompanionUiServer {
                 let (mut cfg, migrated) = Config::load_or_default_with_migrated(&config_path)
                     .map_err(|err| err.to_string())?;
                 let prev_ollama_base_url = cfg.providers.ollama.base_url.clone();
-                let prev_openrouter_base_url = cfg.providers.openrouter.base_url.clone();
+                let prev_sandbase_base_url = cfg.providers.sandbase.base_url.clone();
                 cfg.apply_patch(config_patch)
                     .map_err(|err| err.to_string())?;
                 let ollama_base_url_changed = cfg.providers.ollama.base_url != prev_ollama_base_url;
-                let openrouter_base_url_changed =
-                    cfg.providers.openrouter.base_url != prev_openrouter_base_url;
+                let sandbase_base_url_changed =
+                    cfg.providers.sandbase.base_url != prev_sandbase_base_url;
 
                 // Validate untouched auth files upfront before mutating disk so corrupt/symlinked
                 // auth files fail closed atomically without partial mutations across providers.
@@ -300,10 +300,10 @@ impl CompanionUiServer {
                 } else {
                     None
                 };
-                let existing_openrouter = if openrouter_key_op.is_none() {
+                let existing_sandbase = if sandbase_key_op.is_none() {
                     Some(
                         auth_store
-                            .load_openrouter()
+                            .load_sandbase()
                             .map_err(|err| err.to_string())?,
                     )
                 } else {
@@ -313,7 +313,7 @@ impl CompanionUiServer {
                 let prev_gemini_for_rollback: Option<Option<GeminiCredentials>> = if gemini_key_op
                     .is_some()
                     && (ollama_key_op.is_some()
-                        || openrouter_key_op.is_some()
+                        || sandbase_key_op.is_some()
                         || has_config_changes
                         || migrated)
                 {
@@ -327,9 +327,9 @@ impl CompanionUiServer {
                     } else {
                         None
                     };
-                let prev_openrouter_loaded: Option<Option<OpenRouterCredentials>> =
-                    if openrouter_key_op.is_some() {
-                        auth_store.load_openrouter().ok()
+                let prev_sandbase_loaded: Option<Option<SandBaseCredentials>> =
+                    if sandbase_key_op.is_some() {
+                        auth_store.load_sandbase().ok()
                     } else {
                         None
                     };
@@ -341,12 +341,12 @@ impl CompanionUiServer {
                     (Some(ValidatedOllamaKeyOp::Set(_)), _) => true,
                     (None, _) => false,
                 };
-                let openrouter_key_changed = match (&openrouter_key_op, &prev_openrouter_loaded) {
-                    (Some(ValidatedOpenRouterKeyOp::Clear), _) => true,
-                    (Some(ValidatedOpenRouterKeyOp::Set(new_creds)), Some(Some(old_creds))) => {
+                let sandbase_key_changed = match (&sandbase_key_op, &prev_sandbase_loaded) {
+                    (Some(ValidatedSandBaseKeyOp::Clear), _) => true,
+                    (Some(ValidatedSandBaseKeyOp::Set(new_creds)), Some(Some(old_creds))) => {
                         old_creds.api_key.expose() != new_creds.api_key.expose()
                     }
-                    (Some(ValidatedOpenRouterKeyOp::Set(_)), _) => true,
+                    (Some(ValidatedSandBaseKeyOp::Set(_)), _) => true,
                     (None, _) => false,
                 };
 
@@ -382,24 +382,24 @@ impl CompanionUiServer {
                     None => existing_ollama.flatten(),
                 };
 
-                let openrouter_creds = match openrouter_key_op {
-                    Some(ValidatedOpenRouterKeyOp::Set(creds)) => {
-                        if let Err(err) = auth_store.save_openrouter(&creds) {
+                let sandbase_creds = match sandbase_key_op {
+                    Some(ValidatedSandBaseKeyOp::Set(creds)) => {
+                        if let Err(err) = auth_store.save_sandbase(&creds) {
                             restore_gemini_creds(auth_store.as_ref(), prev_gemini_for_rollback);
                             restore_ollama_creds(auth_store.as_ref(), prev_ollama_loaded);
                             return Err(err.to_string());
                         }
                         Some(creds)
                     }
-                    Some(ValidatedOpenRouterKeyOp::Clear) => {
-                        if let Err(err) = auth_store.clear_openrouter() {
+                    Some(ValidatedSandBaseKeyOp::Clear) => {
+                        if let Err(err) = auth_store.clear_sandbase() {
                             restore_gemini_creds(auth_store.as_ref(), prev_gemini_for_rollback);
                             restore_ollama_creds(auth_store.as_ref(), prev_ollama_loaded);
                             return Err(err.to_string());
                         }
                         None
                     }
-                    None => existing_openrouter.flatten(),
+                    None => existing_sandbase.flatten(),
                 };
 
                 if (has_config_changes || migrated)
@@ -407,7 +407,7 @@ impl CompanionUiServer {
                 {
                     restore_gemini_creds(auth_store.as_ref(), prev_gemini_for_rollback);
                     restore_ollama_creds(auth_store.as_ref(), prev_ollama_loaded);
-                    restore_openrouter_creds(auth_store.as_ref(), prev_openrouter_loaded);
+                    restore_sandbase_creds(auth_store.as_ref(), prev_sandbase_loaded);
                     return Err(err.to_string());
                 }
 
@@ -425,17 +425,17 @@ impl CompanionUiServer {
                     );
                 }
 
-                let openrouter_endpoint_changed =
-                    openrouter_key_changed || openrouter_base_url_changed;
+                let sandbase_endpoint_changed =
+                    sandbase_key_changed || sandbase_base_url_changed;
                 #[cfg(feature = "sqlite")]
-                if openrouter_endpoint_changed
+                if sandbase_endpoint_changed
                     && let Ok(usage_dir) = cfg.effective_usage_dir()
-                    && let Ok(store) = OpenRouterQuotaStore::new(usage_dir)
+                    && let Ok(store) = SandBaseQuotaStore::new(usage_dir)
                     && let Err(err) = store.clear_key_status()
                 {
                     tracing::debug!(
                         error = %err,
-                        "failed to clear openrouter-quota.db key status after settings change"
+                        "failed to clear sandbase-quota.db key status after settings change"
                     );
                 }
 
@@ -445,16 +445,16 @@ impl CompanionUiServer {
                         gemini_creds,
                         codex_auth,
                         ollama_creds,
-                        openrouter_creds,
+                        sandbase_creds,
                     },
                     ollama_endpoint_changed,
-                    openrouter_endpoint_changed,
+                    sandbase_endpoint_changed,
                 ))
             },
         )
         .await
         .map_err(|err| format!("save_settings task failed: {err}"))?;
-        let (loaded, _ollama_endpoint_changed, openrouter_endpoint_changed) = match save_outcome {
+        let (loaded, _ollama_endpoint_changed, sandbase_endpoint_changed) = match save_outcome {
             Ok(val) => {
                 #[cfg(feature = "sqlite")]
                 if val.1 {
@@ -462,7 +462,7 @@ impl CompanionUiServer {
                 }
                 #[cfg(feature = "sqlite")]
                 if val.2 {
-                    self.openrouter_key_status.invalidate_and_clear();
+                    self.sandbase_key_status.invalidate_and_clear();
                 }
                 drop(write_guard);
                 val
@@ -474,10 +474,10 @@ impl CompanionUiServer {
         };
         #[cfg(not(feature = "sqlite"))]
         let _ = _ollama_endpoint_changed;
-        if openrouter_endpoint_changed {
-            self.openrouter_key_error_streak.store(0, Ordering::Relaxed);
+        if sandbase_endpoint_changed {
+            self.sandbase_key_error_streak.store(0, Ordering::Relaxed);
             *self
-                .openrouter_catalog
+                .sandbase_catalog
                 .lock()
                 .unwrap_or_else(|e| e.into_inner()) = None;
         }
@@ -487,7 +487,7 @@ impl CompanionUiServer {
                 loaded.gemini_creds.as_ref(),
                 Some(&loaded.codex_auth),
                 loaded.ollama_creds.as_ref(),
-                loaded.openrouter_creds.as_ref(),
+                loaded.sandbase_creds.as_ref(),
                 None,
                 conversation_id,
             )
@@ -503,7 +503,7 @@ impl CompanionUiServer {
             gemini_creds,
             codex_auth: _codex_creds,
             ollama_creds,
-            openrouter_creds,
+            sandbase_creds,
         } = self.load_config_and_auth_blocking().await?;
 
         match provider {
@@ -786,11 +786,11 @@ impl CompanionUiServer {
                     }),
                 }
             }
-            TestConnectionProvider::OpenRouter => {
-                let timeout = self.openrouter_probe_timeout(&cfg);
-                let provider = match OpenRouterProvider::from_config_with_timeout(
-                    &cfg.providers.openrouter,
-                    openrouter_creds.as_ref(),
+            TestConnectionProvider::SandBase => {
+                let timeout = self.sandbase_probe_timeout(&cfg);
+                let provider = match SandBaseProvider::from_config_with_timeout(
+                    &cfg.providers.sandbase,
+                    sandbase_creds.as_ref(),
                     timeout,
                 ) {
                     Ok(provider) => provider,
@@ -806,10 +806,10 @@ impl CompanionUiServer {
                 let key_result = provider.fetch_key_info().await;
                 let payload = match &key_result {
                     Ok(_) => {
-                        self.openrouter_key_error_streak.store(0, Ordering::Relaxed);
+                        self.sandbase_key_error_streak.store(0, Ordering::Relaxed);
                         TestConnectionPayload {
                             ok: true,
-                            message: "Connected \u{00b7} OpenRouter".to_string(),
+                            message: "Connected \u{00b7} SandBase".to_string(),
                         }
                     }
                     Err(err) => TestConnectionPayload {
@@ -819,16 +819,16 @@ impl CompanionUiServer {
                 };
 
                 #[cfg(feature = "sqlite")]
-                if let Some(ref creds) = openrouter_creds {
+                if let Some(ref creds) = sandbase_creds {
                     let finish_ms = current_epoch_ms().max(now_ms);
-                    let next_allowed = self.next_openrouter_poll_at_ms(finish_ms, &key_result);
+                    let next_allowed = self.next_sandbase_poll_at_ms(finish_ms, &key_result);
                     let is_auth_error = matches!(
                         key_result,
                         Err(companion_providers::ProviderError::NotAuthenticated(_))
                     );
-                    self.persist_openrouter_key_result(
+                    self.persist_sandbase_key_result(
                         creds,
-                        &cfg.providers.openrouter.base_url,
+                        &cfg.providers.sandbase.base_url,
                         finish_ms,
                         next_allowed,
                         is_auth_error,
@@ -1109,7 +1109,7 @@ impl CompanionUiServer {
             gemini_creds: Option<GeminiCredentials>,
             codex_auth: LoadedCodexAuth,
             ollama_creds: Option<OllamaCredentials>,
-            openrouter_creds: Option<OpenRouterCredentials>,
+            sandbase_creds: Option<SandBaseCredentials>,
             status: companion_core::integration::IntegrationStatus,
         }
         let outcome = tokio::task::spawn_blocking(
@@ -1120,7 +1120,7 @@ impl CompanionUiServer {
                 let gemini_creds = auth_store.load_gemini()?;
                 let codex_auth = LoadedCodexAuth::load(auth_store.as_ref())?;
                 let ollama_creds = auth_store.load_ollama()?;
-                let openrouter_creds = auth_store.load_openrouter()?;
+                let sandbase_creds = auth_store.load_sandbase()?;
                 let status = if enabled {
                     companion_core::integration::enable_and_persist_with_hybrid_active(
                         &config_path,
@@ -1140,7 +1140,7 @@ impl CompanionUiServer {
                     gemini_creds,
                     codex_auth,
                     ollama_creds,
-                    openrouter_creds,
+                    sandbase_creds,
                     status,
                 })
             },
@@ -1155,7 +1155,7 @@ impl CompanionUiServer {
             gemini_creds,
             codex_auth,
             ollama_creds,
-            openrouter_creds,
+            sandbase_creds,
             status,
         } = outcome.map_err(|err| err.to_string())?;
         Ok(self
@@ -1164,7 +1164,7 @@ impl CompanionUiServer {
                 gemini_creds.as_ref(),
                 Some(&codex_auth),
                 ollama_creds.as_ref(),
-                openrouter_creds.as_ref(),
+                sandbase_creds.as_ref(),
                 Some(status),
                 conversation_id,
             )

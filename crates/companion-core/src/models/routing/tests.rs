@@ -1,7 +1,7 @@
 use std::error::Error;
 
 use super::*;
-use crate::models::OpenRouterReasoningEffort;
+use crate::models::SandBaseReasoningEffort;
 
 #[test]
 fn provider_id_wire_and_db_mappings() {
@@ -21,10 +21,10 @@ fn provider_id_wire_and_db_mappings() {
             &["ollama-local"][..],
         ),
         (
-            ProviderId::OpenRouter,
+            ProviderId::SandBase,
             "or",
-            "openrouter",
-            &["openrouter"][..],
+            "sandbase",
+            &["sandbase"][..],
         ),
         (
             ProviderId::OpenCodeGo,
@@ -52,7 +52,7 @@ fn provider_id_wire_and_db_mappings() {
         "",
         "openai-codex",
         "opencode-go",
-        "openrouter",
+        "sandbase",
         "anthropic",
         "Gemini",
     ] {
@@ -64,7 +64,7 @@ fn provider_id_wire_and_db_mappings() {
 }
 
 #[test]
-fn routing_effort_parsing_and_openrouter_interop() {
+fn routing_effort_parsing_and_sandbase_interop() {
     let cases = [
         (RoutingEffort::Off, "off", "OFF", None),
         (RoutingEffort::On, "on", "On", None),
@@ -72,31 +72,31 @@ fn routing_effort_parsing_and_openrouter_interop() {
             RoutingEffort::Minimal,
             "minimal",
             "MiNiMaL",
-            Some(OpenRouterReasoningEffort::Minimal),
+            Some(SandBaseReasoningEffort::Minimal),
         ),
         (
             RoutingEffort::Low,
             "low",
             "LOW",
-            Some(OpenRouterReasoningEffort::Low),
+            Some(SandBaseReasoningEffort::Low),
         ),
         (
             RoutingEffort::Medium,
             "medium",
             "Medium",
-            Some(OpenRouterReasoningEffort::Medium),
+            Some(SandBaseReasoningEffort::Medium),
         ),
         (
             RoutingEffort::High,
             "high",
             "HIGH",
-            Some(OpenRouterReasoningEffort::High),
+            Some(SandBaseReasoningEffort::High),
         ),
         (
             RoutingEffort::XHigh,
             "xhigh",
             "XHigh",
-            Some(OpenRouterReasoningEffort::XHigh),
+            Some(SandBaseReasoningEffort::XHigh),
         ),
         (RoutingEffort::Max, "max", "MAX", None),
     ];
@@ -111,10 +111,10 @@ fn routing_effort_parsing_and_openrouter_interop() {
         match or_effort {
             Some(expected_or) => {
                 assert_eq!(RoutingEffort::from(expected_or), effort);
-                assert_eq!(OpenRouterReasoningEffort::try_from(effort), Ok(expected_or));
+                assert_eq!(SandBaseReasoningEffort::try_from(effort), Ok(expected_or));
             }
             None => {
-                assert_eq!(OpenRouterReasoningEffort::try_from(effort), Err(()));
+                assert_eq!(SandBaseReasoningEffort::try_from(effort), Err(()));
             }
         }
     }
@@ -158,8 +158,8 @@ fn roundtrip_bijectivity_across_all_providers_and_efforts() {
             "hf.co/bartowski/Llama-3.3-70B-Instruct-GGUF:Q4_K_M",
         ),
         (ProviderId::OllamaLocal, "llama3.3:latest"),
-        (ProviderId::OpenRouter, "anthropic/claude-sonnet-5.5"),
-        (ProviderId::OpenRouter, "meta-llama/llama-4-maverick:free"),
+        (ProviderId::SandBase, "anthropic/claude-sonnet-5.5"),
+        (ProviderId::SandBase, "meta-llama/llama-4-maverick:free"),
         (ProviderId::OpenCodeGo, "deepseek-v4.1-flash"),
         (ProviderId::OpenCodeGo, "qwen4-max"),
     ];
@@ -198,10 +198,10 @@ fn roundtrip_bijectivity_across_all_providers_and_efforts() {
             "ollama--gemma4~c31b~eon",
         ),
         (
-            ProviderId::OpenRouter,
+            ProviderId::SandBase,
             "meta-llama/llama-4-maverick:free",
             Some(RoutingEffort::XHigh),
-            "or--meta-llama~sllama-4-maverick~cfree~exhigh",
+            "sb--meta-llama~sllama-4-maverick~cfree~exhigh",
         ),
         (
             ProviderId::OpenCodeGo,
@@ -284,7 +284,7 @@ fn shared_domain_parity_and_max_slug_len_boundary() {
 
     for bad_or in ["missing-slash", "org/a/b", "org/model:", "ab", ""] {
         let target = CanonicalModelRef {
-            provider: ProviderId::OpenRouter,
+            provider: ProviderId::SandBase,
             upstream_model: bad_or.to_string(),
         };
         assert!(try_encode_routing_slug(&target, None).is_err());
@@ -442,13 +442,13 @@ fn parse_routing_slug_fail_closed_and_cross_provider_acceptance() {
     }
 
     assert!(matches!(
-        parse_routing_slug("or--anthropic~sclaude-sonnet-5.5~ehigh~0"),
+        parse_routing_slug("sb--anthropic~sclaude-sonnet-5.5~ehigh~0"),
         Err(RoutingSlugError::InvalidEscape(_) | RoutingSlugError::InvalidEffort(_))
     ));
 
     for empty_upstream in [
         "codex--",
-        "or--~ehigh",
+        "sb--~ehigh",
         "gemini--~eoff",
         "ollama--",
         "ocgo--~emax",
@@ -461,9 +461,9 @@ fn parse_routing_slug_fail_closed_and_cross_provider_acceptance() {
     }
 
     for malformed_known in [
-        "or--missing-slash",
-        "or--gemini-4-hydrogen",
-        "or--a~sb~sc",
+        "sb--missing-slash",
+        "sb--gemini-4-hydrogen",
+        "sb--a~sb~sc",
         "ollama--bad~smodel",
         "ocgo--bad~sid",
         "ocgo--UpperCase",
@@ -572,7 +572,7 @@ fn parse_legacy_slug_compatibility_and_error_trait() {
         "gpt-",
         "codex-",
         "ocgo-",
-        "or--anthropic~sclaude-sonnet-5.5",
+        "sb--anthropic~sclaude-sonnet-5.5",
     ] {
         let err = parse_legacy_slug(unknown).expect_err("unknown legacy slug must fail");
         assert_eq!(err, RoutingSlugError::UnknownProvider(unknown.to_string()));
@@ -623,32 +623,32 @@ fn max_slug_len_boundary_with_effort_and_multi_char_escapes() {
 }
 
 #[test]
-fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
-    use crate::models::{openrouter_to_proxy_slug, parse_openrouter_proxy_slug};
+fn challenger_edge_cases_sandbase_parity_prefixes_and_domain_agreement() {
+    use crate::models::{sandbase_to_proxy_slug, parse_sandbase_proxy_slug};
 
-    // OpenRouter ADR 0002 differential parity: case, :free/:thinking, trailing -high, ~ in ID.
+    // SandBase ADR 0002 differential parity: case, :free/:thinking, trailing -high, ~ in ID.
     for (id, or_effort, expected_slug) in [
-        ("OpenAI/GPT-4o-Mini", None, "or--OpenAI~sGPT-4o-Mini"),
+        ("OpenAI/GPT-4o-Mini", None, "sb--OpenAI~sGPT-4o-Mini"),
         (
             "anthropic/claude-3.7-sonnet:thinking",
-            Some(OpenRouterReasoningEffort::Medium),
-            "or--anthropic~sclaude-3.7-sonnet~cthinking~emedium",
+            Some(SandBaseReasoningEffort::Medium),
+            "sb--anthropic~sclaude-3.7-sonnet~cthinking~emedium",
         ),
         (
             "meta-llama/llama-4-maverick:free",
             None,
-            "or--meta-llama~sllama-4-maverick~cfree",
+            "sb--meta-llama~sllama-4-maverick~cfree",
         ),
-        ("openai/o3-mini-high", None, "or--openai~so3-mini-high"),
+        ("openai/o3-mini-high", None, "sb--openai~so3-mini-high"),
         (
             "openai/o3-mini-high",
-            Some(OpenRouterReasoningEffort::High),
-            "or--openai~so3-mini-high~ehigh",
+            Some(SandBaseReasoningEffort::High),
+            "sb--openai~so3-mini-high~ehigh",
         ),
     ] {
-        let legacy_slug = openrouter_to_proxy_slug(id, or_effort);
+        let legacy_slug = sandbase_to_proxy_slug(id, or_effort);
         let target = CanonicalModelRef {
-            provider: ProviderId::OpenRouter,
+            provider: ProviderId::SandBase,
             upstream_model: id.to_string(),
         };
         let canonical_slug =
@@ -656,7 +656,7 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
         assert_eq!(legacy_slug, expected_slug);
         assert_eq!(canonical_slug, expected_slug);
         assert_eq!(
-            parse_openrouter_proxy_slug(&canonical_slug),
+            parse_sandbase_proxy_slug(&canonical_slug),
             Some((id.to_string(), or_effort))
         );
         assert_eq!(
@@ -668,32 +668,32 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
         );
     }
 
-    // '~' in OpenRouter ID is rejected by both try_encode_routing_slug and parse_openrouter_proxy_slug.
+    // '~' in SandBase ID is rejected by both try_encode_routing_slug and parse_sandbase_proxy_slug.
     let tilde_or = CanonicalModelRef {
-        provider: ProviderId::OpenRouter,
+        provider: ProviderId::SandBase,
         upstream_model: "vendor/model~1".to_string(),
     };
     assert!(matches!(
         try_encode_routing_slug(&tilde_or, None),
         Err(RoutingSlugError::InvalidUpstreamModel(_))
     ));
-    let raw_tilde_or = openrouter_to_proxy_slug("vendor/model~1", None);
-    assert_eq!(raw_tilde_or, "or--vendor~smodel~01");
-    assert_eq!(parse_openrouter_proxy_slug(&raw_tilde_or), None);
+    let raw_tilde_or = sandbase_to_proxy_slug("vendor/model~1", None);
+    assert_eq!(raw_tilde_or, "sb--vendor~smodel~01");
+    assert_eq!(parse_sandbase_proxy_slug(&raw_tilde_or), None);
     assert!(matches!(
         parse_routing_slug(&raw_tilde_or),
         Err(RoutingSlugError::InvalidUpstreamModel(_))
     ));
 
     // Off/On/Max efforts are valid RoutingEfforts for or-- in parse_routing_slug, while
-    // parse_openrouter_proxy_slug returns None since OpenRouterReasoningEffort only covers Minimal..=XHigh.
+    // parse_sandbase_proxy_slug returns None since SandBaseReasoningEffort only covers Minimal..=XHigh.
     for (suffix, effort) in [
         ("off", RoutingEffort::Off),
         ("on", RoutingEffort::On),
         ("max", RoutingEffort::Max),
     ] {
-        let slug = format!("or--anthropic~sclaude-sonnet-5.5~e{suffix}");
-        assert_eq!(parse_openrouter_proxy_slug(&slug), None);
+        let slug = format!("sb--anthropic~sclaude-sonnet-5.5~e{suffix}");
+        assert_eq!(parse_sandbase_proxy_slug(&slug), None);
         assert_eq!(
             parse_routing_slug(&slug).map(|r| r.effort),
             Ok(Some(effort))
@@ -702,11 +702,11 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
 
     // Malformed canonical slugs and exact error contracts.
     assert_eq!(
-        parse_routing_slug("or--a/b"),
+        parse_routing_slug("sb--a/b"),
         Err(RoutingSlugError::InvalidChar)
     );
     assert_eq!(
-        parse_routing_slug("or--a~s..~sb"),
+        parse_routing_slug("sb--a~s..~sb"),
         Err(RoutingSlugError::PathTraversal)
     );
     assert_eq!(
@@ -738,10 +738,10 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
         Err(RoutingSlugError::InvalidEscape("~".to_string()))
     );
     assert_eq!(
-        parse_routing_slug("or--a~sb~efoo"),
+        parse_routing_slug("sb--a~sb~efoo"),
         Err(RoutingSlugError::InvalidEffort("foo".to_string()))
     );
-    assert_eq!(parse_openrouter_proxy_slug("or--a~sb~e"), None);
+    assert_eq!(parse_sandbase_proxy_slug("sb--a~sb~e"), None);
 
     // Raw ':' inside a canonical prefix fails closed (never falls back to parse_legacy_slug).
     assert_eq!(
@@ -881,23 +881,23 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
         );
     }
 
-    // Canonical rolling DeepSeek V4.1 Flash OpenRouter & Ollama slugs decode cleanly,
-    // while legacy snapshot slugs continue decoding and arbitrary bare OpenRouter IDs fail.
+    // Canonical rolling DeepSeek V4.1 Flash SandBase & Ollama slugs decode cleanly,
+    // while legacy snapshot slugs continue decoding and arbitrary bare SandBase IDs fail.
     assert_eq!(
-        parse_routing_slug("or--deepseek-v4.1-flash~emedium"),
+        parse_routing_slug("sb--deepseek-v4.1-flash~emedium"),
         Ok(RoutedModel {
             target: CanonicalModelRef {
-                provider: ProviderId::OpenRouter,
+                provider: ProviderId::SandBase,
                 upstream_model: "deepseek-v4.1-flash".to_string(),
             },
             effort: Some(RoutingEffort::Medium),
         })
     );
     assert_eq!(
-        parse_routing_slug("or--deepseek~sdeepseek-v4.1-flash-1214~ehigh"),
+        parse_routing_slug("sb--deepseek~sdeepseek-v4.1-flash-1214~ehigh"),
         Ok(RoutedModel {
             target: CanonicalModelRef {
-                provider: ProviderId::OpenRouter,
+                provider: ProviderId::SandBase,
                 upstream_model: "deepseek/deepseek-v4.1-flash-1214".to_string(),
             },
             effort: Some(RoutingEffort::High),
@@ -914,7 +914,7 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
         })
     );
     assert!(matches!(
-        parse_routing_slug("or--claude-sonnet~ehigh"),
+        parse_routing_slug("sb--claude-sonnet~ehigh"),
         Err(RoutingSlugError::InvalidUpstreamModel(_))
     ));
 }

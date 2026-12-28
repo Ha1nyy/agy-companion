@@ -670,7 +670,7 @@ fn rewrite_canonical_gemini_path<'a, D: GeminiDialect>(
     if target.starts_with("codex--")
         || target.starts_with("ollama--")
         || target.starts_with("olocal--")
-        || target.starts_with("or--")
+        || target.starts_with("sb--")
         || target.starts_with("ocgo--")
     {
         return Err(ProviderError::InvalidPath(

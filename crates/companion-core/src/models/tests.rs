@@ -1271,10 +1271,10 @@ fn canonicalize_model_id_unifies_variants_prefixes_ollama_and_sanitizes() {
             Some("deepseek-v4.1-flash"),
         ),
         (
-            "companion/or--deepseek-v4.1-flash-high",
+            "companion/sb--deepseek-v4.1-flash-high",
             Some("deepseek-v4.1-flash"),
         ),
-        ("or--deepseek-v4.1-flash~ehigh", Some("deepseek-v4.1-flash")),
+        ("sb--deepseek-v4.1-flash~ehigh", Some("deepseek-v4.1-flash")),
         (
             "ollama--deepseek-v4.1-flash~ehigh",
             Some("deepseek-v4.1-flash"),
@@ -1317,46 +1317,46 @@ fn canonicalize_model_id_unifies_variants_prefixes_ollama_and_sanitizes() {
         ("companion/mistral-large-4-on", Some("mistral-large-4-on")),
         ("companion/kimi-k3.1-pro-on", Some("kimi-k3.1-pro-on")),
         ("gemini-4-hydrogen-on", Some("gemini-4-hydrogen-on")),
-        // OpenRouter proxy slugs, curated companion effort variants, and canonical <org>/<model> IDs
+        // SandBase proxy slugs, curated companion effort variants, and canonical <org>/<model> IDs
         (
-            "companion/or--anthropic~sclaude-opus-5.5-high",
+            "companion/sb--anthropic~sclaude-opus-5.5-high",
             Some("anthropic/claude-opus-5.5"),
         ),
         (
-            "or--anthropic~sclaude-opus-5.5~ehigh",
+            "sb--anthropic~sclaude-opus-5.5~ehigh",
             Some("anthropic/claude-opus-5.5"),
         ),
         (
-            "or--anthropic~sclaude-sonnet-5.5",
+            "sb--anthropic~sclaude-sonnet-5.5",
             Some("anthropic/claude-sonnet-5.5"),
         ),
         (
-            "gemini-api://or--anthropic~sclaude-sonnet-5.5~ehigh",
+            "gemini-api://sb--anthropic~sclaude-sonnet-5.5~ehigh",
             Some("anthropic/claude-sonnet-5.5"),
         ),
         (
-            "companion/or--anthropic~sclaude-sonnet-5.5-high",
+            "companion/sb--anthropic~sclaude-sonnet-5.5-high",
             Some("anthropic/claude-sonnet-5.5"),
         ),
         (
-            "companion/or--openai~sgpt-6.3-astra-xhigh",
+            "companion/sb--openai~sgpt-6.3-astra-xhigh",
             Some("openai/gpt-6.3-astra"),
         ),
         (
-            "companion/or--moonshotai~skimi-k3.1-pro-high",
+            "companion/sb--moonshotai~skimi-k3.1-pro-high",
             Some("moonshotai/kimi-k3.1-pro"),
         ),
         (
-            "or--meta-llama~sllama-4-maverick~cfree",
+            "sb--meta-llama~sllama-4-maverick~cfree",
             Some("meta-llama/llama-4-maverick:free"),
         ),
         (
-            "or--openai~so3-mini-high~ehigh",
+            "sb--openai~so3-mini-high~ehigh",
             Some("openai/o3-mini-high"),
         ),
-        ("or--openai~so3-mini-high", Some("openai/o3-mini-high")),
+        ("sb--openai~so3-mini-high", Some("openai/o3-mini-high")),
         (
-            "companion/or--openai~so3-mini-high",
+            "companion/sb--openai~so3-mini-high",
             Some("openai/o3-mini-high"),
         ),
         ("openai/o3-mini-high", Some("openai/o3-mini-high")),
@@ -1364,8 +1364,8 @@ fn canonicalize_model_id_unifies_variants_prefixes_ollama_and_sanitizes() {
         ("vendor/model-tiered", Some("vendor/model-tiered")),
         ("vendor/model-max", Some("vendor/model-max")),
         ("OpenAI/GPT-4o-Mini", Some("OpenAI/GPT-4o-Mini")),
-        ("or--malformed-high", Some("or--malformed-high")),
-        ("or--no-slash-high", Some("or--no-slash-high")),
+        ("sb--malformed-high", Some("sb--malformed-high")),
+        ("sb--no-slash-high", Some("sb--no-slash-high")),
         // Unified canonical routing slugs across all 5 providers
         ("ollama--gemma4~c31b~eon", Some("gemma4:31b")),
         ("gemini-api://ollama--gemma4~c31b~eon", Some("gemma4:31b")),
@@ -1454,7 +1454,7 @@ fn canonicalize_model_id_unifies_variants_prefixes_ollama_and_sanitizes() {
 }
 
 #[test]
-fn validate_openrouter_model_id_accepts_valid_and_preserves_case() {
+fn validate_sandbase_model_id_accepts_valid_and_preserves_case() {
     for valid in [
         "a/b",
         "anthropic/claude-opus-4.6",
@@ -1469,19 +1469,19 @@ fn validate_openrouter_model_id_accepts_valid_and_preserves_case() {
         "z-ai/glm-5",
         "0org/0model",
     ] {
-        validate_openrouter_model_id(valid)
+        validate_sandbase_model_id(valid)
             .unwrap_or_else(|e| panic!("expected valid for {valid:?}: {e}"));
     }
 
-    let exact_max = format!("org/{}", "a".repeat(MAX_OPENROUTER_MODEL_LEN - 4));
-    assert_eq!(exact_max.len(), MAX_OPENROUTER_MODEL_LEN);
-    validate_openrouter_model_id(&exact_max).expect("exact max length valid");
+    let exact_max = format!("org/{}", "a".repeat(MAX_SANDBASE_MODEL_LEN - 4));
+    assert_eq!(exact_max.len(), MAX_SANDBASE_MODEL_LEN);
+    validate_sandbase_model_id(&exact_max).expect("exact max length valid");
 }
 
 #[test]
-fn validate_openrouter_model_id_rejects_malformed_inputs() {
-    let too_long = format!("org/{}", "a".repeat(MAX_OPENROUTER_MODEL_LEN - 3));
-    assert_eq!(too_long.len(), MAX_OPENROUTER_MODEL_LEN + 1);
+fn validate_sandbase_model_id_rejects_malformed_inputs() {
+    let too_long = format!("org/{}", "a".repeat(MAX_SANDBASE_MODEL_LEN - 3));
+    assert_eq!(too_long.len(), MAX_SANDBASE_MODEL_LEN + 1);
 
     for invalid in [
         "",
@@ -1513,7 +1513,7 @@ fn validate_openrouter_model_id_rejects_malformed_inputs() {
         "vendor/model%20",
         too_long.as_str(),
     ] {
-        let err = validate_openrouter_model_id(invalid)
+        let err = validate_sandbase_model_id(invalid)
             .expect_err(&format!("expected rejection for {invalid:?}"));
         assert!(matches!(err, CoreError::InvalidModel { .. }), "{err:?}");
     }
@@ -1533,21 +1533,21 @@ fn proxy_slug_is_strictly_bijective_and_rfc3986_reg_name_safe() {
         "z-ai/glm-5",
         "a/b",
     ];
-    let efforts: [Option<OpenRouterReasoningEffort>; 6] = [
+    let efforts: [Option<SandBaseReasoningEffort>; 6] = [
         None,
-        Some(OpenRouterReasoningEffort::Minimal),
-        Some(OpenRouterReasoningEffort::Low),
-        Some(OpenRouterReasoningEffort::Medium),
-        Some(OpenRouterReasoningEffort::High),
-        Some(OpenRouterReasoningEffort::XHigh),
+        Some(SandBaseReasoningEffort::Minimal),
+        Some(SandBaseReasoningEffort::Low),
+        Some(SandBaseReasoningEffort::Medium),
+        Some(SandBaseReasoningEffort::High),
+        Some(SandBaseReasoningEffort::XHigh),
     ];
 
     let mut seen_slugs = HashSet::new();
     for id in ids {
         for effort in efforts {
-            let slug = openrouter_to_proxy_slug(id, effort);
-            assert!(slug.starts_with("or--"), "missing prefix: {slug}");
-            assert!(slug.len() <= MAX_OPENROUTER_SLUG_LEN);
+            let slug = sandbase_to_proxy_slug(id, effort);
+            assert!(slug.starts_with("sb--"), "missing prefix: {slug}");
+            assert!(slug.len() <= MAX_SANDBASE_SLUG_LEN);
             assert!(
                 slug.bytes()
                     .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'~' | b'-')),
@@ -1557,72 +1557,72 @@ fn proxy_slug_is_strictly_bijective_and_rfc3986_reg_name_safe() {
                 seen_slugs.insert(slug.clone()),
                 "slug collision detected: {slug}"
             );
-            assert!(is_openrouter_proxy_slug(&slug));
-            let decoded = parse_openrouter_proxy_slug(&slug)
+            assert!(is_sandbase_proxy_slug(&slug));
+            let decoded = parse_sandbase_proxy_slug(&slug)
                 .unwrap_or_else(|| panic!("failed to decode {slug}"));
             assert_eq!(decoded, (id.to_string(), effort));
-            assert_eq!(openrouter_to_proxy_slug(&decoded.0, decoded.1), slug);
+            assert_eq!(sandbase_to_proxy_slug(&decoded.0, decoded.1), slug);
         }
     }
 
     assert_eq!(
-        openrouter_to_proxy_slug("anthropic/claude-sonnet-4.6", None),
-        "or--anthropic~sclaude-sonnet-4.6"
+        sandbase_to_proxy_slug("anthropic/claude-sonnet-4.6", None),
+        "sb--anthropic~sclaude-sonnet-4.6"
     );
     assert_eq!(
-        openrouter_to_proxy_slug(
+        sandbase_to_proxy_slug(
             "anthropic/claude-sonnet-4.6",
-            Some(OpenRouterReasoningEffort::High)
+            Some(SandBaseReasoningEffort::High)
         ),
-        "or--anthropic~sclaude-sonnet-4.6~ehigh"
+        "sb--anthropic~sclaude-sonnet-4.6~ehigh"
     );
     assert_eq!(
-        openrouter_to_proxy_slug("meta-llama/llama-4-maverick:free", None),
-        "or--meta-llama~sllama-4-maverick~cfree"
+        sandbase_to_proxy_slug("meta-llama/llama-4-maverick:free", None),
+        "sb--meta-llama~sllama-4-maverick~cfree"
     );
     assert_eq!(
-        openrouter_to_proxy_slug("openai/o3-mini-high", Some(OpenRouterReasoningEffort::High)),
-        "or--openai~so3-mini-high~ehigh"
+        sandbase_to_proxy_slug("openai/o3-mini-high", Some(SandBaseReasoningEffort::High)),
+        "sb--openai~so3-mini-high~ehigh"
     );
     assert_ne!(
-        openrouter_to_proxy_slug("vendor-a/model", None),
-        openrouter_to_proxy_slug("vendor/a-model", None)
+        sandbase_to_proxy_slug("vendor-a/model", None),
+        sandbase_to_proxy_slug("vendor/a-model", None)
     );
 }
 
 #[test]
-fn proxy_slug_preserves_bijectivity_for_max_length_colon_dense_openrouter_ids() {
-    let efforts: [Option<OpenRouterReasoningEffort>; 6] = [
+fn proxy_slug_preserves_bijectivity_for_max_length_colon_dense_sandbase_ids() {
+    let efforts: [Option<SandBaseReasoningEffort>; 6] = [
         None,
-        Some(OpenRouterReasoningEffort::Minimal),
-        Some(OpenRouterReasoningEffort::Low),
-        Some(OpenRouterReasoningEffort::Medium),
-        Some(OpenRouterReasoningEffort::High),
-        Some(OpenRouterReasoningEffort::XHigh),
+        Some(SandBaseReasoningEffort::Minimal),
+        Some(SandBaseReasoningEffort::Low),
+        Some(SandBaseReasoningEffort::Medium),
+        Some(SandBaseReasoningEffort::High),
+        Some(SandBaseReasoningEffort::XHigh),
     ];
 
     for colon_count in [47usize, 56, 78] {
-        // Construct an exact MAX_OPENROUTER_MODEL_LEN (160) ID with `colon_count` colons:
+        // Construct an exact MAX_SANDBASE_MODEL_LEN (160) ID with `colon_count` colons:
         // "a/" (2) + "b:".repeat(colon_count) (2 * colon_count) + "b".repeat(158 - 2 * colon_count).
-        let tail_len = MAX_OPENROUTER_MODEL_LEN - 2 - 2 * colon_count;
+        let tail_len = MAX_SANDBASE_MODEL_LEN - 2 - 2 * colon_count;
         let id = format!("a/{}{}", "b:".repeat(colon_count), "b".repeat(tail_len));
-        assert_eq!(id.len(), MAX_OPENROUTER_MODEL_LEN);
+        assert_eq!(id.len(), MAX_SANDBASE_MODEL_LEN);
         assert_eq!(id.bytes().filter(|&b| b == b':').count(), colon_count);
         assert!(
-            validate_openrouter_model_id(&id).is_ok(),
+            validate_sandbase_model_id(&id).is_ok(),
             "expected valid 160-char id with {colon_count} colons"
         );
 
         for effort in efforts {
-            let slug = openrouter_to_proxy_slug(&id, effort);
+            let slug = sandbase_to_proxy_slug(&id, effort);
             assert!(
-                slug.len() <= MAX_OPENROUTER_SLUG_LEN,
-                "slug len {} exceeded MAX_OPENROUTER_SLUG_LEN ({MAX_OPENROUTER_SLUG_LEN}) for {colon_count} colons and effort {effort:?}",
+                slug.len() <= MAX_SANDBASE_SLUG_LEN,
+                "slug len {} exceeded MAX_SANDBASE_SLUG_LEN ({MAX_SANDBASE_SLUG_LEN}) for {colon_count} colons and effort {effort:?}",
                 slug.len()
             );
-            assert!(is_openrouter_proxy_slug(&slug));
+            assert!(is_sandbase_proxy_slug(&slug));
             assert_eq!(
-                parse_openrouter_proxy_slug(&slug),
+                parse_sandbase_proxy_slug(&slug),
                 Some((id.clone(), effort)),
                 "round-trip failed for {colon_count} colons and effort {effort:?}"
             );
@@ -1631,44 +1631,44 @@ fn proxy_slug_preserves_bijectivity_for_max_length_colon_dense_openrouter_ids() 
 }
 
 #[test]
-fn parse_openrouter_proxy_slug_rejects_malformed_escapes_and_non_canonical_forms() {
-    let too_long_slug = format!("or--org~s{}", "a".repeat(MAX_OPENROUTER_SLUG_LEN));
+fn parse_sandbase_proxy_slug_rejects_malformed_escapes_and_non_canonical_forms() {
+    let too_long_slug = format!("sb--org~s{}", "a".repeat(MAX_SANDBASE_SLUG_LEN));
     for bad in [
         "",
-        "or--",
+        "sb--",
         "anthropic/claude-sonnet-4.6",
         "OR--anthropic~sclaude-sonnet-4.6",
-        "or--anthropic/claude-sonnet-4.6",
-        "or--anthropic~sclaude:free",
-        "or--anthropic~xclaude",
-        "or--anthropic~sclaude~",
-        "or--anthropic~sclaude~e",
-        "or--anthropic~sclaude~eHIGH",
-        "or--anthropic~sclaude~eultra",
-        "or--anthropic~sclaude~ehigh~elow",
-        "or--anthropic~sclaude~ehigh~sfoo",
-        "or--anthropic~0~sclaude",
-        "or--anthropic~sfoo~sbar",
-        "or--anthropic~sclaude~c",
-        "or--anthropic~sclaude~c~cfree",
-        "or--vendor-~smodel",
-        "or--vendor~s-model",
+        "sb--anthropic/claude-sonnet-4.6",
+        "sb--anthropic~sclaude:free",
+        "sb--anthropic~xclaude",
+        "sb--anthropic~sclaude~",
+        "sb--anthropic~sclaude~e",
+        "sb--anthropic~sclaude~eHIGH",
+        "sb--anthropic~sclaude~eultra",
+        "sb--anthropic~sclaude~ehigh~elow",
+        "sb--anthropic~sclaude~ehigh~sfoo",
+        "sb--anthropic~0~sclaude",
+        "sb--anthropic~sfoo~sbar",
+        "sb--anthropic~sclaude~c",
+        "sb--anthropic~sclaude~c~cfree",
+        "sb--vendor-~smodel",
+        "sb--vendor~s-model",
         too_long_slug.as_str(),
     ] {
         assert_eq!(
-            parse_openrouter_proxy_slug(bad),
+            parse_sandbase_proxy_slug(bad),
             None,
             "expected None for malformed slug {bad:?}"
         );
-        assert!(!is_openrouter_proxy_slug(bad));
+        assert!(!is_sandbase_proxy_slug(bad));
     }
 }
 
 #[test]
-fn curated_openrouter_catalog_is_valid_unique_and_normalized_respects_64_cap() {
-    assert_eq!(MAX_INJECTED_OPENROUTER_OUTPUT_TOKENS, 128_000);
-    assert_eq!(CURATED_OPENROUTER_MODELS.len(), 8);
-    let ids: Vec<&str> = CURATED_OPENROUTER_MODELS.iter().map(|m| m.id).collect();
+fn curated_sandbase_catalog_is_valid_unique_and_normalized_respects_64_cap() {
+    assert_eq!(MAX_INJECTED_SANDBASE_OUTPUT_TOKENS, 128_000);
+    assert_eq!(CURATED_SANDBASE_MODELS.len(), 8);
+    let ids: Vec<&str> = CURATED_SANDBASE_MODELS.iter().map(|m| m.id).collect();
     assert_eq!(
         ids,
         vec![
@@ -1684,15 +1684,15 @@ fn curated_openrouter_catalog_is_valid_unique_and_normalized_respects_64_cap() {
     );
     let mut seen = HashSet::new();
     let mut total_effort_slots = 0usize;
-    for model in CURATED_OPENROUTER_MODELS {
-        validate_openrouter_config_model_id(model.id).expect("curated model ID must be valid");
+    for model in CURATED_SANDBASE_MODELS {
+        validate_sandbase_config_model_id(model.id).expect("curated model ID must be valid");
         assert!(seen.insert(model.id), "duplicate curated id {}", model.id);
-        assert!(model.display_name.ends_with(" (OpenRouter)"));
-        assert_eq!(openrouter_display_name(model.id), model.display_name);
-        assert_eq!(openrouter_family_hint(model.id), model.family_hint);
+        assert!(model.display_name.ends_with(" (SandBase)"));
+        assert_eq!(sandbase_display_name(model.id), model.display_name);
+        assert_eq!(sandbase_family_hint(model.id), model.family_hint);
         assert!(model.supports_vision);
         assert!(model.default_reasoning);
-        assert!(model.max_output_tokens <= MAX_INJECTED_OPENROUTER_OUTPUT_TOKENS);
+        assert!(model.max_output_tokens <= MAX_INJECTED_SANDBASE_OUTPUT_TOKENS);
         assert_eq!(
             model.compaction_window,
             compute_compaction_window(model.context_window, model.max_output_tokens)
@@ -1704,7 +1704,7 @@ fn curated_openrouter_catalog_is_valid_unique_and_normalized_respects_64_cap() {
     }
     assert_eq!(total_effort_slots, 22);
     assert_eq!(
-        default_enabled_openrouter_models(),
+        default_enabled_sandbase_models(),
         vec![
             "anthropic/claude-opus-5.5".to_string(),
             "anthropic/claude-sonnet-5.5".to_string(),
@@ -1714,11 +1714,11 @@ fn curated_openrouter_catalog_is_valid_unique_and_normalized_respects_64_cap() {
             "deepseek-v4.1-flash".to_string(),
         ]
     );
-    assert_eq!(default_enabled_openrouter_models().len(), 6);
-    assert_eq!(curated_openrouter_model_presets().len(), 8);
-    assert!(validate_openrouter_model_id("deepseek-v4.1-flash").is_err());
-    assert!(validate_openrouter_config_model_id("deepseek-v4.1-flash").is_ok());
-    assert!(validate_openrouter_config_model_id("claude-sonnet").is_err());
+    assert_eq!(default_enabled_sandbase_models().len(), 6);
+    assert_eq!(curated_sandbase_model_presets().len(), 8);
+    assert!(validate_sandbase_model_id("deepseek-v4.1-flash").is_err());
+    assert!(validate_sandbase_config_model_id("deepseek-v4.1-flash").is_ok());
+    assert!(validate_sandbase_config_model_id("claude-sonnet").is_err());
     for legacy_or in [
         "deepseek-v4.1-flash",
         "deepseek/deepseek-v4.1-flash",
@@ -1726,43 +1726,43 @@ fn curated_openrouter_catalog_is_valid_unique_and_normalized_respects_64_cap() {
         "deepseek/deepseek-v4.1-flash-1214",
     ] {
         assert_eq!(
-            normalize_openrouter_config_model_id(legacy_or),
+            normalize_sandbase_config_model_id(legacy_or),
             DEEPSEEK_V4_1_FLASH_CANONICAL_ID
         );
         assert_eq!(
-            resolve_openrouter_upstream_model(legacy_or),
-            OPENROUTER_DEEPSEEK_V4_1_FLASH_UPSTREAM_ID
+            resolve_sandbase_upstream_model(legacy_or),
+            SANDBASE_DEEPSEEK_V4_1_FLASH_UPSTREAM_ID
         );
         assert_eq!(
-            resolve_upstream_model(ProviderId::OpenRouter, legacy_or),
-            OPENROUTER_DEEPSEEK_V4_1_FLASH_UPSTREAM_ID
+            resolve_upstream_model(ProviderId::SandBase, legacy_or),
+            SANDBASE_DEEPSEEK_V4_1_FLASH_UPSTREAM_ID
         );
         assert_eq!(
-            openrouter_display_name(legacy_or),
-            "DeepSeek V4.1 Flash (OpenRouter)"
+            sandbase_display_name(legacy_or),
+            "DeepSeek V4.1 Flash (SandBase)"
         );
-        assert_eq!(openrouter_family_hint(legacy_or), "deepseek");
-        let curated = find_curated_openrouter_model(legacy_or).unwrap();
+        assert_eq!(sandbase_family_hint(legacy_or), "deepseek");
+        let curated = find_curated_sandbase_model(legacy_or).unwrap();
         assert_eq!(curated.id, DEEPSEEK_V4_1_FLASH_CANONICAL_ID);
         assert_eq!(
             curated.effective_upstream_id(),
-            OPENROUTER_DEEPSEEK_V4_1_FLASH_UPSTREAM_ID
+            SANDBASE_DEEPSEEK_V4_1_FLASH_UPSTREAM_ID
         );
     }
     for custom_mod in [
         "deepseek/deepseek-v4.1-flash:tee",
         "deepseek/deepseek-v4.1-flash-1214:free",
     ] {
-        assert_eq!(normalize_openrouter_config_model_id(custom_mod), custom_mod);
-        assert_eq!(resolve_openrouter_upstream_model(custom_mod), custom_mod);
-        assert!(find_curated_openrouter_model(custom_mod).is_none());
+        assert_eq!(normalize_sandbase_config_model_id(custom_mod), custom_mod);
+        assert_eq!(resolve_sandbase_upstream_model(custom_mod), custom_mod);
+        assert!(find_curated_sandbase_model(custom_mod).is_none());
         assert_eq!(
-            openrouter_display_name(custom_mod),
-            format!("{custom_mod} (OpenRouter)")
+            sandbase_display_name(custom_mod),
+            format!("{custom_mod} (SandBase)")
         );
     }
     assert_eq!(
-        normalize_enabled_openrouter_models(vec![
+        normalize_enabled_sandbase_models(vec![
             "deepseek/deepseek-v4.1-flash".to_string(),
             "deepseek/deepseek-v4.1-flash-1017".to_string(),
             "deepseek/deepseek-v4.1-flash-1214".to_string(),
@@ -1779,50 +1779,50 @@ fn curated_openrouter_catalog_is_valid_unique_and_normalized_respects_64_cap() {
         "deepseek-v4.1-flash"
     );
 
-    assert_eq!(openrouter_family_hint("anthropic/claude-3.5"), "claude");
-    assert_eq!(openrouter_family_hint("OpenAI/o4-mini"), "openai");
-    assert_eq!(openrouter_family_hint("google/gemma-3"), "gemma");
-    assert_eq!(openrouter_family_hint("google/gemma-2-27b-it"), "gemma");
+    assert_eq!(sandbase_family_hint("anthropic/claude-3.5"), "claude");
+    assert_eq!(sandbase_family_hint("OpenAI/o4-mini"), "openai");
+    assert_eq!(sandbase_family_hint("google/gemma-3"), "gemma");
+    assert_eq!(sandbase_family_hint("google/gemma-2-27b-it"), "gemma");
     assert_eq!(
-        openrouter_family_hint("Google/Gemma-3-27b-it:free"),
+        sandbase_family_hint("Google/Gemma-3-27b-it:free"),
         "gemma"
     );
-    assert_eq!(openrouter_family_hint("google/gemma4:31b"), "gemma");
-    assert_eq!(openrouter_family_hint("google/gemini-4-neon"), "gemini");
-    assert_eq!(openrouter_family_hint("google/gemini-2.5-pro"), "gemini");
-    assert_eq!(openrouter_family_hint("google/palm-2"), "gemini");
-    assert_eq!(openrouter_family_hint("deepseek/deepseek-chat"), "deepseek");
-    assert_eq!(openrouter_family_hint("qwen/qwen-2.5"), "qwen");
-    assert_eq!(openrouter_family_hint("meta-llama/llama-3.3"), "meta");
-    assert_eq!(openrouter_family_hint("meta/muse-spark-open"), "meta");
-    assert_eq!(openrouter_family_hint("mistralai/mistral-large"), "mistral");
-    assert_eq!(openrouter_family_hint("nvidia/nemotron"), "nvidia");
-    assert_eq!(openrouter_family_hint("z-ai/glm-5"), "zai");
-    assert_eq!(openrouter_family_hint("minimax/minimax-m1"), "minimax");
-    assert_eq!(openrouter_family_hint("moonshotai/kimi-k2"), "kimi");
-    assert_eq!(openrouter_family_hint("tencent/hunyuan-4"), "hunyuan");
-    assert_eq!(openrouter_family_hint("xiaomi/mimo-v2.6-pro"), "xiaomi");
-    assert_eq!(openrouter_family_hint("x-ai/grok-4"), "xai");
-    assert_eq!(openrouter_family_hint("stepfun/step-3.5-flash"), "stepfun");
+    assert_eq!(sandbase_family_hint("google/gemma4:31b"), "gemma");
+    assert_eq!(sandbase_family_hint("google/gemini-4-neon"), "gemini");
+    assert_eq!(sandbase_family_hint("google/gemini-2.5-pro"), "gemini");
+    assert_eq!(sandbase_family_hint("google/palm-2"), "gemini");
+    assert_eq!(sandbase_family_hint("deepseek/deepseek-chat"), "deepseek");
+    assert_eq!(sandbase_family_hint("qwen/qwen-2.5"), "qwen");
+    assert_eq!(sandbase_family_hint("meta-llama/llama-3.3"), "meta");
+    assert_eq!(sandbase_family_hint("meta/muse-spark-open"), "meta");
+    assert_eq!(sandbase_family_hint("mistralai/mistral-large"), "mistral");
+    assert_eq!(sandbase_family_hint("nvidia/nemotron"), "nvidia");
+    assert_eq!(sandbase_family_hint("z-ai/glm-5"), "zai");
+    assert_eq!(sandbase_family_hint("minimax/minimax-m1"), "minimax");
+    assert_eq!(sandbase_family_hint("moonshotai/kimi-k2"), "kimi");
+    assert_eq!(sandbase_family_hint("tencent/hunyuan-4"), "hunyuan");
+    assert_eq!(sandbase_family_hint("xiaomi/mimo-v2.6-pro"), "xiaomi");
+    assert_eq!(sandbase_family_hint("x-ai/grok-4"), "xai");
+    assert_eq!(sandbase_family_hint("stepfun/step-3.5-flash"), "stepfun");
     assert_eq!(
-        openrouter_family_hint("reflection/llama-3.1-70b"),
+        sandbase_family_hint("reflection/llama-3.1-70b"),
         "reflection"
     );
     assert_eq!(
-        openrouter_family_hint("meituan/longcat-flash-chat"),
+        sandbase_family_hint("meituan/longcat-flash-chat"),
         "longcat"
     );
-    assert_eq!(openrouter_family_hint("unknown-lab/model-1"), "openrouter");
+    assert_eq!(sandbase_family_hint("unknown-lab/model-1"), "sandbase");
     assert_eq!(
-        openrouter_display_name("x-ai/grok-4"),
-        "x-ai/grok-4 (OpenRouter)"
+        sandbase_display_name("x-ai/grok-4"),
+        "x-ai/grok-4 (SandBase)"
     );
 
     assert_eq!(
-        normalize_enabled_openrouter_models(vec![]).unwrap(),
+        normalize_enabled_sandbase_models(vec![]).unwrap(),
         Vec::<String>::new()
     );
-    let deduped = normalize_enabled_openrouter_models(vec![
+    let deduped = normalize_enabled_sandbase_models(vec![
         "openai/gpt-5.4".to_string(),
         "anthropic/claude-sonnet-4.6".to_string(),
         "openai/gpt-5.4".to_string(),
@@ -1833,18 +1833,18 @@ fn curated_openrouter_catalog_is_valid_unique_and_normalized_respects_64_cap() {
         vec!["openai/gpt-5.4", "anthropic/claude-sonnet-4.6"]
     );
 
-    let exact_cap: Vec<String> = (0..MAX_OPENROUTER_ENABLED_MODELS)
+    let exact_cap: Vec<String> = (0..MAX_SANDBASE_ENABLED_MODELS)
         .map(|i| format!("org/model-{i}"))
         .collect();
     assert_eq!(
-        normalize_enabled_openrouter_models(exact_cap.clone())
+        normalize_enabled_sandbase_models(exact_cap.clone())
             .unwrap()
             .len(),
-        MAX_OPENROUTER_ENABLED_MODELS
+        MAX_SANDBASE_ENABLED_MODELS
     );
 
     let mut over_cap = exact_cap;
     over_cap.push("org/model-overflow".to_string());
-    let err = normalize_enabled_openrouter_models(over_cap).unwrap_err();
+    let err = normalize_enabled_sandbase_models(over_cap).unwrap_err();
     assert!(matches!(err, CoreError::InvalidModel { .. }));
 }

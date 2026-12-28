@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { describe, it } from "node:test";
 import {
   CURATED_OLLAMA_MODEL_CATALOG,
-  CURATED_OPENROUTER_MODEL_CATALOG,
+  CURATED_SANDBASE_MODEL_CATALOG,
   DEFAULT_CODEX_CONFIG,
   DEFAULT_CODEX_MODEL_PRESETS,
   DEFAULT_CONFIG,
@@ -11,24 +11,24 @@ import {
   DEFAULT_ENABLED_MODELS,
   DEFAULT_ENABLED_OLLAMA_MODELS,
   DEFAULT_ENABLED_OPENCODE_GO_MODELS,
-  DEFAULT_ENABLED_OPENROUTER_MODELS,
+  DEFAULT_ENABLED_SANDBASE_MODELS,
   DEFAULT_MODEL_PRESETS,
   DEFAULT_OLLAMA_CONFIG,
   DEFAULT_OLLAMA_MODEL_PRESETS,
-  DEFAULT_OPENROUTER_CONFIG,
-  DEFAULT_OPENROUTER_MODEL_PRESETS,
+  DEFAULT_SANDBASE_CONFIG,
+  DEFAULT_SANDBASE_MODEL_PRESETS,
   PLACEHOLDER_API_KEY,
 } from "../src/catalogs.ts";
 import { formatCaughtError } from "../src/decoder_primitives.ts";
 import {
   normalizeHostPlatform,
   parseGetOllamaLocalModelsResult,
-  parseGetOpenRouterKeyResult,
-  parseGetOpenRouterModelsResult,
+  parseGetSandBaseKeyResult,
+  parseGetSandBaseModelsResult,
   parseOllamaBalanceStatus,
-  parseOpenRouterKeyStatusSnapshot,
+  parseSandBaseKeyStatusSnapshot,
   parseRedactedOllamaLocalConfig,
-  parseRedactedOpenRouterConfig,
+  parseRedactedSandBaseConfig,
   parseSettingsSnapshot,
   parseStartCodexLoginPayload,
   parseTestConnectionPayload,
@@ -374,9 +374,9 @@ describe("golden wire fixtures (Rust <-> TS parity)", () => {
     });
   });
 
-  it("parses openrouter_models_catalog.json and openrouter_key_status.json golden fixtures", () => {
-    const catalogRaw = loadFixture("openrouter_models_catalog.json");
-    const catalog = parseGetOpenRouterModelsResult(catalogRaw);
+  it("parses sandbase_models_catalog.json and sandbase_key_status.json golden fixtures", () => {
+    const catalogRaw = loadFixture("sandbase_models_catalog.json");
+    const catalog = parseGetSandBaseModelsResult(catalogRaw);
     assert.ok(catalog !== null);
     assert.equal(catalog.total_count, 6);
     assert.equal(catalog.coding_ready_count, 4);
@@ -388,7 +388,7 @@ describe("golden wire fixtures (Rust <-> TS parity)", () => {
     assert.equal(catalog.curated_models.length, 8);
     assert.deepEqual(
       catalog.curated_models.map((m) => m.id),
-      CURATED_OPENROUTER_MODEL_CATALOG.map((m) => m.id),
+      CURATED_SANDBASE_MODEL_CATALOG.map((m) => m.id),
     );
 
     const opus = catalog.models[0];
@@ -417,7 +417,7 @@ describe("golden wire fixtures (Rust <-> TS parity)", () => {
     assert.equal(freeModel.zdr_supported, false);
 
     const autoRouter = catalog.models[4];
-    assert.equal(autoRouter.id, "openrouter/auto");
+    assert.equal(autoRouter.id, "sandbase/auto");
     assert.equal(autoRouter.pricing.prompt, null);
     assert.equal(autoRouter.pricing.completion, null);
     assert.equal(autoRouter.coding_ready, false);
@@ -433,8 +433,8 @@ describe("golden wire fixtures (Rust <-> TS parity)", () => {
       "low_context",
     ]);
 
-    const keyRaw = loadFixture("openrouter_key_status.json");
-    const keyRes = parseGetOpenRouterKeyResult(keyRaw);
+    const keyRaw = loadFixture("sandbase_key_status.json");
+    const keyRes = parseGetSandBaseKeyResult(keyRaw);
     assert.deepEqual(keyRes, {
       configured: true,
       stale: false,
@@ -1143,17 +1143,17 @@ describe("formatCaughtError, normalizeHostPlatform & validateApiKey", () => {
     );
     assert.equal(validateApiKey("ol_valid_key_1234", "ollama"), null);
 
-    assert.equal(validateApiKey("", "openrouter"), "Paste an OpenRouter API key first.");
-    assert.equal(validateApiKey("   ", "openrouter"), "Paste an OpenRouter API key first.");
+    assert.equal(validateApiKey("", "sandbase"), "Paste an SandBase API key first.");
+    assert.equal(validateApiKey("   ", "sandbase"), "Paste an SandBase API key first.");
     assert.equal(
-      validateApiKey(PLACEHOLDER_API_KEY, "openrouter"),
-      "Placeholder key cannot be saved. Paste a real OpenRouter API key.",
+      validateApiKey(PLACEHOLDER_API_KEY, "sandbase"),
+      "Placeholder key cannot be saved. Paste a real SandBase API key.",
     );
     assert.equal(
-      validateApiKey("sk-or-v1 bad key", "openrouter"),
+      validateApiKey("sk-or-v1 bad key", "sandbase"),
       "API key must contain printable ASCII characters with no spaces.",
     );
-    assert.equal(validateApiKey("sk-or-v1-valid-token-1234", "openrouter"), null);
+    assert.equal(validateApiKey("sk-or-v1-valid-token-1234", "sandbase"), null);
   });
 
   it("parses settings_ollama_balance.json, fails safe on malformed ollama_balance, and gates on api_key_configured", () => {
@@ -1247,39 +1247,39 @@ describe("formatCaughtError, normalizeHostPlatform & validateApiKey", () => {
     assert.equal(parseSettingsSnapshot(badOllama), null);
   });
 
-  it("parses OpenRouter config (including serde-omitted api_key_hint and zdr_only), catalog, and key status", () => {
+  it("parses SandBase config (including serde-omitted api_key_hint and zdr_only), catalog, and key status", () => {
     // Curated catalog invariants
-    assert.equal(CURATED_OPENROUTER_MODEL_CATALOG.length, 8);
-    assert.equal(DEFAULT_ENABLED_OPENROUTER_MODELS.length, 6);
-    assert.equal(DEFAULT_OPENROUTER_MODEL_PRESETS.length, 8);
+    assert.equal(CURATED_SANDBASE_MODEL_CATALOG.length, 8);
+    assert.equal(DEFAULT_ENABLED_SANDBASE_MODELS.length, 6);
+    assert.equal(DEFAULT_SANDBASE_MODEL_PRESETS.length, 8);
     assert.deepEqual(
-      CURATED_OPENROUTER_MODEL_CATALOG.filter((m) => m.defaultOn).map((m) => m.id),
-      DEFAULT_ENABLED_OPENROUTER_MODELS,
+      CURATED_SANDBASE_MODEL_CATALOG.filter((m) => m.defaultOn).map((m) => m.id),
+      DEFAULT_ENABLED_SANDBASE_MODELS,
     );
 
-    // Omitted providers.openrouter defaults cleanly
-    assert.deepEqual(parseRedactedOpenRouterConfig(undefined), DEFAULT_OPENROUTER_CONFIG);
+    // Omitted providers.sandbase defaults cleanly
+    assert.deepEqual(parseRedactedSandBaseConfig(undefined), DEFAULT_SANDBASE_CONFIG);
 
     // Serde omission parity: unconfigured with zdr_only: true and api_key_hint OMITTED
-    const zdrUnconfigured = parseRedactedOpenRouterConfig({
-      base_url: "https://openrouter.ai/api/v1",
+    const zdrUnconfigured = parseRedactedSandBaseConfig({
+      base_url: "https://api.sandbase.ai/v1",
       api_key_configured: false,
-      enabled_models: [...DEFAULT_ENABLED_OPENROUTER_MODELS],
+      enabled_models: [...DEFAULT_ENABLED_SANDBASE_MODELS],
       timeout_secs: 900,
       zdr_only: true,
     });
     assert.deepEqual(zdrUnconfigured, {
-      base_url: "https://openrouter.ai/api/v1",
+      base_url: "https://api.sandbase.ai/v1",
       api_key_configured: false,
       api_key_hint: null,
-      enabled_models: [...DEFAULT_ENABLED_OPENROUTER_MODELS],
+      enabled_models: [...DEFAULT_ENABLED_SANDBASE_MODELS],
       timeout_secs: 900,
       zdr_only: true,
     });
 
     // Omitted zdr_only defaults to false
-    const omittedZdr = parseRedactedOpenRouterConfig({
-      base_url: "https://openrouter.ai/api/v1",
+    const omittedZdr = parseRedactedSandBaseConfig({
+      base_url: "https://api.sandbase.ai/v1",
       api_key_configured: true,
       api_key_hint: "sk-o...abcd",
       enabled_models: ["anthropic/claude-opus-5.5"],
@@ -1290,8 +1290,8 @@ describe("formatCaughtError, normalizeHostPlatform & validateApiKey", () => {
 
     // Invalid types fail closed
     assert.equal(
-      parseRedactedOpenRouterConfig({
-        base_url: "https://openrouter.ai/api/v1",
+      parseRedactedSandBaseConfig({
+        base_url: "https://api.sandbase.ai/v1",
         api_key_configured: false,
         api_key_hint: 123,
         timeout_secs: 900,
@@ -1299,8 +1299,8 @@ describe("formatCaughtError, normalizeHostPlatform & validateApiKey", () => {
       null,
     );
     assert.equal(
-      parseRedactedOpenRouterConfig({
-        base_url: "https://openrouter.ai/api/v1",
+      parseRedactedSandBaseConfig({
+        base_url: "https://api.sandbase.ai/v1",
         api_key_configured: false,
         zdr_only: "true",
         timeout_secs: 900,
@@ -1308,8 +1308,8 @@ describe("formatCaughtError, normalizeHostPlatform & validateApiKey", () => {
       null,
     );
 
-    // Inline GetOpenRouterModelsResult parsing
-    const catalogParsed = parseGetOpenRouterModelsResult({
+    // Inline GetSandBaseModelsResult parsing
+    const catalogParsed = parseGetSandBaseModelsResult({
       models: [
         {
           id: "anthropic/claude-opus-5.5",
@@ -1331,8 +1331,8 @@ describe("formatCaughtError, normalizeHostPlatform & validateApiKey", () => {
           zdr_strict: true,
         },
         {
-          id: "openrouter/auto",
-          name: "OpenRouter Auto",
+          id: "sandbase/auto",
+          name: "SandBase Auto",
           context_length: 2_000_000,
           pricing: {},
           supports_reasoning: true,
@@ -1360,14 +1360,14 @@ describe("formatCaughtError, normalizeHostPlatform & validateApiKey", () => {
     assert.equal(catalogParsed.zdr_error, null);
     assert.deepEqual(catalogParsed.models[1].coding_filter_reasons, ["dynamic_router"]);
     assert.equal(catalogParsed.models[1].pricing.prompt, null);
-    assert.deepEqual(catalogParsed.curated_models, DEFAULT_OPENROUTER_MODEL_PRESETS);
-    assert.ok(DEFAULT_OPENROUTER_MODEL_PRESETS.length >= 6);
-    for (const preset of DEFAULT_OPENROUTER_MODEL_PRESETS) {
+    assert.deepEqual(catalogParsed.curated_models, DEFAULT_SANDBASE_MODEL_PRESETS);
+    assert.ok(DEFAULT_SANDBASE_MODEL_PRESETS.length >= 6);
+    for (const preset of DEFAULT_SANDBASE_MODEL_PRESETS) {
       assert.ok(preset.short_label && preset.short_label.length > 0);
-      assert.equal(preset.display_name, `${preset.short_label} (OpenRouter)`);
+      assert.equal(preset.display_name, `${preset.short_label} (SandBase)`);
     }
 
-    // Inline GetOpenRouterKeyResult + SettingsSnapshot openrouter_key_status gating
+    // Inline GetSandBaseKeyResult + SettingsSnapshot sandbase_key_status gating
     const keyStatusRaw = {
       label: "dev-key",
       limit_usd: 50,
@@ -1386,14 +1386,14 @@ describe("formatCaughtError, normalizeHostPlatform & validateApiKey", () => {
       fetched_at_ms: 1_765_000_000_000,
       next_allowed_poll_at_ms: 1_765_000_060_000,
     };
-    const keySnap = parseOpenRouterKeyStatusSnapshot(keyStatusRaw);
+    const keySnap = parseSandBaseKeyStatusSnapshot(keyStatusRaw);
     assert.ok(keySnap !== null);
     assert.equal(keySnap.limit_usd, 50);
     assert.equal(keySnap.limit_remaining_usd, 35.5);
     assert.equal(keySnap.limit_reset, "monthly");
     assert.equal(keySnap.free_model_daily_requests, null);
 
-    const keyResult = parseGetOpenRouterKeyResult({
+    const keyResult = parseGetSandBaseKeyResult({
       configured: true,
       key_status: keyStatusRaw,
       stale: false,
@@ -1408,20 +1408,20 @@ describe("formatCaughtError, normalizeHostPlatform & validateApiKey", () => {
       config: { providers: Record<string, unknown> };
     };
     assert.equal(
-      parseSettingsSnapshot({ ...active, openrouter_key_status: keyStatusRaw })?.openrouter_key_status,
+      parseSettingsSnapshot({ ...active, sandbase_key_status: keyStatusRaw })?.sandbase_key_status,
       null,
     );
-    active.config.providers.openrouter = {
-      base_url: "https://openrouter.ai/api/v1",
+    active.config.providers.sandbase = {
+      base_url: "https://api.sandbase.ai/v1",
       api_key_configured: true,
       api_key_hint: "sk-o...9999",
-      enabled_models: [...DEFAULT_ENABLED_OPENROUTER_MODELS],
+      enabled_models: [...DEFAULT_ENABLED_SANDBASE_MODELS],
       timeout_secs: 900,
       zdr_only: true,
     };
-    const parsedConfigured = parseSettingsSnapshot({ ...active, openrouter_key_status: keyStatusRaw });
-    assert.deepEqual(parsedConfigured?.openrouter_key_status, keySnap);
-    assert.equal(parsedConfigured?.config.providers.openrouter.zdr_only, true);
+    const parsedConfigured = parseSettingsSnapshot({ ...active, sandbase_key_status: keyStatusRaw });
+    assert.deepEqual(parsedConfigured?.sandbase_key_status, keySnap);
+    assert.equal(parsedConfigured?.config.providers.sandbase.zdr_only, true);
 
     const legacy = cloneJson(active) as {
       config: { providers: Record<string, Record<string, unknown>> };
@@ -1435,8 +1435,8 @@ describe("formatCaughtError, normalizeHostPlatform & validateApiKey", () => {
         "gemma4:31b",
       ],
     };
-    legacy.config.providers.openrouter = {
-      base_url: "https://openrouter.ai/api/v1",
+    legacy.config.providers.sandbase = {
+      base_url: "https://api.sandbase.ai/v1",
       api_key_configured: true,
       api_key_hint: "sk-o...9999",
       enabled_models: [
@@ -1455,14 +1455,14 @@ describe("formatCaughtError, normalizeHostPlatform & validateApiKey", () => {
       "deepseek-v4.1-flash",
       "gemma4:31b",
     ]);
-    assert.deepEqual(migrated?.config.providers.openrouter.enabled_models, [
+    assert.deepEqual(migrated?.config.providers.sandbase.enabled_models, [
       "deepseek-v4.1-flash",
       "deepseek/deepseek-v4.1-flash:tee",
       "anthropic/claude-opus-5.5",
     ]);
   });
 
-  it("parses reopen_with_companion.json, openrouter_models_zdr_outage.json, and openrouter_key_error.json", () => {
+  it("parses reopen_with_companion.json, sandbase_models_zdr_outage.json, and sandbase_key_error.json", () => {
     const reopenRaw = loadFixture("reopen_with_companion.json");
     const reopenParsed = parseSettingsSnapshot(reopenRaw);
     assert.ok(reopenParsed !== null);
@@ -1470,21 +1470,21 @@ describe("formatCaughtError, normalizeHostPlatform & validateApiKey", () => {
     assert.equal(reopenParsed.reopen_pending, true);
     assert.equal(reopenParsed.launcher_integration?.hybrid_active, false);
 
-    const outageRaw = loadFixture("openrouter_models_zdr_outage.json");
-    const outageParsed = parseGetOpenRouterModelsResult(outageRaw);
+    const outageRaw = loadFixture("sandbase_models_zdr_outage.json");
+    const outageParsed = parseGetSandBaseModelsResult(outageRaw);
     assert.ok(outageParsed !== null);
     assert.equal(outageParsed.zdr_fetched, false);
-    assert.equal(outageParsed.zdr_error, "OpenRouter ZDR endpoints request failed: HTTP 503");
+    assert.equal(outageParsed.zdr_error, "SandBase ZDR endpoints request failed: HTTP 503");
     assert.equal(outageParsed.models.length, 2);
-    assert.deepEqual(outageParsed.curated_models, DEFAULT_OPENROUTER_MODEL_PRESETS);
+    assert.deepEqual(outageParsed.curated_models, DEFAULT_SANDBASE_MODEL_PRESETS);
 
-    const keyErrRaw = loadFixture("openrouter_key_error.json");
-    const keyErrParsed = parseGetOpenRouterKeyResult(keyErrRaw);
+    const keyErrRaw = loadFixture("sandbase_key_error.json");
+    const keyErrParsed = parseGetSandBaseKeyResult(keyErrRaw);
     assert.ok(keyErrParsed !== null);
     assert.equal(keyErrParsed.configured, true);
     assert.equal(keyErrParsed.stale, true);
     assert.equal(keyErrParsed.key_status?.label, "dev-coding-key");
-    assert.equal(keyErrParsed.last_error, "OpenRouter key poll rate-limited (HTTP 429)");
+    assert.equal(keyErrParsed.last_error, "SandBase key poll rate-limited (HTTP 429)");
   });
 
   it("parses ollama_local_models.json golden fixture, defaults omitted providers.ollama_local, and validates URL/num_ctx", () => {

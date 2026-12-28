@@ -423,8 +423,8 @@ describe("OpenCode Go usage labels & pricing", () => {
     assert.equal(formatModelLabel("gemini--gemini-helium~ehigh", []), "Gemini Helium");
     assert.deepEqual(getModelListPrice("gemini--gemini-4-hydrogen~ehigh"), MODEL_LIST_PRICES["gemini-4-hydrogen"]);
     assert.deepEqual(getModelListPrice("codex--gpt-6.2-sol~exhigh"), MODEL_LIST_PRICES["gpt-6.2-sol"]);
-    assert.deepEqual(getModelListPrice("or--anthropic~sclaude-opus-5.5~ehigh"), MODEL_LIST_PRICES["anthropic/claude-opus-5.5"]);
-    assert.equal(formatModelLabel("or--anthropic~sclaude-opus-5.5~ehigh", []), "Claude Opus 5.5");
+    assert.deepEqual(getModelListPrice("sb--anthropic~sclaude-opus-5.5~ehigh"), MODEL_LIST_PRICES["anthropic/claude-opus-5.5"]);
+    assert.equal(formatModelLabel("sb--anthropic~sclaude-opus-5.5~ehigh", []), "Claude Opus 5.5");
     assert.equal(getModelListPrice("ollama--bad~z"), null);
     assert.equal(getModelListPrice("ocgo--~emax"), null);
 
@@ -451,14 +451,14 @@ describe("OpenCode Go usage labels & pricing", () => {
     assert.deepEqual(getModelListPrice("glm-5.3", "opencode-go")?.contextWindow, 1_000_000);
     assert.deepEqual(getModelListPrice("glm-5.3", "ollama")?.contextWindow, 1_048_576);
     assert.deepEqual(getModelListPrice("deepseek-v4.1-flash", "ollama"), MODEL_LIST_PRICES["deepseek-v4.1-flash:1214"]);
-    assert.deepEqual(getModelListPrice("deepseek-v4.1-flash", "openrouter"), MODEL_LIST_PRICES["deepseek/deepseek-v4.1-flash-1214"]);
+    assert.deepEqual(getModelListPrice("deepseek-v4.1-flash", "sandbase"), MODEL_LIST_PRICES["deepseek/deepseek-v4.1-flash-1214"]);
     assert.deepEqual(getModelListPrice("ollama--deepseek-v4.1-flash~ehigh"), MODEL_LIST_PRICES["deepseek-v4.1-flash:1214"]);
-    assert.deepEqual(getModelListPrice("or--deepseek-v4.1-flash~ehigh"), MODEL_LIST_PRICES["deepseek/deepseek-v4.1-flash-1214"]);
+    assert.deepEqual(getModelListPrice("sb--deepseek-v4.1-flash~ehigh"), MODEL_LIST_PRICES["deepseek/deepseek-v4.1-flash-1214"]);
     assert.equal(getModelContextWindow("ollama--deepseek-v4.1-flash~ehigh"), 1_048_576);
-    assert.equal(getModelContextWindow("or--deepseek-v4.1-flash~ehigh"), 1_048_576);
+    assert.equal(getModelContextWindow("sb--deepseek-v4.1-flash~ehigh"), 1_048_576);
     assert.equal(getModelContextWindow("ocgo--deepseek-v4.1-flash~emax"), 1_000_000);
     assert.equal(getModelListPrice("deepseek-v4.1-flash"), null);
-    assert.equal(formatModelLabel("or--z-ai~sglm-5.4~0v1~ehigh", [], "GLM-5.4~v1"), "GLM-5.4~v1");
+    assert.equal(formatModelLabel("sb--z-ai~sglm-5.4~0v1~ehigh", [], "GLM-5.4~v1"), "GLM-5.4~v1");
 
     // Canonical routing slugs for Messages models (preserving literal -max on ocgo--qwen4-max)
     assert.equal(getModelListPrice("ocgo--claude-haiku-5-5~ehigh")?.cacheWritePerM, 0.125);

@@ -5,14 +5,14 @@ use serde::Deserialize;
 use crate::models::{
     DEFAULT_CODEX_MODEL, DEFAULT_GEMINI_MODEL, DEFAULT_OLLAMA_MODEL, default_enabled_codex_models,
     default_enabled_gemini_models, default_enabled_ollama_models,
-    default_enabled_openrouter_models,
+    default_enabled_sandbase_models,
 };
 
 use super::ollama_local::RawOllamaLocalConfig;
 use super::{
     CURRENT_SCHEMA_VERSION, DEFAULT_CLOUDCODE_UPSTREAM_URL, DEFAULT_CODEX_BASE_URL,
     DEFAULT_GEMINI_BASE_URL, DEFAULT_LISTEN_HOST, DEFAULT_LISTEN_PORT, DEFAULT_OLLAMA_BASE_URL,
-    DEFAULT_OPENROUTER_BASE_URL, DEFAULT_TIMEOUT_SECS, OpenCodeGoConfig,
+    DEFAULT_SANDBASE_BASE_URL, DEFAULT_TIMEOUT_SECS, OpenCodeGoConfig,
 };
 
 #[derive(Deserialize)]
@@ -107,18 +107,18 @@ impl Default for RawOllamaConfig {
 
 #[derive(Deserialize)]
 #[serde(default)]
-pub(super) struct RawOpenRouterConfig {
+pub(super) struct RawSandBaseConfig {
     pub(super) base_url: String,
     pub(super) enabled_models: Vec<String>,
     pub(super) timeout_secs: u64,
     pub(super) zdr_only: bool,
 }
 
-impl Default for RawOpenRouterConfig {
+impl Default for RawSandBaseConfig {
     fn default() -> Self {
         Self {
-            base_url: DEFAULT_OPENROUTER_BASE_URL.to_string(),
-            enabled_models: default_enabled_openrouter_models(),
+            base_url: DEFAULT_SANDBASE_BASE_URL.to_string(),
+            enabled_models: default_enabled_sandbase_models(),
             timeout_secs: DEFAULT_TIMEOUT_SECS,
             zdr_only: false,
         }
@@ -132,7 +132,7 @@ pub(super) struct RawProvidersConfig {
     pub(super) codex: RawCodexConfig,
     pub(super) ollama: RawOllamaConfig,
     pub(super) ollama_local: RawOllamaLocalConfig,
-    pub(super) openrouter: RawOpenRouterConfig,
+    pub(super) sandbase: RawSandBaseConfig,
     pub(super) opencode_go: OpenCodeGoConfig,
 }
 

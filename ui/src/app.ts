@@ -205,13 +205,13 @@ export function mountApp(options?: MountAppOptions): MountedApp | null {
     clearKeyInputDom: (provider) => {
       if (provider === "gemini") settingsView.clearKeyInputDom();
       else if (provider === "ollama") settingsView.clearOllamaKeyInputDom();
-      else if (provider === "openrouter") settingsView.clearOpenRouterKeyInputDom();
+      else if (provider === "sandbase") settingsView.clearSandBaseKeyInputDom();
       else settingsView.clearCodexManualInputDom();
     },
     focusKeyInput: (provider) => {
       if (provider === "gemini") settingsView.focusKeyInput();
       else if (provider === "ollama") settingsView.focusOllamaKeyInput();
-      else settingsView.focusOpenRouterKeyInput();
+      else settingsView.focusSandBaseKeyInput();
     },
   });
   const settingsView = createSettingsView({
@@ -482,7 +482,7 @@ export function mountApp(options?: MountAppOptions): MountedApp | null {
         usageLoader.clearRefreshDim();
         usageCtrl.clearPending();
       } else if (state.activeTab === "settings") {
-        settingsView.closeOpenRouterTray();
+        settingsView.closeSandBaseTray();
       }
       tooltip.hideNow();
       hideQuotaPopover();
@@ -520,8 +520,8 @@ export function mountApp(options?: MountAppOptions): MountedApp | null {
     const wasCodexAuthed = prevSnap?.config.providers.codex.authenticated === true;
     const wasCodexPending =
       prevSnap?.codex_login_pending === true || state.codexAuthorizeUrl !== null;
-    const wasOpenRouterConfigured =
-      prevSnap?.config.providers.openrouter.api_key_configured === true;
+    const wasSandBaseConfigured =
+      prevSnap?.config.providers.sandbase.api_key_configured === true;
     const wasOllamaLocalEnabled =
       prevSnap?.config.providers.ollama_local?.enabled === true;
 
@@ -542,13 +542,13 @@ export function mountApp(options?: MountAppOptions): MountedApp | null {
         settingsView.clearOllamaKeyInputDom();
       }
     }
-    const isOpenRouterConfigured = snap.config.providers.openrouter.api_key_configured === true;
-    if (!isOpenRouterConfigured) {
-      state.openrouterKeyEditOpen = false;
-      state.openrouterClearConfirmOpen = false;
-      if (wasOpenRouterConfigured) {
-        state.openrouterApiKeyDraft = "";
-        settingsView.clearOpenRouterKeyInputDom();
+    const isSandBaseConfigured = snap.config.providers.sandbase.api_key_configured === true;
+    if (!isSandBaseConfigured) {
+      state.sandbaseKeyEditOpen = false;
+      state.sandbaseClearConfirmOpen = false;
+      if (wasSandBaseConfigured) {
+        state.sandbaseApiKeyDraft = "";
+        settingsView.clearSandBaseKeyInputDom();
       }
     }
     const isOllamaLocalEnabled = snap.config.providers.ollama_local?.enabled === true;
@@ -615,11 +615,11 @@ export function mountApp(options?: MountAppOptions): MountedApp | null {
 
     renderAll();
 
-    // Lazy polling hygiene: fetch OpenRouter catalog & key status ONLY when transitioning
+    // Lazy polling hygiene: fetch SandBase catalog & key status ONLY when transitioning
     // into configured state — never on every 10s get_settings background poll.
-    if (!wasOpenRouterConfigured && isOpenRouterConfigured && state.connected && !state.standalone) {
-      void providerActions.loadOpenRouterCatalog(false);
-      void providerActions.loadOpenRouterKeyStatus(false);
+    if (!wasSandBaseConfigured && isSandBaseConfigured && state.connected && !state.standalone) {
+      void providerActions.loadSandBaseCatalog(false);
+      void providerActions.loadSandBaseKeyStatus(false);
     }
     if (!wasOllamaLocalEnabled && isOllamaLocalEnabled && state.connected && !state.standalone) {
       void providerActions.loadOllamaLocalModels(false);
@@ -1006,7 +1006,7 @@ export function mountApp(options?: MountAppOptions): MountedApp | null {
     onEscapeKey: () => {
       tooltip.hideNow();
       hideQuotaPopover();
-      settingsView.closeOpenRouterTray();
+      settingsView.closeSandBaseTray();
       if (updateHeaderCtrl.isAnyPopoverOpen()) {
         updateHeaderCtrl.closePopovers();
       }

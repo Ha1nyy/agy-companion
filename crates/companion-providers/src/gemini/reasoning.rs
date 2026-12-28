@@ -4,7 +4,7 @@ use companion_core::RoutingEffort;
 use serde_json::{Map, Value, json};
 
 /// Namespaced prefix wrapping AI Studio `thoughtSignature` bytes inside standard base64 so
-/// AI Studio signatures remain isolated from CloudCode, Codex, Anthropic, and OpenRouter turns.
+/// AI Studio signatures remain isolated from CloudCode, Codex, Anthropic, and SandBase turns.
 pub const AISTUDIO_THOUGHT_SIGNATURE_PREFIX: &str = "agyc:aistudio:v1:";
 
 /// Google AI Studio sentinel bypassing `thoughtSignature` validation on unsigned `functionCall` parts.

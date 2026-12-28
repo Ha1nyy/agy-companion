@@ -12,7 +12,7 @@ use companion_core::dev_debug::{
 use companion_core::{
     ApiKey, AuthStore, CloudCodeUpstream, CodexAuthMode, CodexCredentials, Config, FileAuthStore,
     MemoryAuthStore, NoopUsageSink, OllamaCredentials, OpenCodeGoCredentials,
-    OpenRouterCredentials, SecretString,
+    SandBaseCredentials, SecretString,
 };
 use http::header;
 use http::{Request, StatusCode};
@@ -322,7 +322,7 @@ async fn adapted_providers_capture_responses_chat_and_ollama_across_stream_unary
             }),
         )
         .route(
-            "/openrouter/chat/completions",
+            "/sandbase/chat/completions",
             post(|body: Bytes| async move {
                 let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
                 let stream = parsed.get("stream").and_then(|v| v.as_bool()).unwrap_or(false);
@@ -384,14 +384,14 @@ async fn adapted_providers_capture_responses_chat_and_ollama_across_stream_unary
 
     let mut cfg = Config::default();
     cfg.providers.codex.base_url = format!("{upstream_url}/codex");
-    cfg.providers.openrouter.base_url = format!("{upstream_url}/openrouter");
+    cfg.providers.sandbase.base_url = format!("{upstream_url}/sandbase");
     cfg.providers.ollama.base_url = format!("{upstream_url}/ollama");
     cfg.providers.opencode_go.base_url = format!("{upstream_url}/ocgo");
     cfg.save_secure(&config_path).unwrap();
 
     let file_store = FileAuthStore::for_config_path(&config_path).unwrap();
     let codex_secret = "codex_access_secret_token_1234567890";
-    let or_secret = "sk-or-v1-secret-openrouter-key-123456";
+    let or_secret = "sk-or-v1-secret-sandbase-key-123456";
     let ollama_secret = "ollama_secret_key_1234567890";
     let ocgo_secret = "ocgo_secret_key_1234567890";
 
@@ -399,7 +399,7 @@ async fn adapted_providers_capture_responses_chat_and_ollama_across_stream_unary
         .save_codex(&codex_test_creds(codex_secret))
         .unwrap();
     file_store
-        .save_openrouter(&OpenRouterCredentials::parse(or_secret).unwrap())
+        .save_sandbase(&SandBaseCredentials::parse(or_secret).unwrap())
         .unwrap();
     file_store
         .save_ollama(&OllamaCredentials::parse(ollama_secret).unwrap())
@@ -437,11 +437,11 @@ async fn adapted_providers_capture_responses_chat_and_ollama_across_stream_unary
             StatusCode::TOO_MANY_REQUESTS,
         ),
         (
-            "/v1beta/models/or--anthropic~sclaude-sonnet-4.6~ehigh:streamGenerateContent?alt=sse",
+            "/v1beta/models/sb--anthropic~sclaude-sonnet-4.6~ehigh:streamGenerateContent?alt=sse",
             StatusCode::OK,
         ),
         (
-            "/v1beta/models/or--anthropic~sclaude-sonnet-4.6~ehigh:generateContent",
+            "/v1beta/models/sb--anthropic~sclaude-sonnet-4.6~ehigh:generateContent",
             StatusCode::OK,
         ),
         (
@@ -523,7 +523,7 @@ async fn adapted_providers_capture_responses_chat_and_ollama_across_stream_unary
             .status,
         429
     );
-    // OpenRouter streaming SSE + unary JSON
+    // SandBase streaming SSE + unary JSON
     assert_eq!(
         records[3].2.upstream_attempts[0]
             .response

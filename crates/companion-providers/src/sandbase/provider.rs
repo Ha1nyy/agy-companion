@@ -3,17 +3,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use companion_core::{
-    AuthStore, CURATED_OPENROUTER_MODELS, FALLBACK_OPENROUTER_CONTEXT_WINDOW,
-    FALLBACK_OPENROUTER_MAX_OUTPUT_TOKENS, OpenRouterConfig, OpenRouterCredentials, ProviderId,
+    AuthStore, CURATED_SANDBASE_MODELS, FALLBACK_SANDBASE_CONTEXT_WINDOW,
+    FALLBACK_SANDBASE_MAX_OUTPUT_TOKENS, SandBaseConfig, SandBaseCredentials, ProviderId,
     SecretString, WakeDetector, is_placeholder_api_key, is_printable_ascii_with_space,
-    openrouter_to_proxy_slug, parse_routing_slug,
+    sandbase_to_proxy_slug, parse_routing_slug,
 };
 use http::header::{HeaderName, HeaderValue};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 use url::Url;
 
-use super::catalog::{OpenRouterCatalogCache, OpenRouterCatalogPriceObserver, OpenRouterModelInfo};
-use super::key_info::{OpenRouterKeyInfo, fetch_openrouter_key_info_with_retry_delay};
+use super::catalog::{SandBaseCatalogCache, SandBaseCatalogPriceObserver, SandBaseModelInfo};
+use super::key_info::{SandBaseKeyInfo, fetch_sandbase_key_info_with_retry_delay};
 use crate::chat_completions::{
     CHAT_THOUGHT_SIGNATURE_PREFIX, ChatCompletionAdapter, ChatCompletionDialect, MaxTokensField,
     ReasoningRequestFormat, ResolvedChatModel, UsageCostObserver,
@@ -24,22 +24,22 @@ use crate::{
     ProviderError,
 };
 
-/// S3-safe `HTTP-Referer` attribution header sent to OpenRouter.
-pub const OPENROUTER_HTTP_REFERER: &str = "https://github.com/Jacksunwei/agy-companion";
-/// S3-safe `X-Title` attribution header sent to OpenRouter.
-pub const OPENROUTER_X_TITLE: &str = "Antigravity Companion";
+/// S3-safe `HTTP-Referer` attribution header sent to SandBase.
+pub const SANDBASE_HTTP_REFERER: &str = "https://github.com/Jacksunwei/agy-companion";
+/// S3-safe `X-Title` attribution header sent to SandBase.
+pub const SANDBASE_X_TITLE: &str = "Antigravity Companion";
 
-const OPENROUTER_NOT_AUTHENTICATED_MSG: &str =
-    "OpenRouter API key is not configured — add it in Antigravity Companion settings";
+const SANDBASE_NOT_AUTHENTICATED_MSG: &str =
+    "SandBase API key is not configured — add it in Antigravity Companion settings";
 
 #[derive(Clone)]
-pub(crate) enum OpenRouterAuthSource {
-    Static(Option<OpenRouterCredentials>),
+pub(crate) enum SandBaseAuthSource {
+    Static(Option<SandBaseCredentials>),
     Store(Arc<dyn AuthStore>),
 }
 
-impl OpenRouterAuthSource {
-    fn from_static_creds(creds: Option<&OpenRouterCredentials>) -> Result<Self, ProviderError> {
+impl SandBaseAuthSource {
+    fn from_static_creds(creds: Option<&SandBaseCredentials>) -> Result<Self, ProviderError> {
         match creds {
             Some(c) => {
                 if is_placeholder_api_key(c.api_key.expose()) {
@@ -60,14 +60,14 @@ impl OpenRouterAuthSource {
         };
         if !is_printable_ascii_with_space(raw.as_bytes()) {
             return Err(ProviderError::InvalidConfig(
-                "OpenRouter API key must contain only printable ASCII characters".to_string(),
+                "SandBase API key must contain only printable ASCII characters".to_string(),
             ));
         }
         let trimmed = raw.trim_matches(' ');
         if trimmed.is_empty() || is_placeholder_api_key(trimmed) {
             return Ok(Self::Static(None));
         }
-        let creds = OpenRouterCredentials::parse(trimmed)
+        let creds = SandBaseCredentials::parse(trimmed)
             .map_err(|err| ProviderError::InvalidConfig(err.to_string()))?;
         Ok(Self::Static(Some(creds)))
     }
@@ -76,17 +76,17 @@ impl OpenRouterAuthSource {
         let creds_opt = match self {
             Self::Static(c) => c.clone(),
             Self::Store(store) => store
-                .load_openrouter()
+                .load_sandbase()
                 .map_err(|err| ProviderError::AuthStore(err.to_string()))?,
         };
         let Some(creds) = creds_opt else {
             return Err(ProviderError::NotAuthenticated(
-                OPENROUTER_NOT_AUTHENTICATED_MSG.to_string(),
+                SANDBASE_NOT_AUTHENTICATED_MSG.to_string(),
             ));
         };
         if creds.validate().is_err() {
             return Err(ProviderError::NotAuthenticated(
-                OPENROUTER_NOT_AUTHENTICATED_MSG.to_string(),
+                SANDBASE_NOT_AUTHENTICATED_MSG.to_string(),
             ));
         }
         Ok(creds.api_key)
@@ -101,21 +101,21 @@ impl OpenRouterAuthSource {
     }
 }
 
-/// OpenRouter-specific [`ChatCompletionDialect`] composing [`ChatCompletionAdapter`].
+/// SandBase-specific [`ChatCompletionDialect`] composing [`ChatCompletionAdapter`].
 #[derive(Clone)]
-pub struct OpenRouterDialect {
-    auth: OpenRouterAuthSource,
+pub struct SandBaseDialect {
+    auth: SandBaseAuthSource,
     usage_cost_observer: Option<Arc<dyn UsageCostObserver>>,
     zdr_only: bool,
 }
 
-impl ChatCompletionDialect for OpenRouterDialect {
+impl ChatCompletionDialect for SandBaseDialect {
     fn provider_name(&self) -> &'static str {
-        "openrouter"
+        "sandbase"
     }
 
     fn provider_display_name(&self) -> &'static str {
-        "OpenRouter"
+        "SandBase"
     }
 
     fn completions_path(&self) -> &'static str {
@@ -123,7 +123,7 @@ impl ChatCompletionDialect for OpenRouterDialect {
     }
 
     fn synthetic_response_id_prefix(&self) -> &'static str {
-        "agyc-or-"
+        "agyc-sb-"
     }
 
     fn thought_signature_prefix(&self) -> &'static str {
@@ -132,15 +132,15 @@ impl ChatCompletionDialect for OpenRouterDialect {
 
     fn resolve_model(&self, url_model: &str) -> Result<ResolvedChatModel, ProviderError> {
         let routed = parse_routing_slug(url_model).map_err(|_| {
-            ProviderError::InvalidPath("unsupported or invalid OpenRouter model slug".to_string())
+            ProviderError::InvalidPath("unsupported or invalid SandBase model slug".to_string())
         })?;
-        if routed.target.provider != ProviderId::OpenRouter {
+        if routed.target.provider != ProviderId::SandBase {
             return Err(ProviderError::InvalidPath(
-                "unsupported or invalid OpenRouter model slug".to_string(),
+                "unsupported or invalid SandBase model slug".to_string(),
             ));
         }
         let upstream =
-            companion_core::resolve_openrouter_upstream_model(&routed.target.upstream_model)
+            companion_core::resolve_sandbase_upstream_model(&routed.target.upstream_model)
                 .into_owned();
         Ok(ResolvedChatModel {
             upstream_model: upstream.clone(),
@@ -154,16 +154,7 @@ impl ChatCompletionDialect for OpenRouterDialect {
     }
 
     fn extra_headers(&self) -> Vec<(HeaderName, HeaderValue)> {
-        vec![
-            (
-                HeaderName::from_static("http-referer"),
-                HeaderValue::from_static(OPENROUTER_HTTP_REFERER),
-            ),
-            (
-                HeaderName::from_static("x-title"),
-                HeaderValue::from_static(OPENROUTER_X_TITLE),
-            ),
-        ]
+        Vec::new()
     }
 
     fn max_tokens_field(&self) -> MaxTokensField {
@@ -175,22 +166,15 @@ impl ChatCompletionDialect for OpenRouterDialect {
     }
 
     fn reasoning_request_format(&self, _upstream_model: &str) -> ReasoningRequestFormat {
-        ReasoningRequestFormat::OpenRouterObject
+        ReasoningRequestFormat::OpenAiEffort
     }
 
     fn supports_reasoning_details_roundtrip(&self, _upstream_model: &str) -> bool {
-        true
+        false
     }
 
-    fn customize_request_body(&self, body: &mut Map<String, Value>, _resolved: &ResolvedChatModel) {
-        // Request exact per-call USD cost (`usage.cost` & `usage.cost_details.upstream_inference_cost`).
-        body.insert("usage".to_string(), json!({ "include": true }));
-        if self.zdr_only {
-            body.insert(
-                "provider".to_string(),
-                json!({ "zdr": true, "data_collection": "deny" }),
-            );
-        }
+    fn customize_request_body(&self, _body: &mut Map<String, Value>, _resolved: &ResolvedChatModel) {
+        // SandBase serves standard OpenAI-compatible Chat Completions requests.
     }
 
     fn usage_cost_observer(&self) -> Option<Arc<dyn UsageCostObserver>> {
@@ -198,25 +182,23 @@ impl ChatCompletionDialect for OpenRouterDialect {
     }
 
     fn not_found_error_hint(&self) -> Option<&'static str> {
-        self.zdr_only.then_some(
-            "Zero Data Retention is enabled — this model may have no eligible ZDR endpoint for your account",
-        )
+        Some("Check that this model ID is available on your SandBase account at api.sandbase.ai/v1/models?type=llm")
     }
 }
 
-/// OpenRouter backend provider composing [`ChatCompletionAdapter<OpenRouterDialect>`],
-/// [`OpenRouterCatalogCache`], and `GET /api/v1/key` status lookups.
-pub struct OpenRouterProvider {
-    adapter: ChatCompletionAdapter<OpenRouterDialect>,
-    catalog_cache: OpenRouterCatalogCache,
+/// SandBase backend provider composing [`ChatCompletionAdapter<SandBaseDialect>`],
+/// [`SandBaseCatalogCache`], and `GET /api/v1/key` status lookups.
+pub struct SandBaseProvider {
+    adapter: ChatCompletionAdapter<SandBaseDialect>,
+    catalog_cache: SandBaseCatalogCache,
     key_url: Url,
     #[cfg(test)]
     connect_retry_delay: Duration,
 }
 
-impl fmt::Debug for OpenRouterProvider {
+impl fmt::Debug for SandBaseProvider {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("OpenRouterProvider")
+        f.debug_struct("SandBaseProvider")
             .field("base_url", &self.adapter.normalized_base_url())
             .field("timeout_secs", &self.adapter.timeout().as_secs())
             .field("zdr_only", &self.zdr_only())
@@ -225,20 +207,20 @@ impl fmt::Debug for OpenRouterProvider {
     }
 }
 
-impl OpenRouterProvider {
+impl SandBaseProvider {
     pub fn from_config(
-        config: &OpenRouterConfig,
-        creds: Option<&OpenRouterCredentials>,
+        config: &SandBaseConfig,
+        creds: Option<&SandBaseCredentials>,
     ) -> Result<Self, ProviderError> {
         Self::from_config_with_wake_detector(config, creds, Arc::new(WakeDetector::new()))
     }
 
     pub fn from_config_with_wake_detector(
-        config: &OpenRouterConfig,
-        creds: Option<&OpenRouterCredentials>,
+        config: &SandBaseConfig,
+        creds: Option<&SandBaseCredentials>,
         wake_detector: Arc<WakeDetector>,
     ) -> Result<Self, ProviderError> {
-        let auth = OpenRouterAuthSource::from_static_creds(creds)?;
+        let auth = SandBaseAuthSource::from_static_creds(creds)?;
         Self::build(
             config.base_url.as_str(),
             auth,
@@ -249,11 +231,11 @@ impl OpenRouterProvider {
     }
 
     pub fn from_config_with_timeout(
-        config: &OpenRouterConfig,
-        creds: Option<&OpenRouterCredentials>,
+        config: &SandBaseConfig,
+        creds: Option<&SandBaseCredentials>,
         timeout: Duration,
     ) -> Result<Self, ProviderError> {
-        let auth = OpenRouterAuthSource::from_static_creds(creds)?;
+        let auth = SandBaseAuthSource::from_static_creds(creds)?;
         Self::build(
             config.base_url.as_str(),
             auth,
@@ -264,7 +246,7 @@ impl OpenRouterProvider {
     }
 
     pub fn from_config_and_auth_store(
-        config: &OpenRouterConfig,
+        config: &SandBaseConfig,
         auth_store: Arc<dyn AuthStore>,
     ) -> Result<Self, ProviderError> {
         Self::from_config_and_auth_store_with_timeout(
@@ -275,13 +257,13 @@ impl OpenRouterProvider {
     }
 
     pub fn from_config_and_auth_store_with_timeout(
-        config: &OpenRouterConfig,
+        config: &SandBaseConfig,
         auth_store: Arc<dyn AuthStore>,
         timeout: Duration,
     ) -> Result<Self, ProviderError> {
         Self::build(
             config.base_url.as_str(),
-            OpenRouterAuthSource::Store(auth_store),
+            SandBaseAuthSource::Store(auth_store),
             timeout,
             Arc::new(WakeDetector::new()),
             config.zdr_only,
@@ -301,7 +283,7 @@ impl OpenRouterProvider {
         api_key: Option<String>,
         timeout: Duration,
     ) -> Result<Self, ProviderError> {
-        let auth = OpenRouterAuthSource::from_raw_api_key(api_key)?;
+        let auth = SandBaseAuthSource::from_raw_api_key(api_key)?;
         Self::build(
             &base_url.into(),
             auth,
@@ -313,24 +295,23 @@ impl OpenRouterProvider {
 
     fn build(
         raw_base_url: &str,
-        auth: OpenRouterAuthSource,
+        auth: SandBaseAuthSource,
         timeout: Duration,
         wake_detector: Arc<WakeDetector>,
         zdr_only: bool,
     ) -> Result<Self, ProviderError> {
-        let dialect = OpenRouterDialect {
+        let dialect = SandBaseDialect {
             auth: auth.clone(),
             usage_cost_observer: None,
             zdr_only,
         };
         let adapter = ChatCompletionAdapter::new(raw_base_url, dialect, timeout, wake_detector)?;
-        let models_url = adapter.endpoint_url("/models")?;
-        let zdr_url = adapter.endpoint_url("/endpoints/zdr")?;
-        let key_url = adapter.endpoint_url("/key")?;
-        let catalog_cache = OpenRouterCatalogCache::new(
+        let mut models_url = adapter.endpoint_url("/models")?;
+        models_url.set_query(Some("type=llm"));
+        let key_url = models_url.clone();
+        let catalog_cache = SandBaseCatalogCache::new(
             adapter.client().clone(),
             models_url,
-            zdr_url,
             auth,
             timeout,
             None,
@@ -370,10 +351,10 @@ impl OpenRouterProvider {
         self
     }
 
-    /// Attaches a pure non-SQLite [`OpenRouterCatalogPriceObserver`] fired on `/models` refresh.
+    /// Attaches a pure non-SQLite [`SandBaseCatalogPriceObserver`] fired on `/models` refresh.
     pub fn with_catalog_price_observer(
         mut self,
-        observer: Arc<dyn OpenRouterCatalogPriceObserver>,
+        observer: Arc<dyn SandBaseCatalogPriceObserver>,
     ) -> Self {
         self.catalog_cache = self.catalog_cache.with_price_observer(observer);
         self
@@ -393,9 +374,9 @@ impl OpenRouterProvider {
 
     pub fn with_credentials(
         mut self,
-        creds: Option<OpenRouterCredentials>,
+        creds: Option<SandBaseCredentials>,
     ) -> Result<Self, ProviderError> {
-        let auth = OpenRouterAuthSource::from_static_creds(creds.as_ref())?;
+        let auth = SandBaseAuthSource::from_static_creds(creds.as_ref())?;
         self.adapter.dialect_mut().auth = auth.clone();
         self.catalog_cache.set_auth(auth);
         Ok(self)
@@ -411,32 +392,32 @@ impl OpenRouterProvider {
 
     pub fn api_key_hint(&self) -> Option<String> {
         match &self.adapter.dialect().auth {
-            OpenRouterAuthSource::Static(Some(creds)) => creds.api_key_hint(),
-            OpenRouterAuthSource::Static(None) | OpenRouterAuthSource::Store(_) => None,
+            SandBaseAuthSource::Static(Some(creds)) => creds.api_key_hint(),
+            SandBaseAuthSource::Static(None) | SandBaseAuthSource::Store(_) => None,
         }
     }
 
     #[cfg(test)]
-    pub(super) fn dialect(&self) -> &OpenRouterDialect {
+    pub(super) fn dialect(&self) -> &SandBaseDialect {
         self.adapter.dialect()
     }
 
-    pub fn catalog_cache(&self) -> &OpenRouterCatalogCache {
+    pub fn catalog_cache(&self) -> &SandBaseCatalogCache {
         &self.catalog_cache
     }
 
-    /// Fetches cached/refreshed OpenRouter catalog entries matching an optional substring filter.
+    /// Fetches cached/refreshed SandBase catalog entries matching an optional substring filter.
     pub async fn list_catalog_models(
         &self,
         filter: Option<&str>,
-    ) -> Result<Vec<OpenRouterModelInfo>, ProviderError> {
+    ) -> Result<Vec<SandBaseModelInfo>, ProviderError> {
         self.catalog_cache.list_models(filter).await
     }
 
     /// Fetches live key spend, credit limit, and BYOK status from `GET <base_url>/key`.
-    pub async fn fetch_key_info(&self) -> Result<OpenRouterKeyInfo, ProviderError> {
+    pub async fn fetch_key_info(&self) -> Result<SandBaseKeyInfo, ProviderError> {
         let api_key = self.adapter.dialect().auth.resolve_bearer_secret()?;
-        fetch_openrouter_key_info_with_retry_delay(
+        fetch_sandbase_key_info_with_retry_delay(
             self.adapter.client(),
             &self.key_url,
             &api_key,
@@ -447,9 +428,9 @@ impl OpenRouterProvider {
     }
 }
 
-impl ProviderAdapter for OpenRouterProvider {
+impl ProviderAdapter for SandBaseProvider {
     fn name(&self) -> &'static str {
-        "openrouter"
+        "sandbase"
     }
 
     fn forward_gemini(
@@ -475,16 +456,16 @@ impl ProviderAdapter for OpenRouterProvider {
             let models = catalog
                 .into_iter()
                 .map(|m| GeminiModelInfo {
-                    name: format!("models/{}", openrouter_to_proxy_slug(&m.id, None)),
+                    name: format!("models/{}", sandbase_to_proxy_slug(&m.id, None)),
                     display_name: Some(m.name),
                     description: None,
                     input_token_limit: Some(
                         m.context_length
-                            .unwrap_or(FALLBACK_OPENROUTER_CONTEXT_WINDOW),
+                            .unwrap_or(FALLBACK_SANDBASE_CONTEXT_WINDOW),
                     ),
                     output_token_limit: Some(
                         m.max_output_tokens
-                            .unwrap_or(FALLBACK_OPENROUTER_MAX_OUTPUT_TOKENS),
+                            .unwrap_or(FALLBACK_SANDBASE_MAX_OUTPUT_TOKENS),
                     ),
                     supported_generation_methods: vec!["generateContent".to_string()],
                     thinking: Some(m.supports_reasoning),
@@ -495,12 +476,12 @@ impl ProviderAdapter for OpenRouterProvider {
     }
 }
 
-/// Builds the curated starter OpenRouter catalog as a `GeminiModelList` using proxy slugs.
-pub fn curated_openrouter_models_list() -> GeminiModelList {
-    let models = CURATED_OPENROUTER_MODELS
+/// Builds the curated starter SandBase catalog as a `GeminiModelList` using proxy slugs.
+pub fn curated_sandbase_models_list() -> GeminiModelList {
+    let models = CURATED_SANDBASE_MODELS
         .iter()
         .map(|m| GeminiModelInfo {
-            name: format!("models/{}", openrouter_to_proxy_slug(m.id, None)),
+            name: format!("models/{}", sandbase_to_proxy_slug(m.id, None)),
             display_name: Some(m.display_name.to_string()),
             description: None,
             input_token_limit: Some(m.context_window),

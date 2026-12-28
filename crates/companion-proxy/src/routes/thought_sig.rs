@@ -257,7 +257,7 @@ fn sanitize_contents_array(contents: &mut Vec<Value>) {
 }
 
 /// Sanitizes companion-originated `agyc:*` `thoughtSignature`/`thought_signature` envelopes on
-/// CloudCode Built-In generation requests so AI Studio/Codex/Anthropic/OpenRouter turns can switch
+/// CloudCode Built-In generation requests so AI Studio/Codex/Anthropic/SandBase turns can switch
 /// back to Antigravity Built-In models without corrupting native CloudCode signatures.
 ///
 /// Returns `None` on both fast paths (no `thoughtSignature`/`thought_signature` substring, or no

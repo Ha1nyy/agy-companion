@@ -284,7 +284,7 @@ pub(super) fn check_env_checks(
     let has_ollama_configured = auth.has_valid_ollama_auth;
     let has_ollama_local_configured =
         loaded_config.is_some_and(|c| c.providers.ollama_local.enabled);
-    let has_openrouter_configured = auth.has_valid_openrouter_auth;
+    let has_sandbase_configured = auth.has_valid_sandbase_auth;
     let has_opencode_go_configured = auth.has_valid_opencode_go_auth;
     let mut alt_parts: Vec<&str> = Vec::with_capacity(5);
     if has_codex_configured {
@@ -296,8 +296,8 @@ pub(super) fn check_env_checks(
     if has_ollama_local_configured {
         alt_parts.push("Ollama Local in config.json");
     }
-    if has_openrouter_configured {
-        alt_parts.push("OpenRouter in auth/openrouter.json");
+    if has_sandbase_configured {
+        alt_parts.push("SandBase in auth/sandbase.json");
     }
     if has_opencode_go_configured {
         alt_parts.push("OpenCode Go in auth/opencode-go.json");
@@ -367,8 +367,8 @@ pub(super) fn check_env_checks(
     if has_ollama_local_configured {
         active_providers.push("Ollama Local");
     }
-    if has_openrouter_configured {
-        active_providers.push("OpenRouter");
+    if has_sandbase_configured {
+        active_providers.push("SandBase");
     }
     if has_opencode_go_configured {
         active_providers.push("OpenCode Go");

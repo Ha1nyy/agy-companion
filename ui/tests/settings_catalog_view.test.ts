@@ -361,7 +361,7 @@ describe("Provider catalog formatting, Monitor/Usage rendering & tooltips", () =
     assert.equal(richProjHost.querySelector(".breakdown-list .bk-val")?.textContent, "\u2248 $2.72");
   });
 
-  it("renders OpenRouter Monitor and Usage model labels without (OpenRouter) suffix alongside OpenRouter badge", () => {
+  it("renders SandBase Monitor and Usage model labels without (SandBase) suffix alongside SandBase badge", () => {
     const base = loadActiveSnapshot();
     const orSnap: SettingsSnapshot = {
       ...base,
@@ -379,7 +379,7 @@ describe("Provider catalog formatting, Monitor/Usage rendering & tooltips", () =
         recent_calls: [
           {
             timestamp_ms: 1_747_300_000_000,
-            provider: "openrouter",
+            provider: "sandbase",
             source: "proxy",
             model: "anthropic/claude-opus-5.5",
             input_tokens: 1_000,
@@ -393,7 +393,7 @@ describe("Provider catalog formatting, Monitor/Usage rendering & tooltips", () =
         ],
         by_model: [
           {
-            provider: "openrouter",
+            provider: "sandbase",
             source: "proxy",
             model: "anthropic/claude-opus-5.5",
             requests: 1,
@@ -408,7 +408,7 @@ describe("Provider catalog formatting, Monitor/Usage rendering & tooltips", () =
     };
     const monHost = env.document.createElement("div");
     monHost.append(buildMonitorView(makeState({ snapshot: orSnap })) as unknown as FakeElement);
-    assert.equal(monHost.querySelector(".mon-model-hdr .tag")?.textContent, "OpenRouter");
+    assert.equal(monHost.querySelector(".mon-model-hdr .tag")?.textContent, "SandBase");
     assert.equal(monHost.querySelector(".mon-model-name")?.textContent, "Claude Opus 5.5");
 
     const orUsage: UsageSummary = {
@@ -426,7 +426,7 @@ describe("Provider catalog formatting, Monitor/Usage rendering & tooltips", () =
       by_model: [
         {
           key: "anthropic/claude-opus-5.5",
-          provider: "openrouter",
+          provider: "sandbase",
           source: "proxy",
           model_display_name: null,
           project_display_name: null,
@@ -450,18 +450,18 @@ describe("Provider catalog formatting, Monitor/Usage rendering & tooltips", () =
         { onSelectRange: () => {}, onSelectUnit: () => {}, onSelectGroup: () => {} },
       ) as unknown as FakeElement,
     );
-    assert.equal(modHost.querySelector(".breakdown-list .tag")?.textContent, "OpenRouter");
+    assert.equal(modHost.querySelector(".breakdown-list .tag")?.textContent, "SandBase");
     assert.equal(modHost.querySelector(".breakdown-list .bk-name-text")?.textContent, "Claude Opus 5.5");
 
-    // Historical OpenRouter DeepSeek snapshot with picker suffix in model_display_name renders suffix-free
+    // Historical SandBase DeepSeek snapshot with picker suffix in model_display_name renders suffix-free
     const legacyOrUsage: UsageSummary = {
       ...orUsage,
       by_model: [
         {
           key: "deepseek/deepseek-v4.1-flash",
-          provider: "openrouter",
+          provider: "sandbase",
           source: "proxy",
-          model_display_name: "deepseek/deepseek-v4.1-flash (OpenRouter)",
+          model_display_name: "deepseek/deepseek-v4.1-flash (SandBase)",
           project_display_name: null,
           model_count: null,
           requests: 2,
@@ -480,7 +480,7 @@ describe("Provider catalog formatting, Monitor/Usage rendering & tooltips", () =
         { onSelectRange: () => {}, onSelectUnit: () => {}, onSelectGroup: () => {} },
       ) as unknown as FakeElement,
     );
-    assert.equal(legacyOrHost.querySelector(".breakdown-list .tag")?.textContent, "OpenRouter");
+    assert.equal(legacyOrHost.querySelector(".breakdown-list .tag")?.textContent, "SandBase");
     assert.equal(legacyOrHost.querySelector(".breakdown-list .bk-name-text")?.textContent, "DeepSeek V4.1 Flash");
   });
 

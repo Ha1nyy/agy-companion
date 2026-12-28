@@ -2,16 +2,16 @@ import {
   CURATED_CODEX_MODEL_CATALOG,
   CURATED_MODEL_CATALOG,
   CURATED_OLLAMA_MODEL_CATALOG,
-  CURATED_OPENROUTER_MODEL_CATALOG,
+  CURATED_SANDBASE_MODEL_CATALOG,
   DEFAULT_ENABLED_CODEX_MODELS,
   DEFAULT_ENABLED_MODELS,
   DEFAULT_ENABLED_OLLAMA_MODELS,
-  DEFAULT_ENABLED_OPENROUTER_MODELS,
+  DEFAULT_ENABLED_SANDBASE_MODELS,
 } from "./catalogs.ts";
 import type { CodexSettingsActions } from "./codex_settings.ts";
 import {
-  parseGetOpenRouterKeyResult,
-  parseGetOpenRouterModelsResult,
+  parseGetSandBaseKeyResult,
+  parseGetSandBaseModelsResult,
   parseSettingsSnapshot,
   parseStartCodexLoginPayload,
   parseTestConnectionPayload,
@@ -22,13 +22,13 @@ import {
   createOllamaLocalActions,
   type OllamaLocalSettingsActions,
 } from "./ollama_local_settings.ts";
-import type { OpenRouterSettingsActions } from "./openrouter_settings.ts";
+import type { SandBaseSettingsActions } from "./sandbase_settings.ts";
 import {
   dedupeNormalizedModelIds,
   normalizeOllamaConfigModelId,
-  normalizeOpenRouterConfigModelId,
+  normalizeSandBaseConfigModelId,
 } from "./placeholder_models.ts";
-import { setLiveOpenRouterModelPrices } from "./pricing.ts";
+import { setLiveSandBaseModelPrices } from "./pricing.ts";
 import type { ApiKeyProviderActions } from "./provider_card.ts";
 import {
   FEEDBACK_AUTO_DISMISS_MS,
@@ -58,7 +58,7 @@ export interface ProviderActionSet {
   gemini: ApiKeyProviderActions;
   ollama: ApiKeyProviderActions;
   ollamaLocal: OllamaLocalSettingsActions;
-  openrouter: OpenRouterSettingsActions;
+  sandbase: SandBaseSettingsActions;
   codex: CodexSettingsActions;
 }
 
@@ -80,25 +80,25 @@ export interface ProviderActionsDeps {
   renderActiveTab: () => void;
   renderAll: () => void;
   showToast: (message: string) => void;
-  clearKeyInputDom: (provider: "gemini" | "ollama" | "openrouter" | "codex") => void;
-  focusKeyInput: (provider: "gemini" | "ollama" | "openrouter") => void;
+  clearKeyInputDom: (provider: "gemini" | "ollama" | "sandbase" | "codex") => void;
+  focusKeyInput: (provider: "gemini" | "ollama" | "sandbase") => void;
 }
 
 export interface ProviderActionsController extends ProviderActionSet {
-  loadOpenRouterKeyStatus: (forceRefresh: boolean) => Promise<void>;
-  loadOpenRouterCatalog: (forceRefresh: boolean) => Promise<void>;
+  loadSandBaseKeyStatus: (forceRefresh: boolean) => Promise<void>;
+  loadSandBaseCatalog: (forceRefresh: boolean) => Promise<void>;
   loadOllamaLocalModels: (forceRefresh: boolean) => Promise<void>;
   openExternalUrl: (url: string, displayUrl: string) => Promise<void>;
   setCodexFeedback: (feedback: InlineFeedback | null, autoDismissMs?: number) => void;
   clearTimers: () => void;
 }
 
-type KeyProviderId = "gemini" | "ollama" | "openrouter";
+type KeyProviderId = "gemini" | "ollama" | "sandbase";
 type ModelFeedbackField =
   | "modelFeedback"
   | "codexModelFeedback"
   | "ollamaModelFeedback"
-  | "openrouterModelFeedback";
+  | "sandbaseModelFeedback";
 
 interface KeyProviderDescriptor {
   id: KeyProviderId;
@@ -126,17 +126,17 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
   const keyFeedbackTimer = createAutoDismissTimer();
   const codexFeedbackTimer = createAutoDismissTimer();
   const ollamaKeyFeedbackTimer = createAutoDismissTimer();
-  const openrouterKeyFeedbackTimer = createAutoDismissTimer();
-  const openrouterCatalogNoteTimer = createAutoDismissTimer();
+  const sandbaseKeyFeedbackTimer = createAutoDismissTimer();
+  const sandbaseCatalogNoteTimer = createAutoDismissTimer();
   const modelFeedbackTimers: Record<ModelFeedbackField, ReturnType<typeof createAutoDismissTimer>> = {
     modelFeedback: createAutoDismissTimer(),
     codexModelFeedback: createAutoDismissTimer(),
     ollamaModelFeedback: createAutoDismissTimer(),
-    openrouterModelFeedback: createAutoDismissTimer(),
+    sandbaseModelFeedback: createAutoDismissTimer(),
   };
 
-  let openrouterCatalogReqId = 0;
-  let openrouterKeyReqId = 0;
+  let sandbaseCatalogReqId = 0;
+  let sandbaseKeyReqId = 0;
 
   function makeFeedbackSetter(
     timer: ReturnType<typeof createAutoDismissTimer>,
@@ -178,21 +178,21 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
       state.ollamaKeyFeedback = v;
     },
   );
-  const setOpenRouterKeyFeedback = makeFeedbackSetter(
-    openrouterKeyFeedbackTimer,
-    () => state.openrouterKeyFeedback ?? null,
+  const setSandBaseKeyFeedback = makeFeedbackSetter(
+    sandbaseKeyFeedbackTimer,
+    () => state.sandbaseKeyFeedback ?? null,
     (v) => {
-      state.openrouterKeyFeedback = v;
+      state.sandbaseKeyFeedback = v;
     },
   );
 
-  function setOpenRouterCatalogNote(note: string | null, autoDismissMs?: number): void {
-    openrouterCatalogNoteTimer.cancel();
-    state.openrouterCatalogNote = note;
+  function setSandBaseCatalogNote(note: string | null, autoDismissMs?: number): void {
+    sandbaseCatalogNoteTimer.cancel();
+    state.sandbaseCatalogNote = note;
     if (note !== null && autoDismissMs && autoDismissMs > 0) {
-      openrouterCatalogNoteTimer.schedule(autoDismissMs, () => {
-        if (state.openrouterCatalogNote === note) {
-          state.openrouterCatalogNote = null;
+      sandbaseCatalogNoteTimer.schedule(autoDismissMs, () => {
+        if (state.sandbaseCatalogNote === note) {
+          state.sandbaseCatalogNote = null;
           deps.updateSettingsViews();
         }
       });
@@ -261,62 +261,62 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
     deps.scheduleNextPoll();
   }
 
-  async function loadOpenRouterCatalog(forceRefresh: boolean): Promise<void> {
+  async function loadSandBaseCatalog(forceRefresh: boolean): Promise<void> {
     if (!state.connected || state.standalone || deps.isDestroyed()) return;
     if (state.sidecarStatus === "session_expired") return;
-    openrouterCatalogReqId += 1;
-    const reqId = openrouterCatalogReqId;
-    state.openrouterCatalogLoading = true;
+    sandbaseCatalogReqId += 1;
+    const reqId = sandbaseCatalogReqId;
+    state.sandbaseCatalogLoading = true;
     if (forceRefresh) {
-      state.openrouterCatalogError = null;
+      state.sandbaseCatalogError = null;
     }
     deps.updateSettingsViews();
 
-    const args: SidecarToolArgsMap["get_openrouter_models"] = forceRefresh
+    const args: SidecarToolArgsMap["get_sandbase_models"] = forceRefresh
       ? { scope: "all", force_refresh: true }
       : { scope: "all" };
     const outcome = await deps.callTool(
-      "get_openrouter_models",
+      "get_sandbase_models",
       args,
-      parseGetOpenRouterModelsResult,
+      parseGetSandBaseModelsResult,
     );
-    if (deps.isDestroyed() || reqId !== openrouterCatalogReqId) return;
-    state.openrouterCatalogLoading = false;
+    if (deps.isDestroyed() || reqId !== sandbaseCatalogReqId) return;
+    state.sandbaseCatalogLoading = false;
 
     if (outcome.ok) {
-      state.openrouterCatalog = outcome.data.models;
-      state.openrouterCatalogTotalCount = outcome.data.total_count;
-      state.openrouterCatalogCodingReadyCount = outcome.data.coding_ready_count;
-      state.openrouterZdrFetched = outcome.data.zdr_fetched;
-      state.openrouterZdrError = outcome.data.zdr_error;
-      state.openrouterCatalogError = null;
-      setLiveOpenRouterModelPrices(outcome.data.models);
+      state.sandbaseCatalog = outcome.data.models;
+      state.sandbaseCatalogTotalCount = outcome.data.total_count;
+      state.sandbaseCatalogCodingReadyCount = outcome.data.coding_ready_count;
+      state.sandbaseZdrFetched = outcome.data.zdr_fetched;
+      state.sandbaseZdrError = outcome.data.zdr_error;
+      state.sandbaseCatalogError = null;
+      setLiveSandBaseModelPrices(outcome.data.models);
       if (forceRefresh) {
-        setOpenRouterCatalogNote(
+        setSandBaseCatalogNote(
           `Synced ${outcome.data.total_count} models (${outcome.data.coding_ready_count} coding-ready)`,
           FEEDBACK_AUTO_DISMISS_MS,
         );
       }
       deps.renderActiveTab();
     } else {
-      state.openrouterCatalogError = outcome.error;
+      state.sandbaseCatalogError = outcome.error;
       deps.updateSettingsViews();
     }
   }
 
-  async function loadOpenRouterKeyStatus(forceRefresh: boolean): Promise<void> {
+  async function loadSandBaseKeyStatus(forceRefresh: boolean): Promise<void> {
     if (!state.connected || state.standalone || deps.isDestroyed()) return;
     if (state.sidecarStatus === "session_expired") return;
-    openrouterKeyReqId += 1;
-    const reqId = openrouterKeyReqId;
+    sandbaseKeyReqId += 1;
+    const reqId = sandbaseKeyReqId;
 
-    const args: SidecarToolArgsMap["get_openrouter_key"] = forceRefresh
+    const args: SidecarToolArgsMap["get_sandbase_key"] = forceRefresh
       ? { force_refresh: true }
       : {};
-    const outcome = await deps.callTool("get_openrouter_key", args, parseGetOpenRouterKeyResult);
-    if (deps.isDestroyed() || reqId !== openrouterKeyReqId) return;
+    const outcome = await deps.callTool("get_sandbase_key", args, parseGetSandBaseKeyResult);
+    if (deps.isDestroyed() || reqId !== sandbaseKeyReqId) return;
 
-    const stillConfigured = state.snapshot?.config.providers.openrouter.api_key_configured === true;
+    const stillConfigured = state.snapshot?.config.providers.sandbase.api_key_configured === true;
     if (!stillConfigured || !state.snapshot) {
       deps.updateSettingsViews();
       return;
@@ -324,13 +324,13 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
 
     if (outcome.ok) {
       if (!outcome.data.configured) {
-        state.snapshot = { ...state.snapshot, openrouter_key_status: null };
+        state.snapshot = { ...state.snapshot, sandbase_key_status: null };
       } else {
         const nextStatus = outcome.data.key_status;
         const nextErr = outcome.data.last_error ?? nextStatus?.last_error ?? null;
         state.snapshot = {
           ...state.snapshot,
-          openrouter_key_status: nextStatus
+          sandbase_key_status: nextStatus
             ? { ...nextStatus, last_error: nextErr }
             : nextErr
               ? {
@@ -358,11 +358,11 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
               : null,
         };
       }
-    } else if (state.snapshot.openrouter_key_status) {
+    } else if (state.snapshot.sandbase_key_status) {
       state.snapshot = {
         ...state.snapshot,
-        openrouter_key_status: {
-          ...state.snapshot.openrouter_key_status,
+        sandbase_key_status: {
+          ...state.snapshot.sandbase_key_status,
           last_error: outcome.error,
         },
       };
@@ -382,9 +382,9 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
       }
 
       const trimmed = draft.trim();
-      const wasAlreadyOpenRouterConfigured =
-        desc.id === "openrouter" &&
-        state.snapshot?.config.providers.openrouter.api_key_configured === true;
+      const wasAlreadySandBaseConfigured =
+        desc.id === "sandbase" &&
+        state.snapshot?.config.providers.sandbase.api_key_configured === true;
       state.snapshotEpoch += 1;
       desc.setSaving(true);
       desc.setFeedback(null);
@@ -399,8 +399,8 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
 
       if (outcome.ok) {
         state.snapshotEpoch += 1;
-        if (desc.id === "openrouter") {
-          openrouterKeyReqId += 1;
+        if (desc.id === "sandbase") {
+          sandbaseKeyReqId += 1;
         }
         desc.setDraft("");
         desc.setEditOpen(false);
@@ -414,12 +414,12 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
         );
         deps.applySnapshot(outcome.data);
         if (
-          wasAlreadyOpenRouterConfigured &&
-          outcome.data.config.providers.openrouter.api_key_configured
+          wasAlreadySandBaseConfigured &&
+          outcome.data.config.providers.sandbase.api_key_configured
         ) {
-          void loadOpenRouterKeyStatus(true);
-          if (state.openrouterCatalog === null) {
-            void loadOpenRouterCatalog(false);
+          void loadSandBaseKeyStatus(true);
+          if (state.sandbaseCatalog === null) {
+            void loadSandBaseCatalog(false);
           }
         }
       } else {
@@ -434,10 +434,10 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
       desc.setClearing(true);
       if (desc.id === "ollama" && state.snapshot?.ollama_balance) {
         state.snapshot = { ...state.snapshot, ollama_balance: null };
-      } else if (desc.id === "openrouter") {
-        openrouterKeyReqId += 1;
-        if (state.snapshot?.openrouter_key_status) {
-          state.snapshot = { ...state.snapshot, openrouter_key_status: null };
+      } else if (desc.id === "sandbase") {
+        sandbaseKeyReqId += 1;
+        if (state.snapshot?.sandbase_key_status) {
+          state.snapshot = { ...state.snapshot, sandbase_key_status: null };
         }
       }
       desc.setFeedback(null);
@@ -500,15 +500,15 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
       if (desc.id === "ollama" && outcome.ok) {
         await refreshSnapshotAfterTest(startEpoch);
       } else if (
-        desc.id === "openrouter" &&
+        desc.id === "sandbase" &&
         outcome.ok &&
         state.sidecarStatus !== "session_expired" &&
-        state.snapshot?.config.providers.openrouter.api_key_configured === true &&
+        state.snapshot?.config.providers.sandbase.api_key_configured === true &&
         shouldApplyRefresh(startEpoch, state.snapshotEpoch, isWriteInFlight(state))
       ) {
-        void loadOpenRouterKeyStatus(true);
-        if (state.openrouterCatalog === null) {
-          void loadOpenRouterCatalog(false);
+        void loadSandBaseKeyStatus(true);
+        if (state.sandbaseCatalog === null) {
+          void loadSandBaseCatalog(false);
         }
       }
     }
@@ -680,67 +680,67 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
     normalizeModelId: normalizeOllamaConfigModelId,
   });
 
-  const openrouterBase = makeKeyProviderActions({
-    id: "openrouter",
-    getDraft: () => state.openrouterApiKeyDraft ?? "",
+  const sandbaseBase = makeKeyProviderActions({
+    id: "sandbase",
+    getDraft: () => state.sandbaseApiKeyDraft ?? "",
     setDraft: (v) => {
-      state.openrouterApiKeyDraft = v;
+      state.sandbaseApiKeyDraft = v;
     },
     setEditOpen: (v) => {
-      state.openrouterKeyEditOpen = v;
+      state.sandbaseKeyEditOpen = v;
     },
-    getClearConfirmOpen: () => state.openrouterClearConfirmOpen === true,
+    getClearConfirmOpen: () => state.sandbaseClearConfirmOpen === true,
     setClearConfirmOpen: (v) => {
-      state.openrouterClearConfirmOpen = v;
+      state.sandbaseClearConfirmOpen = v;
     },
     setSaving: (v) => {
-      state.openrouterSaving = v;
+      state.sandbaseSaving = v;
     },
-    getTesting: () => state.openrouterTesting === true,
+    getTesting: () => state.sandbaseTesting === true,
     setTesting: (v) => {
-      state.openrouterTesting = v;
+      state.sandbaseTesting = v;
     },
     setClearing: (v) => {
-      state.openrouterClearing = v;
+      state.sandbaseClearing = v;
     },
-    getFeedback: () => state.openrouterKeyFeedback ?? null,
-    setFeedback: setOpenRouterKeyFeedback,
-    modelFeedbackField: "openrouterModelFeedback",
-    defaultModels: DEFAULT_ENABLED_OPENROUTER_MODELS,
-    catalog: CURATED_OPENROUTER_MODEL_CATALOG,
-    restoreLabel: "OpenRouter models",
-    normalizeModelId: normalizeOpenRouterConfigModelId,
+    getFeedback: () => state.sandbaseKeyFeedback ?? null,
+    setFeedback: setSandBaseKeyFeedback,
+    modelFeedbackField: "sandbaseModelFeedback",
+    defaultModels: DEFAULT_ENABLED_SANDBASE_MODELS,
+    catalog: CURATED_SANDBASE_MODEL_CATALOG,
+    restoreLabel: "SandBase models",
+    normalizeModelId: normalizeSandBaseConfigModelId,
   });
 
-  async function toggleOpenRouterZdr(enabled: boolean): Promise<void> {
+  async function toggleSandBaseZdr(enabled: boolean): Promise<void> {
     if (!state.connected || state.standalone || isWriteInFlight(state)) return;
     state.snapshotEpoch += 1;
-    state.openrouterZdrSaving = true;
+    state.sandbaseZdrSaving = true;
     deps.updateSettingsViews();
 
     const args: SaveSettingsArgs = {
-      providers: { openrouter: { zdr_only: enabled } },
+      providers: { sandbase: { zdr_only: enabled } },
     };
     const outcome = await deps.callTool("save_settings", args, parseSettingsSnapshot);
-    state.openrouterZdrSaving = false;
+    state.sandbaseZdrSaving = false;
     if (deps.isDestroyed()) return;
 
     if (outcome.ok) {
       state.snapshotEpoch += 1;
       deps.applySnapshot(outcome.data);
     } else {
-      setModelFeedback("openrouterModelFeedback", { tone: "err", text: outcome.error });
+      setModelFeedback("sandbaseModelFeedback", { tone: "err", text: outcome.error });
       deps.renderAll();
     }
   }
 
-  const openrouter: OpenRouterSettingsActions = {
-    ...openrouterBase,
+  const sandbase: SandBaseSettingsActions = {
+    ...sandbaseBase,
     onToggleZdr: (enabled) => {
-      void toggleOpenRouterZdr(enabled);
+      void toggleSandBaseZdr(enabled);
     },
     onRefreshCatalog: () => {
-      void loadOpenRouterCatalog(true);
+      void loadSandBaseCatalog(true);
     },
   };
 
@@ -1049,10 +1049,10 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
     gemini,
     ollama,
     ollamaLocal: ollamaLocalCtrl,
-    openrouter,
+    sandbase,
     codex,
-    loadOpenRouterKeyStatus,
-    loadOpenRouterCatalog,
+    loadSandBaseKeyStatus,
+    loadSandBaseCatalog,
     loadOllamaLocalModels: ollamaLocalCtrl.loadModels,
     openExternalUrl,
     setCodexFeedback,
@@ -1060,8 +1060,8 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
       keyFeedbackTimer.cancel();
       codexFeedbackTimer.cancel();
       ollamaKeyFeedbackTimer.cancel();
-      openrouterKeyFeedbackTimer.cancel();
-      openrouterCatalogNoteTimer.cancel();
+      sandbaseKeyFeedbackTimer.cancel();
+      sandbaseCatalogNoteTimer.cancel();
       ollamaLocalCtrl.clearTimers();
       for (const timer of Object.values(modelFeedbackTimers)) {
         timer.cancel();

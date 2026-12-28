@@ -10,7 +10,7 @@ pub mod http_client;
 pub mod ls_client;
 pub mod ollama;
 pub mod opencode_go;
-pub mod openrouter;
+pub mod sandbase;
 pub mod probe_client;
 pub mod responses;
 pub mod tool_args;
@@ -118,16 +118,16 @@ pub use opencode_go::{
     OpenCodeGoProvider, OpenCodeGoUsage, OpenCodeGoUsageCache, OpenCodeGoUsageSnapshot,
     OpenCodeGoUsageWindow, enable_opencode_go_catalog_refresh, opencode_go_models_list,
 };
-pub use openrouter::{
-    CodingFilterReason, DEFAULT_OPENROUTER_CATALOG_TTL, DEFAULT_OPENROUTER_METADATA_TIMEOUT,
-    MAX_OPENROUTER_KEY_BODY_BYTES, MAX_OPENROUTER_MODELS_BODY_BYTES, MAX_OPENROUTER_ZDR_BODY_BYTES,
-    OPENROUTER_HTTP_REFERER, OPENROUTER_X_TITLE, OpenRouterCatalogCache,
-    OpenRouterCatalogPriceObserver, OpenRouterCatalogSnapshot, OpenRouterDialect,
-    OpenRouterKeyInfo, OpenRouterModelInfo, OpenRouterModelPricing, OpenRouterProvider,
-    OpenRouterZdrStatus, classify_coding_fitness, curated_openrouter_models_list,
-    fetch_openrouter_key_info, filter_openrouter_models, has_colon_modifier,
-    parse_non_negative_usd_rate, parse_openrouter_key_info, parse_openrouter_models_response,
-    parse_openrouter_zdr_endpoints_response,
+pub use sandbase::{
+    CodingFilterReason, DEFAULT_SANDBASE_CATALOG_TTL, DEFAULT_SANDBASE_METADATA_TIMEOUT,
+    MAX_SANDBASE_KEY_BODY_BYTES, MAX_SANDBASE_MODELS_BODY_BYTES, MAX_SANDBASE_ZDR_BODY_BYTES,
+    SANDBASE_HTTP_REFERER, SANDBASE_X_TITLE, SandBaseCatalogCache,
+    SandBaseCatalogPriceObserver, SandBaseCatalogSnapshot, SandBaseDialect,
+    SandBaseKeyInfo, SandBaseModelInfo, SandBaseModelPricing, SandBaseProvider,
+    SandBaseZdrStatus, classify_coding_fitness, curated_sandbase_models_list,
+    fetch_sandbase_key_info, filter_sandbase_models, has_colon_modifier,
+    parse_non_negative_usd_rate, parse_sandbase_key_info, parse_sandbase_models_response,
+    parse_sandbase_zdr_endpoints_response,
 };
 pub use probe_client::{
     DEFAULT_PROBE_TIMEOUT, HealthEvaluation, LoopbackProxyClient, MAX_PROBE_BODY_BYTES, ProbeError,

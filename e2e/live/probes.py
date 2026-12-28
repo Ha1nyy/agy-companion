@@ -118,12 +118,12 @@ def _extract_parts_text_and_tools(obj: dict[str, Any]) -> tuple[list[dict[str, A
     return all_parts, "".join(texts), tools
 
 
-def _pick_openrouter_models(
+def _pick_sandbase_models(
     or_models: list[dict[str, Any]],
     *,
     allow_free_only: bool,
 ) -> tuple[str, str]:
-    """Select dynamic (paid_coding_or_free, free_coding) OpenRouter model IDs."""
+    """Select dynamic (paid_coding_or_free, free_coding) SandBase model IDs."""
     paid_candidates: list[tuple[float, str]] = []
     free_candidates: list[str] = []
 
@@ -209,8 +209,8 @@ def select_provider_targets(
     allow_free_only: bool = False,
 ) -> list[ProbeTarget]:
     """Build minimal equivalence-class probe targets for lean or standard tier."""
-    or_paid, or_free = _pick_openrouter_models(
-        catalogs.get("openrouter_models", []),
+    or_paid, or_free = _pick_sandbase_models(
+        catalogs.get("sandbase_models", []),
         allow_free_only=allow_free_only,
     )
     ocgo = _pick_opencode_go_models(catalogs.get("opencode_go_models", []))
@@ -340,12 +340,12 @@ def select_provider_targets(
                 ]
             )
 
-    if "openrouter" in configured_providers:
+    if "sandbase" in configured_providers:
         all_targets.append(
             ProbeTarget(
                 case_id="OR-1",
-                provider="openrouter",
-                adapter="ChatCompletionAdapter<OpenRouterDialect>",
+                provider="sandbase",
+                adapter="ChatCompletionAdapter<SandBaseDialect>",
                 slug=_or_to_slug(or_paid),
                 effort=None,
                 mode="tool_roundtrip",
@@ -356,8 +356,8 @@ def select_provider_targets(
             all_targets.append(
                 ProbeTarget(
                     case_id="OR-3",
-                    provider="openrouter",
-                    adapter="ChatCompletionAdapter<OpenRouterDialect>",
+                    provider="sandbase",
+                    adapter="ChatCompletionAdapter<SandBaseDialect>",
                     slug=_or_to_slug(or_free, "off"),
                     effort="off",
                     mode="sse",
@@ -368,9 +368,9 @@ def select_provider_targets(
             all_targets.append(
                 ProbeTarget(
                     case_id="OR-2",
-                    provider="openrouter",
-                    adapter="ChatCompletionAdapter<OpenRouterDialect>",
-                    slug="or--anthropic~sclaude-sonnet-5.5~elow",
+                    provider="sandbase",
+                    adapter="ChatCompletionAdapter<SandBaseDialect>",
+                    slug="sb--anthropic~sclaude-sonnet-5.5~elow",
                     effort="low",
                     mode="tool_roundtrip",
                     max_tokens=256,
@@ -438,7 +438,7 @@ def run_p0_preflight(sandbox: LiveSandbox) -> tuple[dict[str, Any], list[str], l
     errors: list[str] = []
     warnings: list[str] = []
     catalogs: dict[str, Any] = {
-        "openrouter_models": [],
+        "sandbase_models": [],
         "opencode_go_models": [],
         "v1beta_models": [],
     }
@@ -483,18 +483,18 @@ def run_p0_preflight(sandbox: LiveSandbox) -> tuple[dict[str, Any], list[str], l
                 if f"models/{model_id}" not in v1b_names:
                     errors.append(f"CATALOG_DRIFT_DEFAULT: {prov} default {model_id!r} missing from /v1beta/models")
 
-    if "openrouter" in sandbox.configured_providers:
+    if "sandbase" in sandbox.configured_providers:
         st_or, _, raw_or = _http_req(
-            f"{sandbox.ui_base_url}/_api/get_openrouter_models",
+            f"{sandbox.ui_base_url}/_api/get_sandbase_models",
             method="POST",
             headers=ui_headers,
             body={},
             timeout=25.0,
         )
         if st_or != 200:
-            errors.append(f"P0 /_api/get_openrouter_models failed with HTTP {st_or}")
+            errors.append(f"P0 /_api/get_sandbase_models failed with HTTP {st_or}")
         else:
-            catalogs["openrouter_models"] = json.loads(raw_or).get("models", [])
+            catalogs["sandbase_models"] = json.loads(raw_or).get("models", [])
 
     if "opencode-go" in sandbox.configured_providers:
         st_og, _, raw_og = _http_req(
@@ -798,10 +798,10 @@ def run_p5_security_and_debug_exclusion(sandbox: LiveSandbox) -> list[dict[str, 
     """Check live error sanitization (canary reflection) and dev-debug release exclusion."""
     extra_cases: list[dict[str, Any]] = []
 
-    if "openrouter" in sandbox.configured_providers:
+    if "sandbase" in sandbox.configured_providers:
         t0 = time.monotonic()
         st, _, raw = _http_req(
-            f"{sandbox.proxy_base_url}/v1beta/models/or--nonexistent~smodel-id:generateContent",
+            f"{sandbox.proxy_base_url}/v1beta/models/sb--nonexistent~smodel-id:generateContent",
             method="POST",
             headers={"Content-Type": "application/json"},
             body={"contents": [{"role": "user", "parts": [{"text": CANARY_TEXT}]}]},
@@ -811,9 +811,9 @@ def run_p5_security_and_debug_exclusion(sandbox: LiveSandbox) -> list[dict[str, 
         extra_cases.append(
             {
                 "case_id": "P5-ERROR-SANITIZE",
-                "provider": "openrouter",
+                "provider": "sandbase",
                 "adapter": "ProxyErrorBoundary",
-                "model": "or--nonexistent",
+                "model": "sb--nonexistent",
                 "effort": None,
                 "status": "PASS" if ok else "FAIL",
                 "http_status": st,

@@ -7,7 +7,7 @@ import {
 } from "./codex_limits.ts";
 import { el } from "./dom.ts";
 import { buildOpenCodeGoLimitTiles } from "./opencode_go.ts";
-import { buildOpenRouterMonitorTiles } from "./openrouter_limits.ts";
+import { buildSandBaseMonitorTiles } from "./sandbase_limits.ts";
 import type { AppState } from "./types.ts";
 
 function isIsoElapsed(raw: string | null | undefined, nowMs: number): boolean {
@@ -74,17 +74,17 @@ export function monitorLimitsSignature(state: AppState, nowMs = Date.now()): unk
       ]
     : null;
 
-  const openrouterEnabled =
-    snap?.config.providers.openrouter.api_key_configured === true &&
-    snap.config.providers.openrouter.enabled_models.length > 0;
-  const openrouterStatus = openrouterEnabled
-    ? (snap?.openrouter_key_status ?? null)
+  const sandbaseEnabled =
+    snap?.config.providers.sandbase.api_key_configured === true &&
+    snap.config.providers.sandbase.enabled_models.length > 0;
+  const sandbaseStatus = sandbaseEnabled
+    ? (snap?.sandbase_key_status ?? null)
     : null;
-  const openrouterError = openrouterEnabled
-    ? ((openrouterStatus?.last_error ?? "").trim() || null)
+  const sandbaseError = sandbaseEnabled
+    ? ((sandbaseStatus?.last_error ?? "").trim() || null)
     : null;
-  const openrouterSig = openrouterStatus
-    ? { ...openrouterStatus, next_allowed_poll_at_ms: 0 }
+  const sandbaseSig = sandbaseStatus
+    ? { ...sandbaseStatus, next_allowed_poll_at_ms: 0 }
     : null;
 
   // Exclude volatile poll timestamps (last_attempt_at_ms, next_allowed_poll_at_ms) so
@@ -105,9 +105,9 @@ export function monitorLimitsSignature(state: AppState, nowMs = Date.now()): unk
     ollamaError,
     ollamaRefreshing,
     ollamaResets,
-    openrouterEnabled,
-    openrouterSig,
-    openrouterError,
+    sandbaseEnabled,
+    sandbaseSig,
+    sandbaseError,
     localDayKey(now),
   ];
 }
@@ -202,16 +202,16 @@ export function buildMonitorLimitsCard(
   }
 
   if (
-    snap?.config.providers.openrouter.api_key_configured === true &&
-    snap.config.providers.openrouter.enabled_models.length > 0
+    snap?.config.providers.sandbase.api_key_configured === true &&
+    snap.config.providers.sandbase.enabled_models.length > 0
   ) {
-    const openrouterStatus = snap.openrouter_key_status ?? null;
-    const openrouterError = (openrouterStatus?.last_error ?? "").trim() || null;
-    const pills = openrouterStatus
-      ? buildOpenRouterMonitorTiles(openrouterStatus, openrouterError, now.getTime())
+    const sandbaseStatus = snap.sandbase_key_status ?? null;
+    const sandbaseError = (sandbaseStatus?.last_error ?? "").trim() || null;
+    const pills = sandbaseStatus
+      ? buildSandBaseMonitorTiles(sandbaseStatus, sandbaseError, now.getTime())
       : [];
-    const note = pills.length > 0 ? null : (openrouterError ?? "Unavailable");
-    rows.push(buildLimitRowStrip("OpenRouter", true, pills, note));
+    const note = pills.length > 0 ? null : (sandbaseError ?? "Unavailable");
+    rows.push(buildLimitRowStrip("SandBase", true, pills, note));
   }
 
   const ocgoSnap = snap?.opencode_go_usage ?? null;

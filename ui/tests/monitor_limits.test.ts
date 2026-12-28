@@ -39,8 +39,8 @@ function baseSnapshot(overrides?: Partial<SettingsSnapshot>): SettingsSnapshot {
         gemini: { ...base.config.providers.gemini, api_key_configured: false, enabled_models: [] },
         codex: { ...base.config.providers.codex, authenticated: false, enabled_models: [] },
         ollama: { ...base.config.providers.ollama, api_key_configured: false, enabled_models: [] },
-        openrouter: {
-          ...base.config.providers.openrouter,
+        sandbase: {
+          ...base.config.providers.sandbase,
           api_key_configured: false,
           enabled_models: [],
         },
@@ -81,14 +81,14 @@ describe("Monitor Usage limits card", () => {
               api_key_configured: true,
               enabled_models: [],
             },
-            openrouter: {
-              ...base.config.providers.openrouter,
+            sandbase: {
+              ...base.config.providers.sandbase,
               api_key_configured: true,
               enabled_models: [],
             },
           },
         },
-        openrouter_key_status: {
+        sandbase_key_status: {
           label: null,
           limit_usd: 10,
           limit_remaining_usd: 8,
@@ -133,7 +133,7 @@ describe("Monitor Usage limits card", () => {
     assert.equal(buildMonitorLimitsCard(suppressedState, FIXED_NOW), null);
 
     // Enabled models without quota payloads: header-driven Codex stays hidden, while
-    // poll-backed Ollama and OpenRouter keep their rows visible as "Unavailable".
+    // poll-backed Ollama and SandBase keep their rows visible as "Unavailable".
     const emptyQuotaState = makeLimitsState({
       snapshot: baseSnapshot({
         config: {
@@ -150,8 +150,8 @@ describe("Monitor Usage limits card", () => {
               api_key_configured: true,
               enabled_models: ["kimi-k3.1-pro"],
             },
-            openrouter: {
-              ...base.config.providers.openrouter,
+            sandbase: {
+              ...base.config.providers.sandbase,
               api_key_configured: true,
               enabled_models: ["anthropic/claude-sonnet-4"],
             },
@@ -165,11 +165,11 @@ describe("Monitor Usage limits card", () => {
     assert.equal(emptyRows.length, 2);
     assert.equal(emptyRows[0].querySelector(".monitor-limit-label")?.textContent, "Ollama");
     assert.equal(emptyRows[0].querySelector(".monitor-limit-note")?.textContent, "Unavailable");
-    assert.equal(emptyRows[1].querySelector(".monitor-limit-label")?.textContent, "OpenRouter");
+    assert.equal(emptyRows[1].querySelector(".monitor-limit-label")?.textContent, "SandBase");
     assert.equal(emptyRows[1].querySelector(".monitor-limit-note")?.textContent, "Unavailable");
   });
 
-  it("renders uncapped OpenRouter spend cells (1d, 7d, 30d) when limit_usd is null", () => {
+  it("renders uncapped SandBase spend cells (1d, 7d, 30d) when limit_usd is null", () => {
     const base = baseSnapshot();
     const state = makeLimitsState({
       snapshot: baseSnapshot({
@@ -177,14 +177,14 @@ describe("Monitor Usage limits card", () => {
           ...base.config,
           providers: {
             ...base.config.providers,
-            openrouter: {
-              ...base.config.providers.openrouter,
+            sandbase: {
+              ...base.config.providers.sandbase,
               api_key_configured: true,
               enabled_models: ["anthropic/claude-sonnet-4"],
             },
           },
         },
-        openrouter_key_status: {
+        sandbase_key_status: {
           label: null,
           limit_usd: null,
           limit_remaining_usd: null,
@@ -243,14 +243,14 @@ describe("Monitor Usage limits card", () => {
               api_key_configured: true,
               enabled_models: ["kimi-k3.1-pro"],
             },
-            openrouter: {
-              ...base.config.providers.openrouter,
+            sandbase: {
+              ...base.config.providers.sandbase,
               api_key_configured: true,
               enabled_models: ["anthropic/claude-sonnet-4"],
             },
           },
         },
-        openrouter_key_status: {
+        sandbase_key_status: {
           label: null,
           limit_usd: 10,
           limit_remaining_usd: 8,
@@ -332,7 +332,7 @@ describe("Monitor Usage limits card", () => {
     assert.ok(cardEl.classList.contains("monitor-limits-card"));
     assert.equal(cardEl.querySelector(".sec-h .sec-t")?.textContent, "Usage limits");
 
-    // Exact Settings order at top level: Antigravity group -> Codex -> Ollama -> OpenRouter -> OpenCode Go
+    // Exact Settings order at top level: Antigravity group -> Codex -> Ollama -> SandBase -> OpenCode Go
     const list = cardEl.querySelector(".monitor-limits-list")!;
     assert.equal(list.children.length, 5);
     assert.ok(list.children[0].classList.contains("monitor-limit-group"));
@@ -352,7 +352,7 @@ describe("Monitor Usage limits card", () => {
       [list.children[1], list.children[2], list.children[3], list.children[4]].map(
         (r) => r.querySelector(".monitor-limit-label.is-provider")?.textContent,
       ),
-      ["Codex", "Ollama", "OpenRouter", "OpenCode Go"],
+      ["Codex", "Ollama", "SandBase", "OpenCode Go"],
     );
 
     // Zero legacy .codex-limit / .is-compact / .quota-bottom DOM in compact monitor card
@@ -395,7 +395,7 @@ describe("Monitor Usage limits card", () => {
     assert.equal(ollamaCells[1].getAttribute("aria-label"), "Purchased credits balance");
     assert.equal(ollamaCells[1].getAttribute("tabindex"), "0");
 
-    // OpenRouter capped row: 1d ($0.50) + Cap (80% with .mlim-track)
+    // SandBase capped row: 1d ($0.50) + Cap (80% with .mlim-track)
     const orCells = list.children[3].querySelectorAll(".monitor-limit-cell");
     assert.equal(orCells.length, 2);
     assert.equal(orCells[0].querySelector(".mlim-label")?.textContent, "1d");
@@ -997,7 +997,7 @@ describe("Monitor Usage limits card", () => {
     );
   });
 
-  it("renders OpenRouter stale tiles with .is-stale (distinct from .is-disabled) and popover detail", () => {
+  it("renders SandBase stale tiles with .is-stale (distinct from .is-disabled) and popover detail", () => {
     const base = baseSnapshot();
     const state = makeLimitsState({
       snapshot: baseSnapshot({
@@ -1005,14 +1005,14 @@ describe("Monitor Usage limits card", () => {
           ...base.config,
           providers: {
             ...base.config.providers,
-            openrouter: {
-              ...base.config.providers.openrouter,
+            sandbase: {
+              ...base.config.providers.sandbase,
               api_key_configured: true,
               enabled_models: ["anthropic/claude-sonnet-4"],
             },
           },
         },
-        openrouter_key_status: {
+        sandbase_key_status: {
           label: null,
           limit_usd: 20,
           limit_remaining_usd: 15,
@@ -1054,8 +1054,8 @@ describe("Monitor Usage limits card", () => {
     const tickState = makeLimitsState({
       snapshot: baseSnapshot({
         ...state.snapshot!,
-        openrouter_key_status: {
-          ...state.snapshot!.openrouter_key_status!,
+        sandbase_key_status: {
+          ...state.snapshot!.sandbase_key_status!,
           next_allowed_poll_at_ms: FIXED_NOW_MS + 120_000,
         },
       }),

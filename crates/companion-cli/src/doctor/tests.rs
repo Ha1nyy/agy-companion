@@ -1624,19 +1624,19 @@ async fn doctor_checks_ollama_auth_valid_multi_provider_corrupt_oversized_and_un
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn doctor_checks_openrouter_auth_absent_valid_multi_provider_corrupt_and_unix_guards() {
+async fn doctor_checks_sandbase_auth_absent_valid_multi_provider_corrupt_and_unix_guards() {
     use super::current_utc_epoch_ms;
     use companion_core::{
         AUTH_SCHEMA_VERSION, CodexAuthMode, CodexCredentials, GeminiCredentials,
-        OPENROUTER_AUTH_FILENAME, OllamaCredentials, OpenRouterCredentials, SecretString,
+        SANDBASE_AUTH_FILENAME, OllamaCredentials, SandBaseCredentials, SecretString,
     };
 
     let (port, handle) = spawn_mock_health_router(healthy_router()).await;
     let temp = TempDir::new().expect("tempdir");
 
-    // 1. Absent auth/openrouter.json -> Pass ("OpenRouter credentials file not present"),
-    //    and OpenRouter is not mentioned in provider_auth warning/pass.
-    let absent_cfg = temp.path().join("openrouter_absent").join("config.json");
+    // 1. Absent auth/sandbase.json -> Pass ("SandBase credentials file not present"),
+    //    and SandBase is not mentioned in provider_auth warning/pass.
+    let absent_cfg = temp.path().join("sandbase_absent").join("config.json");
     Config::default().save_secure(&absent_cfg).unwrap();
     let rep_absent = run_doctor(
         DoctorOptions {
@@ -1652,24 +1652,24 @@ async fn doctor_checks_openrouter_auth_absent_valid_multi_provider_corrupt_and_u
     let or_absent = rep_absent
         .checks
         .iter()
-        .find(|c| c.name == "auth_openrouter")
-        .expect("auth_openrouter check");
+        .find(|c| c.name == "auth_sandbase")
+        .expect("auth_sandbase check");
     assert_eq!(or_absent.status, CheckStatus::Pass);
-    assert_eq!(or_absent.message, "OpenRouter credentials file not present");
+    assert_eq!(or_absent.message, "SandBase credentials file not present");
     let pa_absent = rep_absent
         .checks
         .iter()
         .find(|c| c.name == "provider_auth")
         .expect("provider_auth check");
-    assert!(!pa_absent.message.contains("OpenRouter"));
+    assert!(!pa_absent.message.contains("SandBase"));
 
-    // 2. OpenRouter-only valid auth -> ok == true, auth_openrouter == Pass, provider_auth == Pass,
+    // 2. SandBase-only valid auth -> ok == true, auth_sandbase == Pass, provider_auth == Pass,
     //    env_gemini_api_key == Info, zero raw key leak.
-    let or_cfg = temp.path().join("openrouter_only").join("config.json");
+    let or_cfg = temp.path().join("sandbase_only").join("config.json");
     Config::default().save_secure(&or_cfg).unwrap();
     let store = FileAuthStore::for_config_path(&or_cfg).unwrap();
     store
-        .save_openrouter(&OpenRouterCredentials::new(SecretString::new(
+        .save_sandbase(&SandBaseCredentials::new(SecretString::new(
             "sk-or-v1-doctor-secret-key-987654",
         )))
         .unwrap();
@@ -1687,8 +1687,8 @@ async fn doctor_checks_openrouter_auth_absent_valid_multi_provider_corrupt_and_u
     let or_check = rep_or
         .checks
         .iter()
-        .find(|c| c.name == "auth_openrouter")
-        .expect("auth_openrouter");
+        .find(|c| c.name == "auth_sandbase")
+        .expect("auth_sandbase");
     assert_eq!(or_check.status, CheckStatus::Pass);
     let pa_or = rep_or
         .checks
@@ -1696,7 +1696,7 @@ async fn doctor_checks_openrouter_auth_absent_valid_multi_provider_corrupt_and_u
         .find(|c| c.name == "provider_auth")
         .expect("provider_auth");
     assert_eq!(pa_or.status, CheckStatus::Pass);
-    assert!(pa_or.message.contains("OpenRouter"));
+    assert!(pa_or.message.contains("SandBase"));
     let env_key = rep_or
         .checks
         .iter()
@@ -1706,14 +1706,14 @@ async fn doctor_checks_openrouter_auth_absent_valid_multi_provider_corrupt_and_u
     assert!(
         env_key
             .message
-            .contains("OpenRouter is configured in auth/openrouter.json")
+            .contains("SandBase is configured in auth/sandbase.json")
     );
     let json = format_doctor_json(&rep_or).unwrap();
     let human = format_doctor_human(&rep_or);
     assert!(!json.contains("sk-or-v1-doctor-secret-key-987654"));
     assert!(!human.contains("sk-or-v1-doctor-secret-key-987654"));
 
-    // 3. All 4 providers (Gemini + Codex + Ollama + OpenRouter) -> provider_auth lists all 4.
+    // 3. All 4 providers (Gemini + Codex + Ollama + SandBase) -> provider_auth lists all 4.
     store
         .save_gemini(&GeminiCredentials::new(
             ApiKey::parse_strict("AIzaSyDocAllFourKey11").unwrap(),
@@ -1760,10 +1760,10 @@ async fn doctor_checks_openrouter_auth_absent_valid_multi_provider_corrupt_and_u
         pa_all.message.contains("Gemini")
             && pa_all.message.contains("OpenAI Codex")
             && pa_all.message.contains("Ollama")
-            && pa_all.message.contains("OpenRouter")
+            && pa_all.message.contains("SandBase")
     );
 
-    // 4. Corrupt and oversized auth/openrouter.json -> ok == false, auth_openrouter == Fail, zero leak.
+    // 4. Corrupt and oversized auth/sandbase.json -> ok == false, auth_sandbase == Fail, zero leak.
     for (case, bytes) in [
         (
             "corrupt",
@@ -1773,12 +1773,12 @@ async fn doctor_checks_openrouter_auth_absent_valid_multi_provider_corrupt_and_u
     ] {
         let cfg = temp
             .path()
-            .join(format!("openrouter_{case}"))
+            .join(format!("sandbase_{case}"))
             .join("config.json");
         Config::default().save_secure(&cfg).unwrap();
         let adir = auth_dir_for_config_path(&cfg).unwrap();
         fs::create_dir_all(&adir).unwrap();
-        let or_file = adir.join(OPENROUTER_AUTH_FILENAME);
+        let or_file = adir.join(SANDBASE_AUTH_FILENAME);
         fs::write(&or_file, bytes).unwrap();
         #[cfg(unix)]
         {
@@ -1800,7 +1800,7 @@ async fn doctor_checks_openrouter_auth_absent_valid_multi_provider_corrupt_and_u
         assert_eq!(
             rep.checks
                 .iter()
-                .find(|c| c.name == "auth_openrouter")
+                .find(|c| c.name == "auth_sandbase")
                 .unwrap()
                 .status,
             CheckStatus::Fail
@@ -1812,21 +1812,21 @@ async fn doctor_checks_openrouter_auth_absent_valid_multi_provider_corrupt_and_u
         );
     }
 
-    // 5. Unix 0644 permissions + symlink + dangling symlink on auth/openrouter.json.
+    // 5. Unix 0644 permissions + symlink + dangling symlink on auth/sandbase.json.
     #[cfg(unix)]
     {
         use std::os::unix::fs::{PermissionsExt, symlink};
 
-        let perm_cfg = temp.path().join("openrouter_0644").join("config.json");
+        let perm_cfg = temp.path().join("sandbase_0644").join("config.json");
         Config::default().save_secure(&perm_cfg).unwrap();
         let perm_store = FileAuthStore::for_config_path(&perm_cfg).unwrap();
         perm_store
-            .save_openrouter(&OpenRouterCredentials::new(SecretString::new(
+            .save_sandbase(&SandBaseCredentials::new(SecretString::new(
                 "sk-or-v1-perm-key-0644",
             )))
             .unwrap();
         fs::set_permissions(
-            perm_store.openrouter_path(),
+            perm_store.sandbase_path(),
             fs::Permissions::from_mode(0o644),
         )
         .unwrap();
@@ -1849,18 +1849,18 @@ async fn doctor_checks_openrouter_auth_absent_valid_multi_provider_corrupt_and_u
         assert_eq!(perm_chk.status, CheckStatus::Fail);
         assert!(perm_chk.message.contains("chmod 600"));
 
-        let victim = temp.path().join("openrouter_victim.json");
-        fs::write(&victim, "keep-openrouter-victim").unwrap();
+        let victim = temp.path().join("sandbase_victim.json");
+        fs::write(&victim, "keep-sandbase-victim").unwrap();
         for (case, target) in [
-            ("sym_openrouter", victim.clone()),
-            ("dangling_openrouter", temp.path().join("does-not-exist")),
+            ("sym_sandbase", victim.clone()),
+            ("dangling_sandbase", temp.path().join("does-not-exist")),
         ] {
             let cfg = temp.path().join(case).join("config.json");
             Config::default().save_secure(&cfg).unwrap();
             let adir = auth_dir_for_config_path(&cfg).unwrap();
             fs::create_dir_all(&adir).unwrap();
             fs::set_permissions(&adir, fs::Permissions::from_mode(0o700)).unwrap();
-            symlink(&target, adir.join(OPENROUTER_AUTH_FILENAME)).unwrap();
+            symlink(&target, adir.join(SANDBASE_AUTH_FILENAME)).unwrap();
             let rep = run_doctor(
                 DoctorOptions {
                     config_override: Some(cfg),
@@ -1883,7 +1883,7 @@ async fn doctor_checks_openrouter_auth_absent_valid_multi_provider_corrupt_and_u
             assert_eq!(
                 rep.checks
                     .iter()
-                    .find(|c| c.name == "auth_openrouter")
+                    .find(|c| c.name == "auth_sandbase")
                     .unwrap()
                     .status,
                 CheckStatus::Fail
@@ -1891,7 +1891,7 @@ async fn doctor_checks_openrouter_auth_absent_valid_multi_provider_corrupt_and_u
         }
         assert_eq!(
             fs::read_to_string(&victim).unwrap(),
-            "keep-openrouter-victim"
+            "keep-sandbase-victim"
         );
     }
 

@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>轻量、纯本地的 Rust 插件，给 Google Antigravity（<code>agy</code>）装上外挂：模型更多、额度更耐造、用量实时可见。</strong><br />
-  直接在 Antigravity 原生模型选择器里接入你已有的 <strong>ChatGPT</strong>（OpenAI Codex）、<strong>Ollama Cloud</strong>、<strong>本地 Ollama</strong>、<strong>OpenRouter</strong>、<strong>OpenCode Go</strong> 和 <strong>Gemini API</strong>，和内置模型混用、随时切换；用 <code>/lead-worker</code> 配合只读 MCP（<code>provider_status</code>）先查额度再派活，把写代码、跑测试分给高性价比 Worker，把主力高阶额度留给关键任务；不管接没接外部账号，上下文占用、Prompt 缓存命中、剩余额度和费用都能实时看清。
+  直接在 Antigravity 原生模型选择器里接入你已有的 <strong>ChatGPT</strong>（OpenAI Codex）、<strong>Ollama Cloud</strong>、<strong>本地 Ollama</strong>、<strong>SandBase</strong>、<strong>OpenCode Go</strong> 和 <strong>Gemini API</strong>，和内置模型混用、随时切换；用 <code>/lead-worker</code> 配合只读 MCP（<code>provider_status</code>）先查额度再派活，把写代码、跑测试分给高性价比 Worker，把主力高阶额度留给关键任务；不管接没接外部账号，上下文占用、Prompt 缓存命中、剩余额度和费用都能实时看清。
 </p>
 
 <p align="center">
@@ -36,7 +36,7 @@
 </p>
 
 <p align="center">
-  <img src="https://gist.githubusercontent.com/Jacksunwei/5e0ef92a5aebfdec922aaa49573536eb/raw/cbd78c3233375ed4df5ef4547b96543a86e3a0dc/demo.webp" width="840" alt="Antigravity Companion v1.0.0 演示动图：10 秒装好插件，依次接入 Gemini API、ChatGPT Codex、Ollama Cloud、本地 Ollama、OpenCode Go 和 OpenRouter（支持 ZDR 开关），在原生模型选择器里直接切换模型，并实时查看上下文占用、剩余额度、缓存命中和费用估算" />
+  <img src="https://gist.githubusercontent.com/Jacksunwei/5e0ef92a5aebfdec922aaa49573536eb/raw/cbd78c3233375ed4df5ef4547b96543a86e3a0dc/demo.webp" width="840" alt="Antigravity Companion v1.0.0 演示动图：10 秒装好插件，依次接入 Gemini API、ChatGPT Codex、Ollama Cloud、本地 Ollama、OpenCode Go 和 SandBase（支持 ZDR 开关），在原生模型选择器里直接切换模型，并实时查看上下文占用、剩余额度、缓存命中和费用估算" />
 </p>
 
 <table>
@@ -128,7 +128,7 @@
 ## 原生规范插件，放心使用
 
 - **符合原生插件规范** — 通过 `agy plugin validate --strict` 严格校验，严格按 Antigravity 官方插件协议接入。
-- **只把外部订阅「接进来」，绝不把 Antigravity「导出去」** — 只负责把你自己的 ChatGPT、Ollama、OpenRouter、OpenCode Go 和 Gemini API 接进 Antigravity 原生选择器，**绝不**把 Google Antigravity 后端转出去给第三方工具当 API 用。
+- **只把外部订阅「接进来」，绝不把 Antigravity「导出去」** — 只负责把你自己的 ChatGPT、Ollama、SandBase、OpenCode Go 和 Gemini API 接进 Antigravity 原生选择器，**绝不**把 Google Antigravity 后端转出去给第三方工具当 API 用。
 - **单向接入设计** — 只把你自己的账号接进来，不把 Antigravity 的模型提供给其他工具。详见 [Antigravity 条款](https://antigravity.google/terms)第 6 条。
 
 ---
@@ -175,7 +175,7 @@ uvx --refresh agy-companion install
 
 1. **重启 Antigravity** — 彻底退出（macOS 按 `Cmd+Q`）再重新打开，让本地插件加载起来（Windows 从开始菜单打开 **Antigravity (Companion)**）。
 2. **打开侧边面板** — 点顶部 **页面菜单 → Plugins → Antigravity Companion**（或在左侧栏进 **Plugins**）。
-3. **按需接入账号** — 一键登录 **ChatGPT**，或者填入 **OpenCode Go**、**Ollama Cloud**、**OpenRouter**、**Gemini API** 的 Key（**本地 Ollama** 直接开开关就行，不用 Key）。Antigravity 内置模型不用配置，装上就会自动出现在 **Monitor** 和 **Usage** 里。
+3. **按需接入账号** — 一键登录 **ChatGPT**，或者填入 **OpenCode Go**、**Ollama Cloud**、**SandBase**、**Gemini API** 的 Key（**本地 Ollama** 直接开开关就行，不用 Key）。Antigravity 内置模型不用配置，装上就会自动出现在 **Monitor** 和 **Usage** 里。
 4. **刷新开用** — 按 `⌘R`（Linux/Windows 按 `Ctrl+R`）刷新模型选择器就能切换任意已开启的模型；想省主模型额度，输入 `/lead-worker` 就能拉起 Worker 会话并行写代码、跑测试。
 
 ---
@@ -188,7 +188,7 @@ uvx --refresh agy-companion install
 | **ChatGPT (OpenAI Codex)** | 一键登录 ChatGPT | `GPT-6.3 Astra`、`GPT-6.2 Sol`、`GPT-6.1 Terra`、`GPT-6 Luna`（`Low`–`XHigh`），实时看 5h / 周额度 |
 | **OpenCode Go** | 填入 API Key | 自动同步订阅模型列表（DeepSeek、GLM、Kimi、Qwen、Claude Haiku 等），支持 Prompt 缓存与 5h / 周 / 月额度 |
 | **Ollama Cloud** | 填入 API Key | 12 款精选模型（默认开 4 款），带思考强度、参考单价与套餐/充值余额 |
-| **OpenRouter** | 填入 API Key | 8 款精选前沿模型 + 实时搜编程模型（可按 `Vision`、`ZDR`、`:free` 筛选），带实时单价与 **ZDR** 开关 |
+| **SandBase** | 填入 API Key | 8 款精选前沿模型 + 实时搜编程模型（可按 `Vision`、`ZDR`、`:free` 筛选），带实时单价与 **ZDR** 开关 |
 | **Gemini API** | 填入 API Key | `Gemini 4 Carbon`、`4 Neon`、`Helium`、`4 Hydrogen`、`4 Argon`、`3.8 Flash`，尽量保住隐式缓存命中 |
 | **本地 Ollama** | 本机服务（免 Key） | 自动发现本机模型，支持思考开关、可选 `num_ctx`，本地跑 `$0.00` |
 | **`/lead-worker` 与 `provider_status` MCP** | 内置技能 + MCP | 派活前先查实时额度与余额，并发拉起高性价比 Worker 会话 |
@@ -239,7 +239,7 @@ OpenCode Go 直接拉取 OpenCode 的公开模型目录，每隔几小时自动�
 
 ## 参与贡献
 
-欢迎来提 PR——尤其欢迎补新的服务商适配（比如通用 OpenAI 兼容接口、Microsoft Copilot）、打磨交互细节或者改善多平台兼容。OpenRouter（基于可复用的 `ChatCompletionAdapter`）和 Ollama Cloud / Local 都是不错的参考。环境搭建、架构和开发约定见 [`CONTRIBUTING.md`](https://github.com/Jacksunwei/agy-companion/blob/main/CONTRIBUTING.md)，也可以直接提交 [Provider Adapter 提案](https://github.com/Jacksunwei/agy-companion/issues/new?template=provider_adapter.yml)。
+欢迎来提 PR——尤其欢迎补新的服务商适配（比如通用 OpenAI 兼容接口、Microsoft Copilot）、打磨交互细节或者改善多平台兼容。SandBase（基于可复用的 `ChatCompletionAdapter`）和 Ollama Cloud / Local 都是不错的参考。环境搭建、架构和开发约定见 [`CONTRIBUTING.md`](https://github.com/Jacksunwei/agy-companion/blob/main/CONTRIBUTING.md)，也可以直接提交 [Provider Adapter 提案](https://github.com/Jacksunwei/agy-companion/issues/new?template=provider_adapter.yml)。
 
 ---
 

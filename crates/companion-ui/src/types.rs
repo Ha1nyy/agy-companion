@@ -6,14 +6,14 @@ use std::time::Duration;
 
 use companion_core::config::{
     CloudCodeConfigPatch, CodexConfigPatch, ConfigPatch, GeminiConfigPatch, OllamaConfigPatch,
-    OllamaLocalConfigPatch, OpenRouterConfigPatch, ProvidersConfigPatch, ProxyConfigPatch,
+    OllamaLocalConfigPatch, SandBaseConfigPatch, ProvidersConfigPatch, ProxyConfigPatch,
 };
 use companion_core::integration::{IntegrationOptions, IntegrationStatus};
 use companion_core::{
     AuthStore, CLOUDCODE_DAILY_UPSTREAM_URL, CLOUDCODE_PROD_UPSTREAM_URL, CloudCodeStatsSnapshot,
     CloudCodeStatus, CloudCodeUpstream, Config, DEFAULT_CLOUDCODE_UPSTREAM_URL, HostPlatform,
     InstallChannel, LocalOllamaModelInfo, ModelPreset, OllamaBalanceSnapshot, OllamaQuotaRecord,
-    OpenRouterKeyStatusRecord, OpenRouterModelPriceRecord, ProxyHealthSummary, RedactedConfig,
+    SandBaseKeyStatusRecord, SandBaseModelPriceRecord, ProxyHealthSummary, RedactedConfig,
     SessionUsage, StatsSnapshot, UsageRange, api_key_hint, curated_codex_model_presets,
     curated_model_presets, curated_ollama_model_presets,
 };
@@ -21,7 +21,7 @@ use companion_core::{
 use companion_providers::DEFAULT_PROBE_TIMEOUT;
 use companion_providers::{
     CodexAuthManager, LocalOllamaCatalogCache, LsQuotaBucket, LsUserQuotaSummary, LsUserStatus,
-    OpenRouterKeyInfo, OpenRouterModelInfo,
+    SandBaseKeyInfo, SandBaseModelInfo,
 };
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -43,8 +43,8 @@ pub enum UiHtmlSource {
 
 pub type UpdateStatusProvider = Arc<dyn Fn(&Config) -> Option<UpdateStatusSnapshot> + Send + Sync>;
 
-/// Shared in-memory OpenRouter `/api/v1/models` metadata cache updated on sidecar catalog refreshes.
-pub type OpenRouterMetadataCache = Arc<RwLock<HashMap<String, OpenRouterModelPriceRecord>>>;
+/// Shared in-memory SandBase `/api/v1/models` metadata cache updated on sidecar catalog refreshes.
+pub type SandBaseMetadataCache = Arc<RwLock<HashMap<String, SandBaseModelPriceRecord>>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -100,7 +100,7 @@ pub struct UiServerOptions {
     pub codex_auth_override: Option<Arc<CodexAuthManager>>,
     pub update_status_provider: Option<UpdateStatusProvider>,
     pub agy_projects_dir: Option<PathBuf>,
-    pub openrouter_metadata_cache: Option<OpenRouterMetadataCache>,
+    pub sandbase_metadata_cache: Option<SandBaseMetadataCache>,
     pub local_ollama_catalog: Option<Arc<LocalOllamaCatalogCache>>,
     #[cfg(all(test, feature = "sqlite"))]
     pub(crate) trust_loopback_codex_quota_fixture: bool,
@@ -141,8 +141,8 @@ impl fmt::Debug for UiServerOptions {
             )
             .field("agy_projects_dir", &self.agy_projects_dir)
             .field(
-                "has_openrouter_metadata_cache",
-                &self.openrouter_metadata_cache.is_some(),
+                "has_sandbase_metadata_cache",
+                &self.sandbase_metadata_cache.is_some(),
             )
             .field(
                 "has_local_ollama_catalog",
@@ -166,7 +166,7 @@ impl Default for UiServerOptions {
             codex_auth_override: None,
             update_status_provider: None,
             agy_projects_dir: None,
-            openrouter_metadata_cache: None,
+            sandbase_metadata_cache: None,
             local_ollama_catalog: None,
             #[cfg(all(test, feature = "sqlite"))]
             trust_loopback_codex_quota_fixture: false,
@@ -205,8 +205,8 @@ impl UiServerOptions {
         self
     }
 
-    pub fn with_openrouter_metadata_cache(mut self, cache: OpenRouterMetadataCache) -> Self {
-        self.openrouter_metadata_cache = Some(cache);
+    pub fn with_sandbase_metadata_cache(mut self, cache: SandBaseMetadataCache) -> Self {
+        self.sandbase_metadata_cache = Some(cache);
         self
     }
 
@@ -332,7 +332,7 @@ impl OllamaBalanceStatus {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct OpenRouterKeyStatusSnapshot {
+pub struct SandBaseKeyStatusSnapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -363,8 +363,8 @@ pub struct OpenRouterKeyStatusSnapshot {
     pub last_error: Option<String>,
 }
 
-impl From<OpenRouterKeyStatusRecord> for OpenRouterKeyStatusSnapshot {
-    fn from(record: OpenRouterKeyStatusRecord) -> Self {
+impl From<SandBaseKeyStatusRecord> for SandBaseKeyStatusSnapshot {
+    fn from(record: SandBaseKeyStatusRecord) -> Self {
         Self {
             label: record.label,
             limit_usd: record.limit_usd,
@@ -390,8 +390,8 @@ impl From<OpenRouterKeyStatusRecord> for OpenRouterKeyStatusSnapshot {
     }
 }
 
-impl OpenRouterKeyStatusSnapshot {
-    pub fn from_key_info(info: &OpenRouterKeyInfo, next_allowed_poll_at_ms: u64) -> Self {
+impl SandBaseKeyStatusSnapshot {
+    pub fn from_key_info(info: &SandBaseKeyInfo, next_allowed_poll_at_ms: u64) -> Self {
         Self::from(info.to_status_record(next_allowed_poll_at_ms))
     }
 }
@@ -428,7 +428,7 @@ pub struct SettingsSnapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ollama_balance: Option<OllamaBalanceStatus>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub openrouter_key_status: Option<OpenRouterKeyStatusSnapshot>,
+    pub sandbase_key_status: Option<SandBaseKeyStatusSnapshot>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opencode_go_usage: Option<companion_providers::OpenCodeGoUsageSnapshot>,
     #[serde(default)]
@@ -684,7 +684,7 @@ pub struct OllamaLocalSettingsPatch {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct OpenRouterSettingsPatch {
+pub struct SandBaseSettingsPatch {
     pub api_key: Option<ApiKeyPatch>,
     pub base_url: Option<String>,
     pub enabled_models: Option<Vec<String>>,
@@ -699,7 +699,7 @@ pub struct ProvidersSettingsPatch {
     pub codex: Option<CodexSettingsPatch>,
     pub ollama: Option<OllamaSettingsPatch>,
     pub ollama_local: Option<OllamaLocalSettingsPatch>,
-    pub openrouter: Option<OpenRouterSettingsPatch>,
+    pub sandbase: Option<SandBaseSettingsPatch>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -775,8 +775,8 @@ impl From<OllamaLocalSettingsPatch> for OllamaLocalConfigPatch {
     }
 }
 
-impl From<OpenRouterSettingsPatch> for OpenRouterConfigPatch {
-    fn from(patch: OpenRouterSettingsPatch) -> Self {
+impl From<SandBaseSettingsPatch> for SandBaseConfigPatch {
+    fn from(patch: SandBaseSettingsPatch) -> Self {
         Self {
             base_url: patch.base_url,
             enabled_models: patch.enabled_models,
@@ -790,7 +790,7 @@ pub(crate) struct SplitSettingsPatch {
     pub config_patch: ConfigPatch,
     pub gemini_api_key: Option<ApiKeyPatch>,
     pub ollama_api_key: Option<ApiKeyPatch>,
-    pub openrouter_api_key: Option<ApiKeyPatch>,
+    pub sandbase_api_key: Option<ApiKeyPatch>,
     pub has_config_changes: bool,
 }
 
@@ -806,10 +806,10 @@ impl SaveSettingsArgs {
             .as_mut()
             .and_then(|p| p.ollama.as_mut())
             .and_then(|o| o.api_key.take());
-        let openrouter_api_key = self
+        let sandbase_api_key = self
             .providers
             .as_mut()
-            .and_then(|p| p.openrouter.as_mut())
+            .and_then(|p| p.sandbase.as_mut())
             .and_then(|o| o.api_key.take());
 
         let has_config_changes = self
@@ -856,7 +856,7 @@ impl SaveSettingsArgs {
             || self
                 .providers
                 .as_ref()
-                .and_then(|p| p.openrouter.as_ref())
+                .and_then(|p| p.sandbase.as_ref())
                 .is_some_and(|o| {
                     o.base_url.is_some()
                         || o.enabled_models.is_some()
@@ -870,7 +870,7 @@ impl SaveSettingsArgs {
             config_patch,
             gemini_api_key,
             ollama_api_key,
-            openrouter_api_key,
+            sandbase_api_key,
             has_config_changes,
         })
     }
@@ -883,7 +883,7 @@ impl From<ProvidersSettingsPatch> for ProvidersConfigPatch {
             codex: patch.codex.map(Into::into),
             ollama: patch.ollama.map(Into::into),
             ollama_local: patch.ollama_local.map(Into::into),
-            openrouter: patch.openrouter.map(Into::into),
+            sandbase: patch.sandbase.map(Into::into),
             opencode_go: None,
         }
     }
@@ -927,8 +927,8 @@ pub enum TestConnectionProvider {
     Codex,
     Ollama,
     OllamaLocal,
-    #[serde(rename = "openrouter")]
-    OpenRouter,
+    #[serde(rename = "sandbase")]
+    SandBase,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -961,7 +961,7 @@ pub struct TestConnectionPayload {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum OpenRouterCatalogScope {
+pub enum SandBaseCatalogScope {
     #[default]
     All,
     Coding,
@@ -969,16 +969,16 @@ pub enum OpenRouterCatalogScope {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct GetOpenRouterModelsArgs {
+pub struct GetSandBaseModelsArgs {
     pub query: Option<String>,
-    pub scope: Option<OpenRouterCatalogScope>,
+    pub scope: Option<SandBaseCatalogScope>,
     pub free_only: Option<bool>,
     pub force_refresh: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct GetOpenRouterModelsResult {
-    pub models: Vec<OpenRouterModelInfo>,
+pub struct GetSandBaseModelsResult {
+    pub models: Vec<SandBaseModelInfo>,
     pub total_count: usize,
     pub coding_ready_count: usize,
     pub zdr_fetched: bool,
@@ -992,15 +992,15 @@ pub struct GetOpenRouterModelsResult {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct GetOpenRouterKeyArgs {
+pub struct GetSandBaseKeyArgs {
     pub force_refresh: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct GetOpenRouterKeyResult {
+pub struct GetSandBaseKeyResult {
     pub configured: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub key_status: Option<OpenRouterKeyStatusSnapshot>,
+    pub key_status: Option<SandBaseKeyStatusSnapshot>,
     pub stale: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_error: Option<String>,

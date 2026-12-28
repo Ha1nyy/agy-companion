@@ -10,7 +10,7 @@ pub mod integration;
 pub mod models;
 pub mod ollama_quota;
 pub mod opencode_go;
-pub mod openrouter_quota;
+pub mod sandbase_quota;
 pub mod protocol;
 pub mod redaction;
 #[cfg(feature = "sqlite")]
@@ -26,11 +26,11 @@ pub use auth::OpenCodeGoCredentials;
 pub use auth::{
     AUTH_DIR_NAME, AUTH_SCHEMA_VERSION, AuthStore, CODEX_AUTH_FILENAME,
     CODEX_REFRESH_LOCK_FILENAME, CodexAuthMode, CodexCredentials, CodexRefreshLock, FileAuthStore,
-    GEMINI_AUTH_FILENAME, GeminiCredentials, MAX_AUTH_FILE_BYTES, MAX_OPENROUTER_API_KEY_BYTES,
-    MemoryAuthStore, OLLAMA_AUTH_FILENAME, OPENROUTER_AUTH_FILENAME,
-    OPENROUTER_CREDENTIALS_SCHEMA_VERSION, OllamaCredentials, OpenRouterCredentials, SecretString,
-    auth_dir_for_config_path, inspect_auth_file_stamp, openrouter_auth_path,
-    read_verified_auth_bytes_for_stamp, validate_openrouter_api_key,
+    GEMINI_AUTH_FILENAME, GeminiCredentials, MAX_AUTH_FILE_BYTES, MAX_SANDBASE_API_KEY_BYTES,
+    MemoryAuthStore, OLLAMA_AUTH_FILENAME, SANDBASE_AUTH_FILENAME,
+    SANDBASE_CREDENTIALS_SCHEMA_VERSION, OllamaCredentials, SandBaseCredentials, SecretString,
+    auth_dir_for_config_path, inspect_auth_file_stamp, sandbase_auth_path,
+    read_verified_auth_bytes_for_stamp, validate_sandbase_api_key,
 };
 pub use codex_quota::{
     CodexRateLimitObservation, CodexRateLimitWindow, CodexRateLimitsSnapshot, CodexSignInBinding,
@@ -40,10 +40,10 @@ pub use config::{
     CURRENT_SCHEMA_VERSION, CloudCodeConfig, CloudCodeConfigPatch, CloudCodeUpstream, CodexConfig,
     CodexConfigPatch, Config, ConfigPatch, CoreError, DEFAULT_CLOUDCODE_UPSTREAM_URL,
     DEFAULT_CODEX_BASE_URL, DEFAULT_GEMINI_BASE_URL, DEFAULT_LISTEN_HOST, DEFAULT_LISTEN_PORT,
-    DEFAULT_LISTEN_PORT_NONZERO, DEFAULT_OLLAMA_BASE_URL, DEFAULT_OPENROUTER_BASE_URL,
+    DEFAULT_LISTEN_PORT_NONZERO, DEFAULT_OLLAMA_BASE_URL, DEFAULT_SANDBASE_BASE_URL,
     DEFAULT_TIMEOUT_SECS, GeminiConfig, GeminiConfigPatch, LoopbackHost, MAX_CONFIG_FILE_BYTES,
-    MAX_OPENROUTER_ENABLED_MODELS, OllamaConfig, OllamaConfigPatch, OllamaLocalConfig,
-    OllamaLocalConfigPatch, OpenRouterConfig, OpenRouterConfigPatch, ProvidersConfig,
+    MAX_SANDBASE_ENABLED_MODELS, OllamaConfig, OllamaConfigPatch, OllamaLocalConfig,
+    OllamaLocalConfigPatch, SandBaseConfig, SandBaseConfigPatch, ProvidersConfig,
     ProvidersConfigPatch, ProxyConfig, ProxyConfigPatch, default_config_path, default_data_dir,
     default_plugins_dir, default_usage_dir,
 };
@@ -64,43 +64,43 @@ pub use integration::{
 };
 pub use models::{
     COMPACTION_WINDOW_PERCENT, CURATED_CODEX_MODELS, CURATED_GEMINI_MODELS, CURATED_OLLAMA_MODELS,
-    CURATED_OPENROUTER_MODELS, CanonicalModelRef, CuratedCodexModel, CuratedGeminiModel,
-    CuratedOllamaModel, CuratedOpenRouterModel, DEEPSEEK_V4_1_FLASH_CANONICAL_ID,
+    CURATED_SANDBASE_MODELS, CanonicalModelRef, CuratedCodexModel, CuratedGeminiModel,
+    CuratedOllamaModel, CuratedSandBaseModel, DEEPSEEK_V4_1_FLASH_CANONICAL_ID,
     DEFAULT_CODEX_MODEL, DEFAULT_ENABLED_CODEX_MODELS, DEFAULT_ENABLED_GEMINI_MODELS,
     DEFAULT_ENABLED_OLLAMA_MODELS, DEFAULT_GEMINI_CONTEXT_WINDOW, DEFAULT_GEMINI_MAX_OUTPUT_TOKENS,
     DEFAULT_GEMINI_MODEL, DEFAULT_OLLAMA_LOCAL_BASE_URL, DEFAULT_OLLAMA_MAX_OUTPUT_TOKENS,
     DEFAULT_OLLAMA_MODEL, FALLBACK_CODEX_CONTEXT_WINDOW, FALLBACK_CODEX_MAX_OUTPUT_TOKENS,
     FALLBACK_OLLAMA_CONTEXT_WINDOW, FALLBACK_OLLAMA_MAX_OUTPUT_TOKENS,
-    FALLBACK_OPENROUTER_CONTEXT_WINDOW, FALLBACK_OPENROUTER_MAX_OUTPUT_TOKENS,
+    FALLBACK_SANDBASE_CONTEXT_WINDOW, FALLBACK_SANDBASE_MAX_OUTPUT_TOKENS,
     LocalOllamaModelInfo, MAX_CODEX_MODEL_LEN, MAX_GEMINI_MODEL_LEN,
-    MAX_INJECTED_OPENROUTER_OUTPUT_TOKENS, MAX_MODEL_ID_LEN, MAX_OLLAMA_LOCAL_ENABLED_MODELS,
+    MAX_INJECTED_SANDBASE_OUTPUT_TOKENS, MAX_MODEL_ID_LEN, MAX_OLLAMA_LOCAL_ENABLED_MODELS,
     MAX_OLLAMA_LOCAL_MODEL_LEN, MAX_OLLAMA_LOCAL_NUM_CTX, MAX_OLLAMA_MODEL_LEN,
-    MAX_OPENROUTER_MODEL_LEN, MAX_OPENROUTER_SLUG_LEN, MAX_ROUTING_SLUG_LEN,
+    MAX_SANDBASE_MODEL_LEN, MAX_SANDBASE_SLUG_LEN, MAX_ROUTING_SLUG_LEN,
     MIN_OLLAMA_LOCAL_NUM_CTX, ModelPreset, OLLAMA_BACKEND_LABEL,
-    OLLAMA_DEEPSEEK_V4_1_FLASH_UPSTREAM_ID, OLLAMA_LOCAL_BACKEND_LABEL, OPENROUTER_BACKEND_LABEL,
-    OPENROUTER_DEEPSEEK_V4_1_FLASH_UPSTREAM_ID, OPENROUTER_PROXY_SLUG_PREFIX,
-    OllamaThinkingSupport, OpenRouterReasoningEffort, ProviderId, RoutedModel, RoutingEffort,
+    OLLAMA_DEEPSEEK_V4_1_FLASH_UPSTREAM_ID, OLLAMA_LOCAL_BACKEND_LABEL, SANDBASE_BACKEND_LABEL,
+    SANDBASE_DEEPSEEK_V4_1_FLASH_UPSTREAM_ID, SANDBASE_PROXY_SLUG_PREFIX,
+    OllamaThinkingSupport, SandBaseReasoningEffort, ProviderId, RoutedModel, RoutingEffort,
     RoutingSlugError, StaticPlaceholderMapping, UpstreamModelCatalog, UpstreamModelEntry,
     canonicalize_model_id, compute_compaction_window, curated_codex_model_presets,
-    curated_model_presets, curated_ollama_model_presets, curated_openrouter_model_presets,
+    curated_model_presets, curated_ollama_model_presets, curated_sandbase_model_presets,
     default_enabled_codex_models, default_enabled_gemini_models, default_enabled_ollama_models,
-    default_enabled_openrouter_models, encode_routing_slug, find_curated_codex_model,
-    find_curated_ollama_model, find_curated_openrouter_model, is_codex_model,
-    is_discoverable_chat_model, is_ollama_model, is_openrouter_proxy_slug,
+    default_enabled_sandbase_models, encode_routing_slug, find_curated_codex_model,
+    find_curated_ollama_model, find_curated_sandbase_model, is_codex_model,
+    is_discoverable_chat_model, is_ollama_model, is_sandbase_proxy_slug,
     is_supported_gemini_model, lookup_static_placeholder, model_capability_sort_key,
     normalize_codex_config_model_id, normalize_enabled_codex_models,
     normalize_enabled_gemini_models, normalize_enabled_ollama_local_models,
-    normalize_enabled_ollama_models, normalize_enabled_openrouter_models,
-    normalize_ollama_config_model_id, normalize_openrouter_config_model_id,
+    normalize_enabled_ollama_models, normalize_enabled_sandbase_models,
+    normalize_ollama_config_model_id, normalize_sandbase_config_model_id,
     normalize_placeholder_enum_key, ollama_local_display_name, ollama_local_picker_display_name,
-    ollama_picker_display_name, openrouter_display_name, openrouter_family_hint,
-    openrouter_to_proxy_slug, parse_gemini_version_pair, parse_legacy_slug,
-    parse_openrouter_proxy_slug, parse_routing_slug, placeholder_numeric_alias,
-    resolve_ollama_upstream_model, resolve_openrouter_upstream_model, resolve_upstream_model,
+    ollama_picker_display_name, sandbase_display_name, sandbase_family_hint,
+    sandbase_to_proxy_slug, parse_gemini_version_pair, parse_legacy_slug,
+    parse_sandbase_proxy_slug, parse_routing_slug, placeholder_numeric_alias,
+    resolve_ollama_upstream_model, resolve_sandbase_upstream_model, resolve_upstream_model,
     sanitize_model_id, try_canonicalize_model_id, try_encode_routing_slug, validate_codex_model,
     validate_codex_model_syntax, validate_gemini_model, validate_ollama_local_model_id,
     validate_ollama_local_num_ctx, validate_ollama_model, validate_ollama_model_syntax,
-    validate_openrouter_config_model_id, validate_openrouter_model_id,
+    validate_sandbase_config_model_id, validate_sandbase_model_id,
 };
 #[cfg(feature = "sqlite")]
 pub use ollama_quota::OllamaQuotaStore;
@@ -121,10 +121,10 @@ pub use opencode_go::{
     split_opencode_go_effort_suffix, validate_opencode_go_model,
 };
 #[cfg(feature = "sqlite")]
-pub use openrouter_quota::OpenRouterQuotaStore;
-pub use openrouter_quota::{
-    OPENROUTER_QUOTA_DB_FILENAME, OPENROUTER_QUOTA_DB_SCHEMA_VERSION, OpenRouterCallCostRecord,
-    OpenRouterCallCostTotals, OpenRouterKeyStatusRecord, OpenRouterModelPriceRecord,
+pub use sandbase_quota::SandBaseQuotaStore;
+pub use sandbase_quota::{
+    SANDBASE_QUOTA_DB_FILENAME, SANDBASE_QUOTA_DB_SCHEMA_VERSION, SandBaseCallCostRecord,
+    SandBaseCallCostTotals, SandBaseKeyStatusRecord, SandBaseModelPriceRecord,
 };
 pub use protocol::{
     CloudCodeStatsSnapshot, CloudCodeStatus, HealthResponse, HostPlatform, MAX_RECENT_CALLS,
@@ -134,7 +134,7 @@ pub use protocol::{
 pub use redaction::RedactedOpenCodeGoConfig;
 pub use redaction::{
     RedactedCodexConfig, RedactedConfig, RedactedGeminiConfig, RedactedOllamaConfig,
-    RedactedOllamaLocalConfig, RedactedOpenRouterConfig, RedactedProvidersConfig, api_key_hint,
+    RedactedOllamaLocalConfig, RedactedSandBaseConfig, RedactedProvidersConfig, api_key_hint,
     mask_account_id, mask_api_key,
 };
 pub use token::generate_bearer_token;

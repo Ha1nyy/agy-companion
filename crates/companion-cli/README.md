@@ -15,7 +15,7 @@ Unified `agy-companion` binary wiring together the loopback proxy, Sidecar Web U
 | `src/serve/startup_lock.rs` | Port startup lock acquisition and `--replace-stale` `/health` probe retries |
 | `src/serve/parent_watch.rs` | Parent (`getppid()` / Windows handle) and Antigravity ancestor liveness watcher for `--adopt-running` |
 | `src/serve/codex_quota.rs` | Async `CodexQuotaStore` background writer draining rate-limit observations on shutdown |
-| `src/serve/openrouter_quota.rs` | Lazy `OpenRouterQuotaStore` background writer draining call costs and catalog prices on shutdown |
+| `src/serve/sandbase_quota.rs` | Lazy `SandBaseQuotaStore` background writer draining call costs and catalog prices on shutdown |
 | `src/serve/tests.rs` | Unit tests for proxy role resolution, recovery backoff, startup locks, and stale `/health` probes |
 | `src/plugin_upgrade.rs` | S6-validated plugin directory resolution, `plugin.json` reader, and cached `--version` probing |
 | `src/ls_collector/mod.rs` | Public `LsCollectorHandle`, `LsCollectorConfig`, `PerPortCollectorLock`, `spawn_ls_collector*`, and re-exports |

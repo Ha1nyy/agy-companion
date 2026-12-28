@@ -9,10 +9,10 @@ use companion_core::{AuthStore, FileAuthStore, SqliteUsageSink, UsageSink, WakeD
 use companion_providers::{
     CodexAuth, CodexAuthManager, CodexAuthOptions, CodexQuotaPublisher,
     DEFAULT_LOCAL_OLLAMA_DISCOVERY_TIMEOUT, LocalOllamaCatalogCache, LoopbackProxyClient,
-    OllamaProvider, OpenCodeGoUsageCache, OpenRouterCatalogPriceObserver, UsageCostObserver,
+    OllamaProvider, OpenCodeGoUsageCache, SandBaseCatalogPriceObserver, UsageCostObserver,
 };
 use companion_proxy::{
-    OpenRouterMetadataCache, OpenRouterMetadataLoader, ProxyError, ProxyState, ProxyStateOptions,
+    SandBaseMetadataCache, SandBaseMetadataLoader, ProxyError, ProxyState, ProxyStateOptions,
     SidecarSnapshotFetcher,
 };
 
@@ -31,7 +31,7 @@ mod adopt;
 mod adopt_tests;
 mod codex_quota;
 pub(crate) mod mcp_bridge;
-mod openrouter_quota;
+mod sandbase_quota;
 pub(crate) mod parent_watch;
 mod startup_lock;
 #[cfg(test)]
@@ -102,9 +102,9 @@ fn build_serve_proxy_state(
     proxy_role: &str,
     upstream_catalog: Arc<companion_core::UpstreamModelCatalog>,
     quota_tx: tokio::sync::mpsc::Sender<companion_core::CodexRateLimitObservation>,
-    openrouter_tx: tokio::sync::mpsc::Sender<openrouter_quota::OpenRouterQuotaEvent>,
-    openrouter_metadata_cache: OpenRouterMetadataCache,
-    openrouter_metadata_loader: OpenRouterMetadataLoader,
+    sandbase_tx: tokio::sync::mpsc::Sender<sandbase_quota::SandBaseQuotaEvent>,
+    sandbase_metadata_cache: SandBaseMetadataCache,
+    sandbase_metadata_loader: SandBaseMetadataLoader,
     local_ollama_catalog: Arc<LocalOllamaCatalogCache>,
     codex_auth: Arc<CodexAuthManager>,
     wake_detector: Arc<WakeDetector>,
@@ -114,9 +114,9 @@ fn build_serve_proxy_state(
     #[cfg(feature = "dev-debug")] debug_paths: (PathBuf, PathBuf),
     #[cfg(debug_assertions)] health_version_override: Option<String>,
 ) -> Result<ProxyState, CliError> {
-    let openrouter_publisher = Arc::new(
-        openrouter_quota::OpenRouterQuotaPublisher::new(openrouter_tx)
-            .with_metadata_cache(Arc::clone(&openrouter_metadata_cache)),
+    let sandbase_publisher = Arc::new(
+        sandbase_quota::SandBaseQuotaPublisher::new(sandbase_tx)
+            .with_metadata_cache(Arc::clone(&sandbase_metadata_cache)),
     );
     #[allow(unused_mut)]
     let mut state_opts = ProxyStateOptions {
@@ -125,21 +125,21 @@ fn build_serve_proxy_state(
         role: Some(proxy_role.to_string()),
         upstream_catalog: Some(upstream_catalog),
         codex_quota_publisher: Some(CodexQuotaPublisher::new(quota_tx)),
-        openrouter_cost_observer: Some(
-            Arc::clone(&openrouter_publisher) as Arc<dyn UsageCostObserver>
+        sandbase_cost_observer: Some(
+            Arc::clone(&sandbase_publisher) as Arc<dyn UsageCostObserver>
         ),
-        openrouter_price_observer: Some(
-            openrouter_publisher as Arc<dyn OpenRouterCatalogPriceObserver>,
+        sandbase_price_observer: Some(
+            sandbase_publisher as Arc<dyn SandBaseCatalogPriceObserver>,
         ),
-        openrouter_metadata_cache: Some(openrouter_metadata_cache),
-        openrouter_metadata_loader: Some(openrouter_metadata_loader),
+        sandbase_metadata_cache: Some(sandbase_metadata_cache),
+        sandbase_metadata_loader: Some(sandbase_metadata_loader),
         local_ollama_catalog: Some(local_ollama_catalog),
         wake_detector: Some(wake_detector),
         mcp_bridge_token: Some(mcp_bridge_token),
         sidecar_snapshot_fetcher: Some(sidecar_snapshot_fetcher),
         codex_quota_loader: Some(mcp_bridge::build_codex_quota_loader(usage_dir.clone())),
         ollama_quota_loader: Some(mcp_bridge::build_ollama_quota_loader(usage_dir.clone())),
-        openrouter_key_status_loader: Some(mcp_bridge::build_openrouter_key_status_loader(
+        sandbase_key_status_loader: Some(mcp_bridge::build_sandbase_key_status_loader(
             usage_dir,
         )),
         opencode_go_usage_cache: Some(opencode_go_usage_cache),
@@ -417,7 +417,7 @@ pub async fn run_serve_configured(options: ServeOptions) -> Result<(), CliError>
     let (sidecar_shutdown_tx, mut sidecar_shutdown_rx) = tokio::sync::watch::channel(false);
     let mut sidecar_shutdown_guard = Some(SidecarShutdownGuard(sidecar_shutdown_tx));
     let upstream_catalog = Arc::new(companion_core::UpstreamModelCatalog::new());
-    let openrouter_metadata_cache: OpenRouterMetadataCache = Arc::new(RwLock::new(HashMap::new()));
+    let sandbase_metadata_cache: SandBaseMetadataCache = Arc::new(RwLock::new(HashMap::new()));
     let local_ollama_catalog = Arc::new(LocalOllamaCatalogCache::new(
         config.providers.ollama_local.base_url.clone(),
     ));
@@ -449,7 +449,7 @@ pub async fn run_serve_configured(options: ServeOptions) -> Result<(), CliError>
                 Some(Arc::clone(&auth_store)),
                 Some(Arc::clone(&codex_auth)),
                 ls_collector.clone(),
-                Some(Arc::clone(&openrouter_metadata_cache)),
+                Some(Arc::clone(&sandbase_metadata_cache)),
                 Some(Arc::clone(&local_ollama_catalog)),
                 async move {
                     let _ = sidecar_shutdown_rx.wait_for(|&stopped| stopped).await;
@@ -634,19 +634,19 @@ pub async fn run_serve_configured(options: ServeOptions) -> Result<(), CliError>
     let sidecar_snapshot_fetcher =
         mcp_bridge::build_sidecar_snapshot_fetcher(runtime_data_dir.clone())?;
     let opencode_go_usage_cache = Arc::new(OpenCodeGoUsageCache::new());
-    openrouter_quota::seed_metadata_cache_if_db_exists(
+    sandbase_quota::seed_metadata_cache_if_db_exists(
         usage_dir.clone(),
-        Arc::clone(&openrouter_metadata_cache),
+        Arc::clone(&sandbase_metadata_cache),
     )
     .await;
-    let openrouter_metadata_loader =
-        openrouter_quota::build_mtime_gated_metadata_loader(usage_dir.clone());
+    let sandbase_metadata_loader =
+        sandbase_quota::build_mtime_gated_metadata_loader(usage_dir.clone());
     let bind_config = config.clone();
     let (quota_tx, quota_rx) = tokio::sync::mpsc::channel(codex_quota::QUEUE_CAPACITY);
     let mut pending_quota_tx = Some(quota_tx);
-    let (openrouter_tx, openrouter_rx) =
-        tokio::sync::mpsc::channel(openrouter_quota::QUEUE_CAPACITY);
-    let mut pending_openrouter_tx = Some(openrouter_tx);
+    let (sandbase_tx, sandbase_rx) =
+        tokio::sync::mpsc::channel(sandbase_quota::QUEUE_CAPACITY);
+    let mut pending_sandbase_tx = Some(sandbase_tx);
 
     // Pre-initialize ProxyState only for `--replace-stale` before SIGTERM so TLS roots and
     // HTTP clients are warm before the old daemon drops its listener (~10-20ms handoff) and
@@ -663,11 +663,11 @@ pub async fn run_serve_configured(options: ServeOptions) -> Result<(), CliError>
             pending_quota_tx
                 .take()
                 .expect("quota_tx must be available for replace_stale prebuild"),
-            pending_openrouter_tx
+            pending_sandbase_tx
                 .take()
-                .expect("openrouter_tx must be available for replace_stale prebuild"),
-            Arc::clone(&openrouter_metadata_cache),
-            Arc::clone(&openrouter_metadata_loader),
+                .expect("sandbase_tx must be available for replace_stale prebuild"),
+            Arc::clone(&sandbase_metadata_cache),
+            Arc::clone(&sandbase_metadata_loader),
             Arc::clone(&local_ollama_catalog),
             Arc::clone(&codex_auth),
             Arc::clone(&wake_detector),
@@ -892,11 +892,11 @@ pub async fn run_serve_configured(options: ServeOptions) -> Result<(), CliError>
             pending_quota_tx
                 .take()
                 .expect("quota_tx must be available for post-bind ProxyState"),
-            pending_openrouter_tx
+            pending_sandbase_tx
                 .take()
-                .expect("openrouter_tx must be available for post-bind ProxyState"),
-            openrouter_metadata_cache,
-            openrouter_metadata_loader,
+                .expect("sandbase_tx must be available for post-bind ProxyState"),
+            sandbase_metadata_cache,
+            sandbase_metadata_loader,
             local_ollama_catalog,
             codex_auth,
             wake_detector,
@@ -1014,8 +1014,8 @@ pub async fn run_serve_configured(options: ServeOptions) -> Result<(), CliError>
     // Reserve cache ordering while we own the listener, before any responses can arrive.
     let quota_writer =
         codex_quota::start_writer(sqlite_sink.usage_dir().to_path_buf(), quota_rx).await;
-    let mut openrouter_writer =
-        openrouter_quota::start_writer(sqlite_sink.usage_dir().to_path_buf(), openrouter_rx);
+    let mut sandbase_writer =
+        sandbase_quota::start_writer(sqlite_sink.usage_dir().to_path_buf(), sandbase_rx);
     #[cfg(feature = "dev-debug")]
     state.start_debug_background_tasks();
     #[cfg(feature = "dev-debug")]
@@ -1034,11 +1034,11 @@ pub async fn run_serve_configured(options: ServeOptions) -> Result<(), CliError>
     {
         writer.abort();
     }
-    if tokio::time::timeout(openrouter_quota::DRAIN_TIMEOUT, &mut openrouter_writer)
+    if tokio::time::timeout(sandbase_quota::DRAIN_TIMEOUT, &mut sandbase_writer)
         .await
         .is_err()
     {
-        openrouter_writer.abort();
+        sandbase_writer.abort();
     }
     proxy_result?;
     shutdown_sidecar_ui(None, &mut sidecar_ui_handle).await;

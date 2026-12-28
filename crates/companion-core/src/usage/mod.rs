@@ -749,12 +749,12 @@ impl UsageEvent {
         Self::from_parts("ollama-local", "proxy", model, usage, latency_ms)
     }
 
-    pub fn from_openrouter(
+    pub fn from_sandbase(
         model: impl Into<String>,
         usage: &GeminiUsageMetadata,
         latency_ms: u64,
     ) -> Self {
-        Self::from_parts("openrouter", "proxy", model, usage, latency_ms)
+        Self::from_parts("sandbase", "proxy", model, usage, latency_ms)
     }
 
     pub fn from_opencode_go(
@@ -1527,8 +1527,8 @@ mod tests {
             UsageEvent::from_ollama("qwen3-max", &usage, 10).model,
             "qwen3-max"
         );
-        let or_ev = UsageEvent::from_openrouter(
-            "or--anthropic~sclaude-sonnet-4.6~ehigh",
+        let or_ev = UsageEvent::from_sandbase(
+            "sb--anthropic~sclaude-sonnet-4.6~ehigh",
             &GeminiUsageMetadata {
                 prompt_token_count: 100,
                 candidates_token_count: 50,
@@ -1537,7 +1537,7 @@ mod tests {
             },
             42,
         );
-        assert_eq!(or_ev.provider, "openrouter");
+        assert_eq!(or_ev.provider, "sandbase");
         assert_eq!(or_ev.source, "proxy");
         assert_eq!(or_ev.model, "anthropic/claude-sonnet-4.6");
         assert_eq!(or_ev.input_tokens, 100);
@@ -1546,7 +1546,7 @@ mod tests {
         assert_eq!(or_ev.reasoning_tokens, 10);
         assert_eq!(or_ev.latency_ms, 42);
         assert_eq!(
-            UsageEvent::from_openrouter("openai/o3-mini-high", &usage, 10).model,
+            UsageEvent::from_sandbase("openai/o3-mini-high", &usage, 10).model,
             "openai/o3-mini-high"
         );
         assert_eq!(USAGE_DB_SCHEMA_VERSION, 4);

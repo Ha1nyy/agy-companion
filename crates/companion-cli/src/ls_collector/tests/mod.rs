@@ -5451,57 +5451,57 @@ fn recorded_root_is_the_resolved_root_never_the_direct_parent() {
 }
 
 #[test]
-fn openrouter_models_classify_before_ollama_codex_and_gemini_without_regressing_other_providers() {
+fn sandbase_models_classify_before_ollama_codex_and_gemini_without_regressing_other_providers() {
     let mut catalog = make_catalog();
     catalog.update(
         vec![
             LsModelConfig {
-                label: Some("GPT-5.4 (OpenRouter)".to_string()),
+                label: Some("GPT-5.4 (SandBase)".to_string()),
                 model_or_alias: Some(LsModelOrAlias {
                     model: Some("MODEL_PLACEHOLDER_M708".to_string()),
                     alias: None,
                 }),
                 provider: Some("MODEL_PROVIDER_GOOGLE".to_string()),
-                model_url: Some("gemini-api://or--openai~sgpt-5.4~ehigh".to_string()),
-                model_id: Some("companion/or--openai~sgpt-5.4-high".to_string()),
+                model_url: Some("gemini-api://sb--openai~sgpt-5.4~ehigh".to_string()),
+                model_id: Some("companion/sb--openai~sgpt-5.4-high".to_string()),
                 context_window_options: Vec::new(),
                 ..LsModelConfig::default()
             },
             LsModelConfig {
-                label: Some("DeepSeek R1 (OpenRouter)".to_string()),
+                label: Some("DeepSeek R1 (SandBase)".to_string()),
                 model_or_alias: Some(LsModelOrAlias {
                     model: Some("MODEL_PLACEHOLDER_M715".to_string()),
                     alias: None,
                 }),
                 provider: Some("MODEL_PROVIDER_GOOGLE".to_string()),
-                model_url: Some("gemini-api://or--deepseek~sdeepseek-r1~ehigh".to_string()),
-                model_id: Some("companion/or--deepseek~sdeepseek-r1-high".to_string()),
+                model_url: Some("gemini-api://sb--deepseek~sdeepseek-r1~ehigh".to_string()),
+                model_id: Some("companion/sb--deepseek~sdeepseek-r1-high".to_string()),
                 context_window_options: Vec::new(),
                 ..LsModelConfig::default()
             },
             LsModelConfig {
-                label: Some("Gemini 3.1 Pro (OpenRouter)".to_string()),
+                label: Some("Gemini 3.1 Pro (SandBase)".to_string()),
                 model_or_alias: Some(LsModelOrAlias {
                     model: Some("MODEL_PLACEHOLDER_M712".to_string()),
                     alias: None,
                 }),
                 provider: Some("MODEL_PROVIDER_GOOGLE".to_string()),
                 model_url: Some(
-                    "gemini-api://or--google~sgemini-3.1-pro-preview~ehigh".to_string(),
+                    "gemini-api://sb--google~sgemini-3.1-pro-preview~ehigh".to_string(),
                 ),
-                model_id: Some("companion/or--google~sgemini-3.1-pro-preview-high".to_string()),
+                model_id: Some("companion/sb--google~sgemini-3.1-pro-preview-high".to_string()),
                 context_window_options: Vec::new(),
                 ..LsModelConfig::default()
             },
             LsModelConfig {
-                label: Some("Claude Sonnet 4.6 (OpenRouter)".to_string()),
+                label: Some("Claude Sonnet 4.6 (SandBase)".to_string()),
                 model_or_alias: Some(LsModelOrAlias {
                     model: Some("MODEL_PLACEHOLDER_M704".to_string()),
                     alias: None,
                 }),
                 provider: Some("MODEL_PROVIDER_GOOGLE".to_string()),
-                model_url: Some("gemini-api://or--anthropic~sclaude-sonnet-4.6".to_string()),
-                model_id: Some("companion/or--anthropic~sclaude-sonnet-4.6".to_string()),
+                model_url: Some("gemini-api://sb--anthropic~sclaude-sonnet-4.6".to_string()),
+                model_id: Some("companion/sb--anthropic~sclaude-sonnet-4.6".to_string()),
                 context_window_options: Vec::new(),
                 ..LsModelConfig::default()
             },
@@ -5537,13 +5537,13 @@ fn openrouter_models_classify_before_ollama_codex_and_gemini_without_regressing_
     let proxy_usage = LsModelUsage {
         api_provider: Some("API_PROVIDER_GOOGLE_GEMINI".to_string()),
         response_header: Some(LsResponseHeaderFingerprint {
-            response_id: Some("agyc-or-1".to_string()),
+            response_id: Some("agyc-sb-1".to_string()),
             ..Default::default()
         }),
         ..Default::default()
     };
 
-    // 1. Companion catalog OpenRouter models must all classify as "openrouter".
+    // 1. Companion catalog SandBase models must all classify as "sandbase".
     for (enum_id, expected_model) in [
         ("MODEL_PLACEHOLDER_M708", "openai/gpt-5.4"),
         ("MODEL_PLACEHOLDER_M715", "deepseek/deepseek-r1"),
@@ -5559,11 +5559,11 @@ fn openrouter_models_classify_before_ollama_codex_and_gemini_without_regressing_
             &catalog,
         );
         assert_eq!(attr.source, "proxy", "{enum_id}");
-        assert_eq!(attr.provider, "openrouter", "{enum_id}");
+        assert_eq!(attr.provider, "sandbase", "{enum_id}");
         assert_eq!(attr.model, expected_model, "{enum_id}");
     }
 
-    // 2. Non-catalog proxy turns with canonical <org>/<model>, raw or-- slug, or "(OpenRouter)" display name.
+    // 2. Non-catalog proxy turns with canonical <org>/<model>, raw or-- slug, or "(SandBase)" display name.
     for (model_id, display_name, expected_model) in [
         ("openai/gpt-5.4", None, "openai/gpt-5.4"),
         ("deepseek/deepseek-r1", None, "deepseek/deepseek-r1"),
@@ -5573,13 +5573,13 @@ fn openrouter_models_classify_before_ollama_codex_and_gemini_without_regressing_
             "google/gemini-3.1-pro-preview",
         ),
         (
-            "or--anthropic~sclaude-sonnet-4.6",
+            "sb--anthropic~sclaude-sonnet-4.6",
             None,
             "anthropic/claude-sonnet-4.6",
         ),
         (
             "custom-alias",
-            Some("Custom Model (OpenRouter)"),
+            Some("Custom Model (SandBase)"),
             "custom-alias",
         ),
     ] {
@@ -5596,7 +5596,7 @@ fn openrouter_models_classify_before_ollama_codex_and_gemini_without_regressing_
             &catalog,
         );
         assert_eq!(attr.source, "proxy", "{model_id}");
-        assert_eq!(attr.provider, "openrouter", "{model_id}");
+        assert_eq!(attr.provider, "sandbase", "{model_id}");
         assert_eq!(attr.model, expected_model, "{model_id}");
     }
 
@@ -5706,17 +5706,17 @@ fn resolve_attribution_decodes_canonical_routing_slug_model_urls_without_strippi
                 ..LsModelConfig::default()
             },
             LsModelConfig {
-                label: Some("Llama 4 Maverick Free (OpenRouter) (Extra High)".to_string()),
+                label: Some("Llama 4 Maverick Free (SandBase) (Extra High)".to_string()),
                 model_or_alias: Some(LsModelOrAlias {
                     model: Some("MODEL_PLACEHOLDER_M709".to_string()),
                     alias: None,
                 }),
                 provider: Some("MODEL_PROVIDER_GOOGLE".to_string()),
                 model_url: Some(
-                    "gemini-api://or--meta-llama~sllama-4-maverick~cfree~exhigh".to_string(),
+                    "gemini-api://sb--meta-llama~sllama-4-maverick~cfree~exhigh".to_string(),
                 ),
                 model_id: Some(
-                    "companion/or--meta-llama~sllama-4-maverick~cfree-xhigh".to_string(),
+                    "companion/sb--meta-llama~sllama-4-maverick~cfree-xhigh".to_string(),
                 ),
                 context_window_options: Vec::new(),
                 ..LsModelConfig::default()
@@ -5752,7 +5752,7 @@ fn resolve_attribution_decodes_canonical_routing_slug_model_urls_without_strippi
         ("MODEL_PLACEHOLDER_M366", "ollama", "gemma4:31b"),
         (
             "MODEL_PLACEHOLDER_M709",
-            "openrouter",
+            "sandbase",
             "meta-llama/llama-4-maverick:free",
         ),
         ("MODEL_PLACEHOLDER_M805", "opencode-go", "qwen4-max"),
@@ -5848,8 +5848,8 @@ fn resolve_attribution_decodes_canonical_routing_slug_model_urls_without_strippi
     // Mixed-case canonical URLs with ~0, ~s, ~c, and ~e escapes decode structurally.
     for (model_url, expected_provider, expected_model) in [
         (
-            "gemini-api://or--Anthropic~sClaude-Sonnet-4.6~cfree~exhigh",
-            "openrouter",
+            "gemini-api://sb--Anthropic~sClaude-Sonnet-4.6~cfree~exhigh",
+            "sandbase",
             "Anthropic/Claude-Sonnet-4.6:free",
         ),
         (
@@ -5903,14 +5903,14 @@ fn resolve_attribution_resolves_canonical_deepseek_v4_1_flash_with_and_without_m
                 ..LsModelConfig::default()
             },
             LsModelConfig {
-                label: Some("DeepSeek V4.1 Flash (OpenRouter) (High)".to_string()),
+                label: Some("DeepSeek V4.1 Flash (SandBase) (High)".to_string()),
                 model_or_alias: Some(LsModelOrAlias {
                     model: Some("MODEL_PLACEHOLDER_M748".to_string()),
                     alias: None,
                 }),
                 provider: Some("MODEL_PROVIDER_GOOGLE".to_string()),
-                model_url: Some("gemini-api://or--deepseek-v4.1-flash~ehigh".to_string()),
-                model_id: Some("companion/or--deepseek-v4.1-flash-high".to_string()),
+                model_url: Some("gemini-api://sb--deepseek-v4.1-flash~ehigh".to_string()),
+                model_id: Some("companion/sb--deepseek-v4.1-flash-high".to_string()),
                 context_window_options: Vec::new(),
                 ..LsModelConfig::default()
             },
@@ -5935,7 +5935,7 @@ fn resolve_attribution_resolves_canonical_deepseek_v4_1_flash_with_and_without_m
                 }),
                 provider: Some("MODEL_PROVIDER_GOOGLE".to_string()),
                 model_url: None,
-                model_id: Some("companion/or--deepseek-v4.1-flash-medium".to_string()),
+                model_id: Some("companion/sb--deepseek-v4.1-flash-medium".to_string()),
                 context_window_options: Vec::new(),
                 ..LsModelConfig::default()
             },
@@ -5960,7 +5960,7 @@ fn resolve_attribution_resolves_canonical_deepseek_v4_1_flash_with_and_without_m
         ),
         (
             "MODEL_PLACEHOLDER_M748",
-            "openrouter",
+            "sandbase",
             "deepseek/deepseek-v4.1-flash-1214",
         ),
         (
@@ -5970,7 +5970,7 @@ fn resolve_attribution_resolves_canonical_deepseek_v4_1_flash_with_and_without_m
         ),
         (
             "MODEL_PLACEHOLDER_M747",
-            "openrouter",
+            "sandbase",
             "deepseek/deepseek-v4.1-flash-1214",
         ),
     ] {

@@ -5,13 +5,13 @@ import {
   DEFAULT_ENABLED_MODELS,
   DEFAULT_ENABLED_OLLAMA_MODELS,
   DEFAULT_ENABLED_OPENCODE_GO_MODELS,
-  DEFAULT_ENABLED_OPENROUTER_MODELS,
+  DEFAULT_ENABLED_SANDBASE_MODELS,
   DEFAULT_MODEL_PRESETS,
   DEFAULT_OLLAMA_CONFIG,
   DEFAULT_OLLAMA_MODEL_PRESETS,
   DEFAULT_OPENCODE_GO_CONFIG,
-  DEFAULT_OPENROUTER_CONFIG,
-  DEFAULT_OPENROUTER_MODEL_PRESETS,
+  DEFAULT_SANDBASE_CONFIG,
+  DEFAULT_SANDBASE_MODEL_PRESETS,
   PLACEHOLDER_API_KEY,
 } from "./catalogs.ts";
 import {
@@ -31,7 +31,7 @@ import {
 import {
   dedupeNormalizedModelIds,
   normalizeOllamaConfigModelId,
-  normalizeOpenRouterConfigModelId,
+  normalizeSandBaseConfigModelId,
 } from "./placeholder_models.ts";
 import type {
   AccountPlanMode,
@@ -44,8 +44,8 @@ import type {
   CodexUsageLimits,
   CodexUsageWindow,
   CodingFilterReason,
-  GetOpenRouterKeyResult,
-  GetOpenRouterModelsResult,
+  GetSandBaseKeyResult,
+  GetSandBaseModelsResult,
   HostPlatform,
   InstallChannel,
   IntegrationState,
@@ -58,16 +58,16 @@ import type {
   OpenCodeGoUsage,
   OpenCodeGoUsageSnapshot,
   OpenCodeGoUsageWindow,
-  OpenRouterKeyStatusSnapshot,
-  OpenRouterModelInfo,
-  OpenRouterModelPricing,
+  SandBaseKeyStatusSnapshot,
+  SandBaseModelInfo,
+  SandBaseModelPricing,
   ProxyHealthSummary,
   RecentCallSnapshot,
   RedactedCodexConfig,
   RedactedConfig,
   RedactedOllamaConfig,
   RedactedOpenCodeGoConfig,
-  RedactedOpenRouterConfig,
+  RedactedSandBaseConfig,
   ResolvedAccountPlan,
   SettingsSnapshot,
   StartCodexLoginPayload,
@@ -232,11 +232,11 @@ function parseRedactedOllamaConfig(raw: unknown): RedactedOllamaConfig | null {
   };
 }
 
-export function parseRedactedOpenRouterConfig(raw: unknown): RedactedOpenRouterConfig | null {
+export function parseRedactedSandBaseConfig(raw: unknown): RedactedSandBaseConfig | null {
   if (raw === undefined) {
     return {
-      ...DEFAULT_OPENROUTER_CONFIG,
-      enabled_models: [...DEFAULT_ENABLED_OPENROUTER_MODELS],
+      ...DEFAULT_SANDBASE_CONFIG,
+      enabled_models: [...DEFAULT_ENABLED_SANDBASE_MODELS],
     };
   }
   if (!isRecord(raw)) return null;
@@ -261,7 +261,7 @@ export function parseRedactedOpenRouterConfig(raw: unknown): RedactedOpenRouterC
 
   const enabledModels = parseEnabledModelsArray(
     raw.enabled_models,
-    DEFAULT_ENABLED_OPENROUTER_MODELS,
+    DEFAULT_ENABLED_SANDBASE_MODELS,
   );
   if (enabledModels === null) return null;
 
@@ -269,7 +269,7 @@ export function parseRedactedOpenRouterConfig(raw: unknown): RedactedOpenRouterC
     base_url: baseUrl,
     api_key_configured: apiKeyConfigured,
     api_key_hint: apiKeyHint,
-    enabled_models: dedupeNormalizedModelIds(enabledModels, normalizeOpenRouterConfigModelId),
+    enabled_models: dedupeNormalizedModelIds(enabledModels, normalizeSandBaseConfigModelId),
     timeout_secs: timeoutSecs,
     zdr_only: zdrOnly,
   };
@@ -319,8 +319,8 @@ export function parseRedactedConfig(raw: unknown): RedactedConfig | null {
   const ollamaLocal = parseRedactedOllamaLocalConfig(raw.providers.ollama_local);
   if (ollamaLocal === null) return null;
 
-  const openrouter = parseRedactedOpenRouterConfig(raw.providers.openrouter);
-  if (openrouter === null) return null;
+  const sandbase = parseRedactedSandBaseConfig(raw.providers.sandbase);
+  if (sandbase === null) return null;
 
   const opencodeGo = parseRedactedOpenCodeGoConfig(raw.providers.opencode_go);
   if (opencodeGo === null) return null;
@@ -365,7 +365,7 @@ export function parseRedactedConfig(raw: unknown): RedactedConfig | null {
       codex,
       ollama,
       ollama_local: ollamaLocal,
-      openrouter,
+      sandbase,
       opencode_go: opencodeGo,
     },
     launcher_auto_start: lenientOptionalBoolean(raw.launcher_auto_start),
@@ -703,7 +703,7 @@ const VALID_CODING_FILTER_REASONS: ReadonlySet<string> = new Set<CodingFilterRea
   "non_coding_specialty",
 ]);
 
-function parseOpenRouterModelPricing(raw: unknown): OpenRouterModelPricing {
+function parseSandBaseModelPricing(raw: unknown): SandBaseModelPricing {
   if (!isRecord(raw)) {
     return {
       prompt: null,
@@ -724,7 +724,7 @@ function parseOpenRouterModelPricing(raw: unknown): OpenRouterModelPricing {
   };
 }
 
-function parseOpenRouterModelInfo(raw: unknown): OpenRouterModelInfo | null {
+function parseSandBaseModelInfo(raw: unknown): SandBaseModelInfo | null {
   if (!isRecord(raw)) return null;
   const id = asNonEmptyString(raw.id);
   const name = asNonEmptyString(raw.name);
@@ -749,7 +749,7 @@ function parseOpenRouterModelInfo(raw: unknown): OpenRouterModelInfo | null {
     name,
     context_length: contextLength,
     max_output_tokens: maxOutputTokens,
-    pricing: parseOpenRouterModelPricing(raw.pricing),
+    pricing: parseSandBaseModelPricing(raw.pricing),
     supports_reasoning: asBoolean(raw.supports_reasoning) ?? false,
     supports_vision: asBoolean(raw.supports_vision) ?? false,
     supports_tools: asBoolean(raw.supports_tools) ?? false,
@@ -761,15 +761,15 @@ function parseOpenRouterModelInfo(raw: unknown): OpenRouterModelInfo | null {
   };
 }
 
-export function parseGetOpenRouterModelsResult(raw: unknown): GetOpenRouterModelsResult | null {
+export function parseGetSandBaseModelsResult(raw: unknown): GetSandBaseModelsResult | null {
   if (!isRecord(raw) || !Array.isArray(raw.models)) return null;
   const totalCount = asFiniteNumber(raw.total_count);
   const cached = asBoolean(raw.cached);
   if (totalCount === null || totalCount < 0 || cached === null) return null;
 
-  const models: OpenRouterModelInfo[] = [];
+  const models: SandBaseModelInfo[] = [];
   for (const item of raw.models) {
-    const parsed = parseOpenRouterModelInfo(item);
+    const parsed = parseSandBaseModelInfo(item);
     if (parsed) models.push(parsed);
   }
 
@@ -783,7 +783,7 @@ export function parseGetOpenRouterModelsResult(raw: unknown): GetOpenRouterModel
   const fetchedAtMs = lenientOptionalNumber(raw.fetched_at_ms);
   const curatedModels = parseModelPresetsWithFallback(
     raw.curated_models,
-    DEFAULT_OPENROUTER_MODEL_PRESETS,
+    DEFAULT_SANDBASE_MODEL_PRESETS,
   );
 
   return {
@@ -798,9 +798,9 @@ export function parseGetOpenRouterModelsResult(raw: unknown): GetOpenRouterModel
   };
 }
 
-export function parseOpenRouterKeyStatusSnapshot(
+export function parseSandBaseKeyStatusSnapshot(
   raw: unknown,
-): OpenRouterKeyStatusSnapshot | null {
+): SandBaseKeyStatusSnapshot | null {
   if (!isRecord(raw)) return null;
   const includeByokInLimit = asBoolean(raw.include_byok_in_limit);
   const usageUsd = asFiniteNumber(raw.usage_usd);
@@ -856,15 +856,15 @@ export function parseOpenRouterKeyStatusSnapshot(
   };
 }
 
-export function parseGetOpenRouterKeyResult(raw: unknown): GetOpenRouterKeyResult | null {
+export function parseGetSandBaseKeyResult(raw: unknown): GetSandBaseKeyResult | null {
   if (!isRecord(raw)) return null;
   const configured = asBoolean(raw.configured);
   const stale = asBoolean(raw.stale);
   if (configured === null || stale === null) return null;
 
-  let keyStatus: OpenRouterKeyStatusSnapshot | null = null;
+  let keyStatus: SandBaseKeyStatusSnapshot | null = null;
   if (raw.key_status !== undefined && raw.key_status !== null) {
-    keyStatus = parseOpenRouterKeyStatusSnapshot(raw.key_status);
+    keyStatus = parseSandBaseKeyStatusSnapshot(raw.key_status);
     if (keyStatus === null) return null;
   }
 
@@ -991,8 +991,8 @@ export function parseSettingsSnapshot(raw: unknown): SettingsSnapshot | null {
     ollama_balance: config.providers.ollama.api_key_configured
       ? parseOllamaBalanceStatus(raw.ollama_balance)
       : null,
-    openrouter_key_status: config.providers.openrouter.api_key_configured
-      ? parseOpenRouterKeyStatusSnapshot(raw.openrouter_key_status)
+    sandbase_key_status: config.providers.sandbase.api_key_configured
+      ? parseSandBaseKeyStatusSnapshot(raw.sandbase_key_status)
       : null,
     opencode_go_usage: parseOpenCodeGoUsageSnapshot(raw.opencode_go_usage),
     antigravity_subscription: parseAntigravitySubscription(raw.antigravity_subscription),
@@ -1088,20 +1088,20 @@ export function parseStartCodexLoginPayload(raw: unknown): StartCodexLoginPayloa
 
 export function validateApiKey(
   raw: string,
-  provider: "gemini" | "ollama" | "openrouter" = "gemini",
+  provider: "gemini" | "ollama" | "sandbase" = "gemini",
 ): string | null {
   const trimmed = raw.trim();
   if (!trimmed) {
     if (provider === "ollama") return "Paste an Ollama API key first.";
-    if (provider === "openrouter") return "Paste an OpenRouter API key first.";
+    if (provider === "sandbase") return "Paste an SandBase API key first.";
     return "Paste a Google AI Studio API key first.";
   }
   if (trimmed.toLowerCase() === PLACEHOLDER_API_KEY) {
     if (provider === "ollama") {
       return "Placeholder key cannot be saved. Paste a real Ollama API key.";
     }
-    if (provider === "openrouter") {
-      return "Placeholder key cannot be saved. Paste a real OpenRouter API key.";
+    if (provider === "sandbase") {
+      return "Placeholder key cannot be saved. Paste a real SandBase API key.";
     }
     return "Placeholder key cannot be saved. Paste a real Gemini API key.";
   }

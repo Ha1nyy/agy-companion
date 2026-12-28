@@ -39,48 +39,48 @@
   "total_count": 2,
   "coding_ready_count": 2,
   "zdr_fetched": false,
-  "zdr_error": "OpenRouter ZDR endpoints request failed: HTTP 503",
+  "zdr_error": "SandBase ZDR endpoints request failed: HTTP 503",
   "cached": false,
   "fetched_at_ms": 1747300000000,
   "curated_models": [
     {
       "id": "anthropic/claude-opus-5.5",
-      "display_name": "Claude Opus 5.5 (OpenRouter)",
+      "display_name": "Claude Opus 5.5 (SandBase)",
       "short_label": "Claude Opus 5.5"
     },
     {
       "id": "anthropic/claude-sonnet-5.5",
-      "display_name": "Claude Sonnet 5.5 (OpenRouter)",
+      "display_name": "Claude Sonnet 5.5 (SandBase)",
       "short_label": "Claude Sonnet 5.5"
     },
     {
       "id": "openai/gpt-6.3-astra",
-      "display_name": "GPT-6.3 Astra (OpenRouter)",
+      "display_name": "GPT-6.3 Astra (SandBase)",
       "short_label": "GPT-6.3 Astra"
     },
     {
       "id": "google/gemini-4-neon",
-      "display_name": "Gemini 4 Neon (OpenRouter)",
+      "display_name": "Gemini 4 Neon (SandBase)",
       "short_label": "Gemini 4 Neon"
     },
     {
       "id": "moonshotai/kimi-k3.1-pro",
-      "display_name": "Kimi K3.1 Pro (OpenRouter)",
+      "display_name": "Kimi K3.1 Pro (SandBase)",
       "short_label": "Kimi K3.1 Pro"
     },
     {
       "id": "deepseek-v4.1-flash",
-      "display_name": "DeepSeek V4.1 Flash (OpenRouter)",
+      "display_name": "DeepSeek V4.1 Flash (SandBase)",
       "short_label": "DeepSeek V4.1 Flash"
     },
     {
       "id": "z-ai/glm-5.4",
-      "display_name": "GLM-5.4 (OpenRouter)",
+      "display_name": "GLM-5.4 (SandBase)",
       "short_label": "GLM-5.4"
     },
     {
       "id": "qwen/qwen4-max",
-      "display_name": "Qwen4 Max (OpenRouter)",
+      "display_name": "Qwen4 Max (SandBase)",
       "short_label": "Qwen4 Max"
     }
   ]

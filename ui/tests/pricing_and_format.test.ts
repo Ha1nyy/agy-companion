@@ -26,21 +26,21 @@ import {
   formatModelLabel,
   formatProviderBadge,
   formatProviderFullName,
-  getLiveOpenRouterPriceRevision,
+  getLiveSandBasePriceRevision,
   getModelContextWindow,
   getModelListPrice,
   isBuiltinProvider,
   sessionModelKey,
-  setLiveOpenRouterModelPrices,
+  setLiveSandBaseModelPrices,
   stripPickerProviderSuffix,
   usageModelKey,
 } from "../src/pricing.ts";
 import {
   DEFAULT_MODEL_PRESETS,
-  DEFAULT_OPENROUTER_MODEL_PRESETS,
+  DEFAULT_SANDBASE_MODEL_PRESETS,
 } from "../src/catalogs.ts";
 import { parseSettingsSnapshot } from "../src/decoders.ts";
-import { type OpenRouterModelInfo, type UsageSummary } from "../src/types.ts";
+import { type SandBaseModelInfo, type UsageSummary } from "../src/types.ts";
 import { parseUsageSummary } from "../src/usage_decoders.ts";
 
 function loadFixture(name: string): unknown {
@@ -935,7 +935,7 @@ describe("pricing.ts list prices, token cost math & rollups", () => {
     assert.equal(formatModelLabel("   ", []), "Unknown model");
 
     // Picker provider suffix stripping across every formatModelLabel return path while preserving variants
-    for (const suffix of [" (AI Studio)", " (Codex)", " (Ollama)", " (OpenRouter)", " (OpenCode Go)"]) {
+    for (const suffix of [" (AI Studio)", " (Codex)", " (Ollama)", " (SandBase)", " (OpenCode Go)"]) {
       assert.equal(stripPickerProviderSuffix(`DeepSeek V4.1 Flash${suffix}`), "DeepSeek V4.1 Flash");
     }
     assert.equal(stripPickerProviderSuffix("DeepSeek V4.1 Flash (TEE)"), "DeepSeek V4.1 Flash (TEE)");
@@ -944,17 +944,17 @@ describe("pricing.ts list prices, token cost math & rollups", () => {
 
     assert.equal(formatModelLabel("ocgo-future-model", [], "Future Model (OpenCode Go)"), "Future Model");
     assert.equal(formatModelLabel("ocgo-future-model", [], " (OpenCode Go)"), "future-model");
-    assert.equal(formatModelLabel("deepseek-v4.1-flash", DEFAULT_OPENROUTER_MODEL_PRESETS, null, "openrouter"), "DeepSeek V4.1 Flash");
+    assert.equal(formatModelLabel("deepseek-v4.1-flash", DEFAULT_SANDBASE_MODEL_PRESETS, null, "sandbase"), "DeepSeek V4.1 Flash");
     assert.equal(
-      formatModelLabel("deepseek/deepseek-v4.1-flash:tee", [], "deepseek/deepseek-v4.1-flash:tee (OpenRouter)"),
+      formatModelLabel("deepseek/deepseek-v4.1-flash:tee", [], "deepseek/deepseek-v4.1-flash:tee (SandBase)"),
       "deepseek/deepseek-v4.1-flash:tee",
     );
     assert.equal(
-      formatModelLabel("deepseek/deepseek-v4.1-flash:tee", [], "DeepSeek V4.1 Flash (TEE) (OpenRouter)"),
+      formatModelLabel("deepseek/deepseek-v4.1-flash:tee", [], "DeepSeek V4.1 Flash (TEE) (SandBase)"),
       "DeepSeek V4.1 Flash (TEE)",
     );
-    assert.equal(formatModelLabel("custom/model:free", [], "Custom (free) (OpenRouter)"), "Custom (free)");
-    assert.equal(formatModelLabel("custom/model", [], " (OpenRouter)"), "custom/model");
+    assert.equal(formatModelLabel("custom/model:free", [], "Custom (free) (SandBase)"), "Custom (free)");
+    assert.equal(formatModelLabel("custom/model", [], " (SandBase)"), "custom/model");
 
     // Canonical and historical concrete DeepSeek V4.1 Flash IDs format cleanly regardless of noisy displayName
     for (const dsId of [
@@ -964,10 +964,10 @@ describe("pricing.ts list prices, token cost math & rollups", () => {
       "deepseek/deepseek-v4.1-flash",
       "deepseek/deepseek-v4.1-flash-1017",
       "deepseek/deepseek-v4.1-flash-1214",
-      "or--deepseek~sdeepseek-v4.1-flash-1017~ehigh",
+      "sb--deepseek~sdeepseek-v4.1-flash-1017~ehigh",
       "ollama--deepseek-v4.1-flash~c1214~ehigh",
     ]) {
-      assert.equal(formatModelLabel(dsId, [], "deepseek/deepseek-v4.1-flash (OpenRouter)"), "DeepSeek V4.1 Flash");
+      assert.equal(formatModelLabel(dsId, [], "deepseek/deepseek-v4.1-flash (SandBase)"), "DeepSeek V4.1 Flash");
       assert.equal(formatModelLabel(dsId, []), "DeepSeek V4.1 Flash");
     }
 
@@ -1197,10 +1197,10 @@ describe("dom.ts pure formatters", () => {
     assert.equal(formatResolvedPlanLabel(null), null);
   });
 
-  it("formats OpenRouter provider badges/labels and applies live per-token -> per-1M pricing overlay", () => {
-    assert.equal(formatProviderBadge("openrouter", "proxy"), "OpenRouter");
-    assert.equal(formatProviderFullName("openrouter", "proxy"), "OpenRouter");
-    assert.equal(isBuiltinProvider("openrouter", "proxy"), false);
+  it("formats SandBase provider badges/labels and applies live per-token -> per-1M pricing overlay", () => {
+    assert.equal(formatProviderBadge("sandbase", "proxy"), "SandBase");
+    assert.equal(formatProviderFullName("sandbase", "proxy"), "SandBase");
+    assert.equal(isBuiltinProvider("sandbase", "proxy"), false);
 
     assert.equal(formatModelLabel("anthropic/claude-opus-5.5", []), "Claude Opus 5.5");
     assert.equal(formatModelLabel("moonshotai/kimi-k3.1-pro", []), "Kimi K3.1 Pro");
@@ -1230,22 +1230,22 @@ describe("dom.ts pure formatters", () => {
       MODEL_LIST_PRICES["deepseek-v4.1-flash:1214"],
     );
     assert.deepEqual(
-      getModelListPrice("deepseek-v4.1-flash", "openrouter"),
+      getModelListPrice("deepseek-v4.1-flash", "sandbase"),
       MODEL_LIST_PRICES["deepseek/deepseek-v4.1-flash-1214"],
     );
-    assert.equal(getModelContextWindow("deepseek-v4.1-flash", "openrouter"), 1_048_576);
+    assert.equal(getModelContextWindow("deepseek-v4.1-flash", "sandbase"), 1_048_576);
     assert.equal(getModelContextWindow("deepseek-v4.1-flash", "ollama"), 1_048_576);
     assert.equal(formatModelLabel("z-ai/glm-5.4", []), "GLM-5.4");
     assert.equal(formatModelLabel("qwen/qwen4-max", []), "Qwen4 Max");
 
-    // Static curated OpenRouter pricing resolves before live overlay loads
+    // Static curated SandBase pricing resolves before live overlay loads
     const staticOpus = getModelListPrice("anthropic/claude-opus-5.5");
     assert.ok(staticOpus !== null);
     assert.equal(staticOpus.inputPerM, 4.0);
     assert.equal(staticOpus.outputPerM, 20.0);
 
-    const revBefore = getLiveOpenRouterPriceRevision();
-    const sampleLiveModels: OpenRouterModelInfo[] = [
+    const revBefore = getLiveSandBasePriceRevision();
+    const sampleLiveModels: SandBaseModelInfo[] = [
       {
         id: "anthropic/claude-opus-5.5",
         name: "Claude Opus 5.5",
@@ -1313,8 +1313,8 @@ describe("dom.ts pure formatters", () => {
         zdr_strict: false,
       },
       {
-        id: "openrouter/auto",
-        name: "OpenRouter Auto",
+        id: "sandbase/auto",
+        name: "SandBase Auto",
         context_length: 2_000_000,
         max_output_tokens: 128_000,
         pricing: {
@@ -1336,24 +1336,24 @@ describe("dom.ts pure formatters", () => {
       },
     ];
     try {
-      setLiveOpenRouterModelPrices(sampleLiveModels);
+      setLiveSandBaseModelPrices(sampleLiveModels);
 
-      assert.equal(getLiveOpenRouterPriceRevision(), revBefore + 1);
+      assert.equal(getLiveSandBasePriceRevision(), revBefore + 1);
 
       // Identical refresh is a no-op and must not bump revision
-      setLiveOpenRouterModelPrices(sampleLiveModels.map((m) => ({ ...m, pricing: { ...m.pricing } })));
-      assert.equal(getLiveOpenRouterPriceRevision(), revBefore + 1);
+      setLiveSandBaseModelPrices(sampleLiveModels.map((m) => ({ ...m, pricing: { ...m.pricing } })));
+      assert.equal(getLiveSandBasePriceRevision(), revBefore + 1);
 
       // Changing any priced field (e.g. context_length) increments revision
-      setLiveOpenRouterModelPrices(
+      setLiveSandBaseModelPrices(
         sampleLiveModels.map((m) =>
           m.id === "x-ai/grok-4.7" ? { ...m, context_length: 2_000_000 } : m,
         ),
       );
-      assert.equal(getLiveOpenRouterPriceRevision(), revBefore + 2);
+      assert.equal(getLiveSandBasePriceRevision(), revBefore + 2);
       // Restore original sample for assertions below
-      setLiveOpenRouterModelPrices(sampleLiveModels);
-      assert.equal(getLiveOpenRouterPriceRevision(), revBefore + 3);
+      setLiveSandBaseModelPrices(sampleLiveModels);
+      assert.equal(getLiveSandBasePriceRevision(), revBefore + 3);
 
       // Live overlay overrides static curated rate
       const liveOpus = getModelListPrice("anthropic/claude-opus-5.5");
@@ -1386,10 +1386,10 @@ describe("dom.ts pure formatters", () => {
       assert.equal(freeCost.totalUsd, 0);
 
       // Dynamic router with null prompt/completion stays unpriced null
-      assert.equal(getModelListPrice("openrouter/auto"), null);
+      assert.equal(getModelListPrice("sandbase/auto"), null);
 
-      // Live overlay for deepseek/deepseek-v4.1-flash-1214 applies to canonical deepseek-v4.1-flash under openrouter
-      setLiveOpenRouterModelPrices([
+      // Live overlay for deepseek/deepseek-v4.1-flash-1214 applies to canonical deepseek-v4.1-flash under sandbase
+      setLiveSandBaseModelPrices([
         {
           id: "deepseek/deepseek-v4.1-flash-1214",
           name: "DeepSeek V4.1 Flash",
@@ -1413,15 +1413,15 @@ describe("dom.ts pure formatters", () => {
           zdr_strict: false,
         },
       ]);
-      const liveDs = getModelListPrice("deepseek-v4.1-flash", "openrouter");
+      const liveDs = getModelListPrice("deepseek-v4.1-flash", "sandbase");
       assert.ok(liveDs !== null);
       assert.ok(Math.abs(liveDs.inputPerM - 0.12) < 1e-9);
       assert.ok(Math.abs(liveDs.cachedPerM - 0.012) < 1e-9);
       assert.ok(Math.abs(liveDs.outputPerM - 0.48) < 1e-9);
       assert.equal(liveDs.contextWindow, 1_048_576);
-      assert.deepEqual(getModelListPrice("or--deepseek-v4.1-flash~ehigh"), liveDs);
+      assert.deepEqual(getModelListPrice("sb--deepseek-v4.1-flash~ehigh"), liveDs);
     } finally {
-      setLiveOpenRouterModelPrices([]);
+      setLiveSandBaseModelPrices([]);
     }
   });
 });

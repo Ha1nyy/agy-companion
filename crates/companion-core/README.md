@@ -12,16 +12,16 @@ Shared domain types, config/auth persistence, quota stores, usage accounting, an
 | `src/config/raw.rs` | Raw JSON deserialization DTOs (`RawConfig`, `RawProxyConfig`, provider raw structs) for domain error mapping |
 | `src/config/ollama_local.rs` | `OllamaLocalConfig`, `OllamaLocalConfigPatch`, and default-omitted Local Ollama config schema |
 | `src/config/tests.rs` | Unit tests for `Config` schema v1, transactional `apply_patch`, XDG/Windows path precedence, and `0600` I/O |
-| `src/auth/mod.rs` | `AuthStore` (`auth/{gemini,codex,ollama,openrouter,opencode-go}.json`), `SecretString`, `0700`/`0600` writes, and locks |
-| `src/auth/openrouter.rs` | `OpenRouterCredentials`, API key validation/quarantine, and `<auth_dir>/openrouter.json` path helpers |
+| `src/auth/mod.rs` | `AuthStore` (`auth/{gemini,codex,ollama,sandbase,opencode-go}.json`), `SecretString`, `0700`/`0600` writes, and locks |
+| `src/auth/sandbase.rs` | `SandBaseCredentials`, API key validation/quarantine, and `<auth_dir>/sandbase.json` path helpers |
 | `src/auth/tests.rs` | Unit tests for `AuthStore` roundtrips, `SecretString` redaction, `0600`/symlink guards, and refresh locks |
 | `src/fs_safe.rs` | `FsError`, path validation, atomic writes with Windows retry, symlink/FIFO guards, and TOCTOU bounded reads |
 | `src/protocol.rs` | Shared compiled wire DTOs (`HealthResponse`, `StatsSnapshot`, `ProxyHealthSummary`, `CloudCodeStatus`) |
 | `src/validation.rs` | Placeholder key constant, redacted `ApiKey`/`CsrfToken`, loopback `LsEndpoint`, and RFC 3986 URL validators |
-| `src/models/mod.rs` | Curated Gemini 3.8+/4+, Codex, Ollama, and OpenRouter catalogs, compaction windows, and model canonicalization |
+| `src/models/mod.rs` | Curated Gemini 3.8+/4+, Codex, Ollama, and SandBase catalogs, compaction windows, and model canonicalization |
 | `src/models/routing/` | `ProviderId` (+ `OllamaLocal`), `CanonicalModelRef`, `RoutingEffort`, `<code->--<escaped>` slug codec |
 | `src/models/ollama_local.rs` | `LocalOllamaModelInfo`, `num_ctx` / tag validation (incl. Hugging Face `/` & `:`), and `(Ollama Local)` labels |
-| `src/models/openrouter.rs` | OpenRouter ID validation, `or--` proxy slug helpers (delegating to `models/routing/`), and curated starter catalog |
+| `src/models/sandbase.rs` | SandBase ID validation, `or--` proxy slug helpers (delegating to `models/routing/`), and curated starter catalog |
 | `src/models/tests.rs` | Unit tests for curated provider catalogs, model validation, static placeholders, and canonicalization |
 | `src/redaction.rs` | `RedactedConfig` projections and `mask_api_key` / `api_key_hint` / `mask_account_id` helpers |
 | `src/update.rs` | `InstallChannel`, strict `SemVer` parser/comparator, `UpdateState` v2 persistence, and `0600` update locks |
@@ -32,6 +32,6 @@ Shared domain types, config/auth persistence, quota stores, usage accounting, an
 | `src/codex_quota.rs` | Passive Codex rate-limit DTOs and optional `0600` `codex-quota.db` store scoped by opaque sign-in binding |
 | `src/opencode_go/` | OpenCode Go IDs, curated `seed.rs`, `/v1/models` parser, effort & tool capabilities (`mod.rs`, `seed.rs`, `tests.rs`) |
 | `src/ollama_quota/` | Ollama Cloud balance/quota DTOs and optional `0600` `ollama-quota.db` cache with poll cooldowns |
-| `src/openrouter_quota/` | OpenRouter key status, model price, and per-call cost DTOs plus optional `0600` `openrouter-quota.db` store |
+| `src/sandbase_quota/` | SandBase key status, model price, and per-call cost DTOs plus optional `0600` `sandbase-quota.db` store |
 | `src/integration/` | Modular zero-`eval` shell hooks (`mod`, `templates`, `markers`, `fs_inspect`, `lifecycle`, `enable`, `disable`, `strip`) |
 | `src/dev_debug/` | Optional (`dev-debug`) `DebugConfig`, secret redaction, `0700`/`0600` `DebugCacheStore`, and capture TTL sweeper |

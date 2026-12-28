@@ -83,7 +83,7 @@ export interface RedactedOllamaConfig {
   api_key_hint: string | null;
 }
 
-export interface RedactedOpenRouterConfig {
+export interface RedactedSandBaseConfig {
   base_url: string;
   api_key_configured: boolean;
   api_key_hint: string | null;
@@ -137,7 +137,7 @@ export interface RedactedConfig {
     codex: RedactedCodexConfig;
     ollama: RedactedOllamaConfig;
     ollama_local?: RedactedOllamaLocalConfig;
-    openrouter: RedactedOpenRouterConfig;
+    sandbase: RedactedSandBaseConfig;
     opencode_go?: RedactedOpenCodeGoConfig;
   };
   launcher_auto_start: boolean | null;
@@ -320,7 +320,7 @@ export type CodingFilterReason =
   | "web_search_surcharge"
   | "non_coding_specialty";
 
-export interface OpenRouterModelPricing {
+export interface SandBaseModelPricing {
   prompt: number | null;
   completion: number | null;
   input_cache_read: number | null;
@@ -329,12 +329,12 @@ export interface OpenRouterModelPricing {
   image: number | null;
 }
 
-export interface OpenRouterModelInfo {
+export interface SandBaseModelInfo {
   id: string;
   name: string;
   context_length: number | null;
   max_output_tokens: number | null;
-  pricing: OpenRouterModelPricing;
+  pricing: SandBaseModelPricing;
   supports_reasoning: boolean;
   supports_vision: boolean;
   supports_tools: boolean;
@@ -345,8 +345,8 @@ export interface OpenRouterModelInfo {
   zdr_strict: boolean;
 }
 
-export interface GetOpenRouterModelsResult {
-  models: OpenRouterModelInfo[];
+export interface GetSandBaseModelsResult {
+  models: SandBaseModelInfo[];
   total_count: number;
   coding_ready_count: number;
   zdr_fetched: boolean;
@@ -356,7 +356,7 @@ export interface GetOpenRouterModelsResult {
   curated_models: ModelPreset[];
 }
 
-export interface OpenRouterKeyStatusSnapshot {
+export interface SandBaseKeyStatusSnapshot {
   label: string | null;
   limit_usd: number | null;
   limit_remaining_usd: number | null;
@@ -379,9 +379,9 @@ export interface OpenRouterKeyStatusSnapshot {
   last_error: string | null;
 }
 
-export interface GetOpenRouterKeyResult {
+export interface GetSandBaseKeyResult {
   configured: boolean;
-  key_status: OpenRouterKeyStatusSnapshot | null;
+  key_status: SandBaseKeyStatusSnapshot | null;
   stale: boolean;
   last_error: string | null;
 }
@@ -429,7 +429,7 @@ export interface SettingsSnapshot {
   codex_login_pending: boolean;
   codex_usage_limits?: CodexUsageLimits | null;
   ollama_balance?: OllamaBalanceStatus | null;
-  openrouter_key_status?: OpenRouterKeyStatusSnapshot | null;
+  sandbase_key_status?: SandBaseKeyStatusSnapshot | null;
   opencode_go_usage?: OpenCodeGoUsageSnapshot | null;
   antigravity_subscription: AntigravitySubscription | null;
   antigravity_subscription_state?: AntigravitySubscriptionState | null;
@@ -506,7 +506,7 @@ export type UsageCache = Partial<Record<UsageRange, CachedUsageEntry>>;
 
 export type ApiKeyPatch = "clear" | { set: string };
 
-export type TestConnectionProvider = "gemini" | "codex" | "ollama" | "ollama_local" | "openrouter";
+export type TestConnectionProvider = "gemini" | "codex" | "ollama" | "ollama_local" | "sandbase";
 
 export interface CodexSettingsPatch {
   base_url?: string;
@@ -527,7 +527,7 @@ export interface OllamaLocalSettingsPatch {
   num_ctx?: number | null;
 }
 
-export interface OpenRouterSettingsPatch {
+export interface SandBaseSettingsPatch {
   api_key?: ApiKeyPatch;
   base_url?: string;
   enabled_models?: string[];
@@ -544,7 +544,7 @@ export interface SaveSettingsArgs {
     codex?: CodexSettingsPatch;
     ollama?: OllamaSettingsPatch;
     ollama_local?: OllamaLocalSettingsPatch;
-    openrouter?: OpenRouterSettingsPatch;
+    sandbase?: SandBaseSettingsPatch;
   };
   account_plan?: AccountPlanChoice;
   check_for_updates?: boolean;
@@ -640,23 +640,23 @@ export interface AppState {
   ollamaKeyFeedback: InlineFeedback | null;
   ollamaModelFeedback: InlineFeedback | null;
 
-  openrouterApiKeyDraft?: string;
-  openrouterKeyEditOpen?: boolean;
-  openrouterClearConfirmOpen?: boolean;
-  openrouterSaving?: boolean;
-  openrouterTesting?: boolean;
-  openrouterClearing?: boolean;
-  openrouterKeyFeedback?: InlineFeedback | null;
-  openrouterModelFeedback?: InlineFeedback | null;
-  openrouterCatalog?: OpenRouterModelInfo[] | null;
-  openrouterCatalogTotalCount?: number;
-  openrouterCatalogCodingReadyCount?: number;
-  openrouterCatalogLoading?: boolean;
-  openrouterCatalogError?: string | null;
-  openrouterCatalogNote?: string | null;
-  openrouterZdrFetched?: boolean;
-  openrouterZdrError?: string | null;
-  openrouterZdrSaving?: boolean;
+  sandbaseApiKeyDraft?: string;
+  sandbaseKeyEditOpen?: boolean;
+  sandbaseClearConfirmOpen?: boolean;
+  sandbaseSaving?: boolean;
+  sandbaseTesting?: boolean;
+  sandbaseClearing?: boolean;
+  sandbaseKeyFeedback?: InlineFeedback | null;
+  sandbaseModelFeedback?: InlineFeedback | null;
+  sandbaseCatalog?: SandBaseModelInfo[] | null;
+  sandbaseCatalogTotalCount?: number;
+  sandbaseCatalogCodingReadyCount?: number;
+  sandbaseCatalogLoading?: boolean;
+  sandbaseCatalogError?: string | null;
+  sandbaseCatalogNote?: string | null;
+  sandbaseZdrFetched?: boolean;
+  sandbaseZdrError?: string | null;
+  sandbaseZdrSaving?: boolean;
 
   opencodeGoBusy?: boolean;
   openCodeGoConfigured?: boolean;

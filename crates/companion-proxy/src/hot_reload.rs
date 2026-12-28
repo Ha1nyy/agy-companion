@@ -6,13 +6,13 @@ use companion_core::fs_safe::{inspect_file_stamp, read_verified_bytes_for_stamp}
 use companion_core::{
     AuthStore, CODEX_AUTH_FILENAME, CodexCredentials, Config, CoreError, FileStamp, FsError,
     GEMINI_AUTH_FILENAME, GeminiCredentials, MAX_AUTH_FILE_BYTES, MAX_CONFIG_FILE_BYTES,
-    OLLAMA_AUTH_FILENAME, OPENCODE_GO_AUTH_FILENAME, OPENROUTER_AUTH_FILENAME, OllamaCredentials,
-    OpenRouterCredentials, RejectedReason, WakeDetector, inspect_auth_file_stamp,
+    OLLAMA_AUTH_FILENAME, OPENCODE_GO_AUTH_FILENAME, SANDBASE_AUTH_FILENAME, OllamaCredentials,
+    SandBaseCredentials, RejectedReason, WakeDetector, inspect_auth_file_stamp,
     read_verified_auth_bytes_for_stamp, validate_path,
 };
 use companion_providers::{
     CodexAuth, CodexQuotaPublisher, DEFAULT_LOCAL_OLLAMA_DISCOVERY_TIMEOUT,
-    LocalOllamaCatalogCache, OpenRouterCatalogPriceObserver, UsageCostObserver,
+    LocalOllamaCatalogCache, SandBaseCatalogPriceObserver, UsageCostObserver,
 };
 
 use crate::{ActiveProvider, ProxyError, build_active_provider};
@@ -236,7 +236,7 @@ struct HotReloadInner {
     auth_state: Option<WatchedFileState<Option<GeminiCredentials>>>,
     codex_auth_state: Option<WatchedFileState<Option<CodexCredentials>>>,
     ollama_auth_state: Option<WatchedFileState<Option<OllamaCredentials>>>,
-    openrouter_auth_state: Option<WatchedFileState<Option<OpenRouterCredentials>>>,
+    sandbase_auth_state: Option<WatchedFileState<Option<SandBaseCredentials>>>,
 }
 
 pub(crate) struct HotReloadProvider {
@@ -246,8 +246,8 @@ pub(crate) struct HotReloadProvider {
     auth_dir: Option<PathBuf>,
     env_fallback: bool,
     codex_quota_publisher: Option<CodexQuotaPublisher>,
-    openrouter_cost_observer: Option<Arc<dyn UsageCostObserver>>,
-    openrouter_price_observer: Option<Arc<dyn OpenRouterCatalogPriceObserver>>,
+    sandbase_cost_observer: Option<Arc<dyn UsageCostObserver>>,
+    sandbase_price_observer: Option<Arc<dyn SandBaseCatalogPriceObserver>>,
     local_ollama_catalog: Arc<LocalOllamaCatalogCache>,
     wake_detector: Arc<WakeDetector>,
     inner: RwLock<HotReloadInner>,
@@ -260,7 +260,7 @@ struct ReloadBaseline {
     auth: Option<WatchedFileBaseline<Option<GeminiCredentials>>>,
     codex_auth: Option<WatchedFileBaseline<Option<CodexCredentials>>>,
     ollama_auth: Option<WatchedFileBaseline<Option<OllamaCredentials>>>,
-    openrouter_auth: Option<WatchedFileBaseline<Option<OpenRouterCredentials>>>,
+    sandbase_auth: Option<WatchedFileBaseline<Option<SandBaseCredentials>>>,
 }
 
 struct CombinedReloadOutcome {
@@ -268,7 +268,7 @@ struct CombinedReloadOutcome {
     auth_outcome: Option<FileEvalOutcome<Option<GeminiCredentials>>>,
     codex_auth_outcome: Option<FileEvalOutcome<Option<CodexCredentials>>>,
     ollama_auth_outcome: Option<FileEvalOutcome<Option<OllamaCredentials>>>,
-    openrouter_auth_outcome: Option<FileEvalOutcome<Option<OpenRouterCredentials>>>,
+    sandbase_auth_outcome: Option<FileEvalOutcome<Option<SandBaseCredentials>>>,
     new_active: Option<ActiveProvider>,
 }
 
@@ -282,12 +282,12 @@ impl HotReloadProvider {
         initial_gemini_creds: Option<GeminiCredentials>,
         initial_codex_creds: Option<CodexCredentials>,
         initial_ollama_creds: Option<OllamaCredentials>,
-        initial_openrouter_creds: Option<OpenRouterCredentials>,
+        initial_sandbase_creds: Option<SandBaseCredentials>,
         active: ActiveProvider,
         env_fallback: bool,
         codex_quota_publisher: Option<CodexQuotaPublisher>,
-        openrouter_cost_observer: Option<Arc<dyn UsageCostObserver>>,
-        openrouter_price_observer: Option<Arc<dyn OpenRouterCatalogPriceObserver>>,
+        sandbase_cost_observer: Option<Arc<dyn UsageCostObserver>>,
+        sandbase_price_observer: Option<Arc<dyn SandBaseCatalogPriceObserver>>,
         local_ollama_catalog: Arc<LocalOllamaCatalogCache>,
         wake_detector: Arc<WakeDetector>,
     ) -> Result<Self, ProxyError> {
@@ -316,7 +316,7 @@ impl HotReloadProvider {
         }
 
         let auth_dir = auth_store.auth_dir().map(Path::to_path_buf);
-        let (auth_state, codex_auth_state, ollama_auth_state, openrouter_auth_state) =
+        let (auth_state, codex_auth_state, ollama_auth_state, sandbase_auth_state) =
             if let Some(ref dir) = auth_dir {
                 validate_path(dir)?;
                 let auth_stamp = inspect_auth_file_stamp(dir, GEMINI_AUTH_FILENAME);
@@ -370,24 +370,24 @@ impl HotReloadProvider {
                         .ok()
                         .flatten();
 
-                let openrouter_stamp = inspect_auth_file_stamp(dir, OPENROUTER_AUTH_FILENAME);
-                if let FileStamp::Rejected(reason) = openrouter_stamp {
-                    let openrouter_path = dir.join(OPENROUTER_AUTH_FILENAME);
+                let sandbase_stamp = inspect_auth_file_stamp(dir, SANDBASE_AUTH_FILENAME);
+                if let FileStamp::Rejected(reason) = sandbase_stamp {
+                    let sandbase_path = dir.join(SANDBASE_AUTH_FILENAME);
                     return Err(match reason {
                         RejectedReason::Symlink => FsError::SymlinkRejected {
-                            path: openrouter_path,
+                            path: sandbase_path,
                         }
                         .into(),
                         RejectedReason::NotRegularFile => FsError::NotRegularFile {
-                            path: openrouter_path,
+                            path: sandbase_path,
                         }
                         .into(),
                     });
                 }
-                let openrouter_raw_bytes = read_verified_auth_bytes_for_stamp(
+                let sandbase_raw_bytes = read_verified_auth_bytes_for_stamp(
                     dir,
-                    OPENROUTER_AUTH_FILENAME,
-                    &openrouter_stamp,
+                    SANDBASE_AUTH_FILENAME,
+                    &sandbase_stamp,
                 )
                 .ok()
                 .flatten();
@@ -424,9 +424,9 @@ impl HotReloadProvider {
                         ollama_raw_bytes,
                     )),
                     Some(WatchedFileState::new(
-                        initial_openrouter_creds,
-                        openrouter_stamp,
-                        openrouter_raw_bytes,
+                        initial_sandbase_creds,
+                        sandbase_stamp,
+                        sandbase_raw_bytes,
                     )),
                 )
             } else {
@@ -440,8 +440,8 @@ impl HotReloadProvider {
             auth_dir,
             env_fallback,
             codex_quota_publisher,
-            openrouter_cost_observer,
-            openrouter_price_observer,
+            sandbase_cost_observer,
+            sandbase_price_observer,
             local_ollama_catalog,
             wake_detector,
             inner: RwLock::new(HotReloadInner {
@@ -450,19 +450,19 @@ impl HotReloadProvider {
                 auth_state,
                 codex_auth_state,
                 ollama_auth_state,
-                openrouter_auth_state,
+                sandbase_auth_state,
             }),
             reload_lock: tokio::sync::Mutex::new(()),
         })
     }
 
     pub(crate) async fn active_provider(&self) -> ActiveProvider {
-        // Immediate off-thread stat of config.json + sibling auth/{gemini,codex,ollama,openrouter}.json
+        // Immediate off-thread stat of config.json + sibling auth/{gemini,codex,ollama,sandbase}.json
         // in one blocking call so config or credential changes are observed instantaneously without
         // holding locks.
         let stat_config_path = self.config_path.clone();
         let stat_auth_dir = self.auth_dir.clone();
-        let (cfg_stamp, auth_stamp, codex_stamp, ollama_stamp, openrouter_stamp) =
+        let (cfg_stamp, auth_stamp, codex_stamp, ollama_stamp, sandbase_stamp) =
             match tokio::task::spawn_blocking(move || {
                 let cfg = inspect_file_stamp(&stat_config_path);
                 let auth = stat_auth_dir
@@ -474,10 +474,10 @@ impl HotReloadProvider {
                 let ollama = stat_auth_dir
                     .as_deref()
                     .map(|dir| inspect_auth_file_stamp(dir, OLLAMA_AUTH_FILENAME));
-                let openrouter = stat_auth_dir
+                let sandbase = stat_auth_dir
                     .as_deref()
-                    .map(|dir| inspect_auth_file_stamp(dir, OPENROUTER_AUTH_FILENAME));
-                (cfg, auth, codex, ollama, openrouter)
+                    .map(|dir| inspect_auth_file_stamp(dir, SANDBASE_AUTH_FILENAME));
+                (cfg, auth, codex, ollama, sandbase)
             })
             .await
             {
@@ -491,7 +491,7 @@ impl HotReloadProvider {
                 }
             };
 
-        let (cfg_dec, auth_dec, codex_dec, ollama_dec, openrouter_dec) = {
+        let (cfg_dec, auth_dec, codex_dec, ollama_dec, sandbase_dec) = {
             let guard = self.inner.read().unwrap_or_else(|e| e.into_inner());
             let cfg_dec = guard.config_state.fast_check(&cfg_stamp);
             let auth_dec = match (&guard.auth_state, &auth_stamp) {
@@ -506,7 +506,7 @@ impl HotReloadProvider {
                 (Some(st), Some(stamp)) => st.fast_check(stamp),
                 _ => FileFastDecision::Cached,
             };
-            let openrouter_dec = match (&guard.openrouter_auth_state, &openrouter_stamp) {
+            let sandbase_dec = match (&guard.sandbase_auth_state, &sandbase_stamp) {
                 (Some(st), Some(stamp)) => st.fast_check(stamp),
                 _ => FileFastDecision::Cached,
             };
@@ -514,18 +514,18 @@ impl HotReloadProvider {
                 && auth_dec == FileFastDecision::Cached
                 && codex_dec == FileFastDecision::Cached
                 && ollama_dec == FileFastDecision::Cached
-                && openrouter_dec == FileFastDecision::Cached
+                && sandbase_dec == FileFastDecision::Cached
             {
                 return guard.active.clone();
             }
-            (cfg_dec, auth_dec, codex_dec, ollama_dec, openrouter_dec)
+            (cfg_dec, auth_dec, codex_dec, ollama_dec, sandbase_dec)
         };
 
         if cfg_dec != FileFastDecision::NeedsReload
             && auth_dec != FileFastDecision::NeedsReload
             && codex_dec != FileFastDecision::NeedsReload
             && ollama_dec != FileFastDecision::NeedsReload
-            && openrouter_dec != FileFastDecision::NeedsReload
+            && sandbase_dec != FileFastDecision::NeedsReload
         {
             let verify_cfg = matches!(cfg_dec, FileFastDecision::VerifySameStampBytes { .. })
                 .then(|| (self.config_path.clone(), cfg_stamp.clone()));
@@ -538,11 +538,11 @@ impl HotReloadProvider {
             let verify_ollama = matches!(ollama_dec, FileFastDecision::VerifySameStampBytes { .. })
                 .then(|| self.auth_dir.clone().zip(ollama_stamp.clone()))
                 .flatten();
-            let verify_openrouter = matches!(
-                openrouter_dec,
+            let verify_sandbase = matches!(
+                sandbase_dec,
                 FileFastDecision::VerifySameStampBytes { .. }
             )
-            .then(|| self.auth_dir.clone().zip(openrouter_stamp.clone()))
+            .then(|| self.auth_dir.clone().zip(sandbase_stamp.clone()))
             .flatten();
 
             let verify_res = tokio::task::spawn_blocking(move || {
@@ -558,15 +558,15 @@ impl HotReloadProvider {
                 let ollama_bytes = verify_ollama.map(|(dir, stamp)| {
                     read_verified_auth_bytes_for_stamp(&dir, OLLAMA_AUTH_FILENAME, &stamp)
                 });
-                let openrouter_bytes = verify_openrouter.map(|(dir, stamp)| {
-                    read_verified_auth_bytes_for_stamp(&dir, OPENROUTER_AUTH_FILENAME, &stamp)
+                let sandbase_bytes = verify_sandbase.map(|(dir, stamp)| {
+                    read_verified_auth_bytes_for_stamp(&dir, SANDBASE_AUTH_FILENAME, &stamp)
                 });
                 (
                     cfg_bytes,
                     auth_bytes,
                     codex_bytes,
                     ollama_bytes,
-                    openrouter_bytes,
+                    sandbase_bytes,
                 )
             })
             .await;
@@ -577,7 +577,7 @@ impl HotReloadProvider {
                     auth_bytes_opt,
                     codex_bytes_opt,
                     ollama_bytes_opt,
-                    openrouter_bytes_opt,
+                    sandbase_bytes_opt,
                 )) => {
                     let guard = self.inner.read().unwrap_or_else(|e| e.into_inner());
                     let cfg_ok = match (cfg_dec, cfg_bytes_opt) {
@@ -632,11 +632,11 @@ impl HotReloadProvider {
                         ) => st.matches_cached_bytes(stamp, &bytes, match_failed_bytes),
                         _ => false,
                     };
-                    let openrouter_ok = match (
-                        openrouter_dec,
-                        openrouter_bytes_opt,
-                        &guard.openrouter_auth_state,
-                        &openrouter_stamp,
+                    let sandbase_ok = match (
+                        sandbase_dec,
+                        sandbase_bytes_opt,
+                        &guard.sandbase_auth_state,
+                        &sandbase_stamp,
                     ) {
                         (FileFastDecision::Cached, _, _, _) => true,
                         (
@@ -647,7 +647,7 @@ impl HotReloadProvider {
                         ) => st.matches_cached_bytes(stamp, &bytes, match_failed_bytes),
                         _ => false,
                     };
-                    if cfg_ok && auth_ok && codex_ok && ollama_ok && openrouter_ok {
+                    if cfg_ok && auth_ok && codex_ok && ollama_ok && sandbase_ok {
                         return guard.active.clone();
                     }
                 }
@@ -671,8 +671,8 @@ impl HotReloadProvider {
         let reload_codex_auth = Arc::clone(&self.codex_auth);
         let env_fallback = self.env_fallback;
         let codex_quota_publisher = self.codex_quota_publisher.clone();
-        let openrouter_cost_observer = self.openrouter_cost_observer.clone();
-        let openrouter_price_observer = self.openrouter_price_observer.clone();
+        let sandbase_cost_observer = self.sandbase_cost_observer.clone();
+        let sandbase_price_observer = self.sandbase_price_observer.clone();
         let local_ollama_catalog = Arc::clone(&self.local_ollama_catalog);
         let reload_wake_detector = Arc::clone(&self.wake_detector);
         let outcome = match tokio::task::spawn_blocking(move || {
@@ -683,8 +683,8 @@ impl HotReloadProvider {
                 reload_codex_auth,
                 env_fallback,
                 codex_quota_publisher.as_ref(),
-                openrouter_cost_observer.as_ref(),
-                openrouter_price_observer.as_ref(),
+                sandbase_cost_observer.as_ref(),
+                sandbase_price_observer.as_ref(),
                 &local_ollama_catalog,
                 &reload_wake_detector,
                 baseline,
@@ -739,8 +739,8 @@ impl HotReloadProvider {
                 .ollama_auth_state
                 .as_ref()
                 .map(WatchedFileState::snapshot_baseline),
-            openrouter_auth: guard
-                .openrouter_auth_state
+            sandbase_auth: guard
+                .sandbase_auth_state
                 .as_ref()
                 .map(WatchedFileState::snapshot_baseline),
         }
@@ -764,11 +764,11 @@ impl HotReloadProvider {
         {
             ollama_state.apply_outcome(ollama_outcome);
         }
-        if let (Some(openrouter_state), Some(openrouter_outcome)) = (
-            &mut guard.openrouter_auth_state,
-            outcome.openrouter_auth_outcome,
+        if let (Some(sandbase_state), Some(sandbase_outcome)) = (
+            &mut guard.sandbase_auth_state,
+            outcome.sandbase_auth_outcome,
         ) {
-            openrouter_state.apply_outcome(openrouter_outcome);
+            sandbase_state.apply_outcome(sandbase_outcome);
         }
         if let Some(new_active) = outcome.new_active {
             guard.active = new_active;
@@ -942,8 +942,8 @@ fn evaluate_reload(
     codex_auth: Arc<dyn CodexAuth>,
     env_fallback: bool,
     codex_quota_publisher: Option<&CodexQuotaPublisher>,
-    openrouter_cost_observer: Option<&Arc<dyn UsageCostObserver>>,
-    openrouter_price_observer: Option<&Arc<dyn OpenRouterCatalogPriceObserver>>,
+    sandbase_cost_observer: Option<&Arc<dyn UsageCostObserver>>,
+    sandbase_price_observer: Option<&Arc<dyn SandBaseCatalogPriceObserver>>,
     local_ollama_catalog: &Arc<LocalOllamaCatalogCache>,
     wake_detector: &Arc<WakeDetector>,
     baseline: ReloadBaseline,
@@ -1010,19 +1010,19 @@ fn evaluate_reload(
         _ => None,
     };
 
-    let mut openrouter_auth_outcome = match (auth_dir.as_deref(), baseline.openrouter_auth.as_ref())
+    let mut sandbase_auth_outcome = match (auth_dir.as_deref(), baseline.sandbase_auth.as_ref())
     {
-        (Some(dir), Some(openrouter_baseline)) => {
-            let openrouter_path = dir.join(OPENROUTER_AUTH_FILENAME);
-            let openrouter_stamp = inspect_auth_file_stamp(dir, OPENROUTER_AUTH_FILENAME);
+        (Some(dir), Some(sandbase_baseline)) => {
+            let sandbase_path = dir.join(SANDBASE_AUTH_FILENAME);
+            let sandbase_stamp = inspect_auth_file_stamp(dir, SANDBASE_AUTH_FILENAME);
             Some(evaluate_file(
-                "auth/openrouter.json",
+                "auth/sandbase.json",
                 MAX_AUTH_FILE_BYTES,
-                openrouter_baseline,
-                openrouter_stamp,
-                |stamp| read_verified_auth_bytes_for_stamp(dir, OPENROUTER_AUTH_FILENAME, stamp),
+                sandbase_baseline,
+                sandbase_stamp,
+                |stamp| read_verified_auth_bytes_for_stamp(dir, SANDBASE_AUTH_FILENAME, stamp),
                 || None,
-                |bytes| OpenRouterCredentials::from_json_bytes(bytes, &openrouter_path),
+                |bytes| SandBaseCredentials::from_json_bytes(bytes, &sandbase_path),
             ))
         }
         _ => None,
@@ -1038,7 +1038,7 @@ fn evaluate_reload(
     let ollama_changed = ollama_auth_outcome
         .as_ref()
         .is_some_and(FileEvalOutcome::changed_value);
-    let openrouter_changed = openrouter_auth_outcome
+    let sandbase_changed = sandbase_auth_outcome
         .as_ref()
         .is_some_and(FileEvalOutcome::changed_value);
 
@@ -1046,7 +1046,7 @@ fn evaluate_reload(
         || auth_changed
         || codex_changed
         || ollama_changed
-        || openrouter_changed
+        || sandbase_changed
     {
         let effective_config = config_outcome.effective_value(&baseline.config.value);
         let fallback_memory_creds;
@@ -1082,17 +1082,17 @@ fn evaluate_reload(
                     &fallback_memory_ollama
                 }
             };
-        let fallback_memory_openrouter;
-        let effective_openrouter_creds: &Option<OpenRouterCredentials> = match (
-            openrouter_auth_outcome.as_ref(),
-            baseline.openrouter_auth.as_ref(),
+        let fallback_memory_sandbase;
+        let effective_sandbase_creds: &Option<SandBaseCredentials> = match (
+            sandbase_auth_outcome.as_ref(),
+            baseline.sandbase_auth.as_ref(),
         ) {
-            (Some(outcome), Some(openrouter_baseline)) => {
-                outcome.effective_value(&openrouter_baseline.value)
+            (Some(outcome), Some(sandbase_baseline)) => {
+                outcome.effective_value(&sandbase_baseline.value)
             }
             _ => {
-                fallback_memory_openrouter = auth_store.load_openrouter().ok().flatten();
-                &fallback_memory_openrouter
+                fallback_memory_sandbase = auth_store.load_sandbase().ok().flatten();
+                &fallback_memory_sandbase
             }
         };
 
@@ -1103,12 +1103,12 @@ fn evaluate_reload(
             &codex_auth,
             effective_ollama_creds.as_ref(),
             ollama_changed || baseline.ollama_auth.is_none(),
-            effective_openrouter_creds.as_ref(),
-            openrouter_changed || baseline.openrouter_auth.is_none(),
+            effective_sandbase_creds.as_ref(),
+            sandbase_changed || baseline.sandbase_auth.is_none(),
             env_fallback,
             codex_quota_publisher,
-            openrouter_cost_observer,
-            openrouter_price_observer,
+            sandbase_cost_observer,
+            sandbase_price_observer,
             local_ollama_catalog,
             wake_detector,
             Some(&auth_store),
@@ -1134,8 +1134,8 @@ fn evaluate_reload(
                     ollama_auth_outcome =
                         ollama_auth_outcome.map(FileEvalOutcome::into_failed_after_rebuild_error);
                 }
-                if openrouter_changed {
-                    openrouter_auth_outcome = openrouter_auth_outcome
+                if sandbase_changed {
+                    sandbase_auth_outcome = sandbase_auth_outcome
                         .map(FileEvalOutcome::into_failed_after_rebuild_error);
                 }
                 None
@@ -1150,7 +1150,7 @@ fn evaluate_reload(
         auth_outcome,
         codex_auth_outcome,
         ollama_auth_outcome,
-        openrouter_auth_outcome,
+        sandbase_auth_outcome,
         new_active,
     }
 }

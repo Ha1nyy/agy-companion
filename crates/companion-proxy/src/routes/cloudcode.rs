@@ -90,7 +90,7 @@ struct PickerInputs {
     codex: Vec<String>,
     ollama: Vec<String>,
     ollama_local: Vec<String>,
-    openrouter: Vec<String>,
+    sandbase: Vec<String>,
     opencode_go: Vec<String>,
 }
 
@@ -101,8 +101,8 @@ impl PickerInputs {
         let ollama_ready = active.ollama_authenticated && !active.ollama_enabled_models.is_empty();
         let ollama_local_ready =
             active.ollama_local_enabled && !active.ollama_local_enabled_models.is_empty();
-        let openrouter_ready =
-            active.openrouter_authenticated && !active.openrouter_enabled_models.is_empty();
+        let sandbase_ready =
+            active.sandbase_authenticated && !active.sandbase_enabled_models.is_empty();
         let opencode_go = match active.opencode_go_provider.as_ref() {
             Some(provider)
                 if !active.opencode_go_enabled_models.is_empty()
@@ -127,7 +127,7 @@ impl PickerInputs {
             codex: pick(codex_ready, &active.codex_enabled_models),
             ollama: pick(ollama_ready, &active.ollama_enabled_models),
             ollama_local: pick(ollama_local_ready, &active.ollama_local_enabled_models),
-            openrouter: pick(openrouter_ready, &active.openrouter_enabled_models),
+            sandbase: pick(sandbase_ready, &active.sandbase_enabled_models),
             opencode_go,
         }
     }
@@ -137,7 +137,7 @@ impl PickerInputs {
             && self.codex.is_empty()
             && self.ollama.is_empty()
             && self.ollama_local.is_empty()
-            && self.openrouter.is_empty()
+            && self.sandbase.is_empty()
             && self.opencode_go.is_empty()
     }
 
@@ -145,9 +145,9 @@ impl PickerInputs {
         &self,
         active: &crate::ActiveProvider,
         upstream_body: &[u8],
-        openrouter_metadata: &std::collections::HashMap<
+        sandbase_metadata: &std::collections::HashMap<
             String,
-            companion_core::OpenRouterModelPriceRecord,
+            companion_core::SandBaseModelPriceRecord,
         >,
         ollama_local_metadata: &std::collections::HashMap<
             String,
@@ -162,8 +162,8 @@ impl PickerInputs {
             &active.codex_default_model,
             &self.ollama,
             &active.ollama_default_model,
-            &self.openrouter,
-            openrouter_metadata,
+            &self.sandbase,
+            sandbase_metadata,
             &self.opencode_go,
             &self.ollama_local,
             ollama_local_metadata,
@@ -344,12 +344,12 @@ pub(super) async fn fetch_available_models_handler(
         }
     }
 
-    let openrouter_metadata = state.snapshot_openrouter_metadata(&inputs.openrouter).await;
+    let sandbase_metadata = state.snapshot_sandbase_metadata(&inputs.sandbase).await;
     let ollama_local_metadata = state.snapshot_ollama_local_metadata(&inputs.ollama_local);
     let (final_body, was_merged) = match inputs.merge_into(
         &active,
         &upstream.body,
-        &openrouter_metadata,
+        &sandbase_metadata,
         &ollama_local_metadata,
     ) {
         Ok(merged) => (Bytes::from(merged), true),

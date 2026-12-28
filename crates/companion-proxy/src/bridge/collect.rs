@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use companion_core::{CodexRateLimitsSnapshot, OllamaQuotaRecord, OpenRouterKeyStatusRecord};
+use companion_core::{CodexRateLimitsSnapshot, OllamaQuotaRecord, SandBaseKeyStatusRecord};
 use companion_providers::{DEFAULT_LOCAL_OLLAMA_CATALOG_TTL, OpenCodeGoUsageSnapshot};
 
 use crate::ProxyState;
@@ -9,7 +9,7 @@ use crate::activity::TelemetryProvider;
 
 use super::status::{
     build_antigravity_status, build_codex_status, build_gemini_status, build_ollama_local_status,
-    build_ollama_status, build_opencode_go_status, build_openrouter_status,
+    build_ollama_status, build_opencode_go_status, build_sandbase_status,
 };
 use super::types::ProviderStatusEntry;
 
@@ -31,7 +31,7 @@ struct BlockingQuotaLoads {
     codex_plan: Option<String>,
     codex_limits: Option<CodexRateLimitsSnapshot>,
     ollama_quota: Option<OllamaQuotaRecord>,
-    openrouter_key_status: Option<OpenRouterKeyStatusRecord>,
+    sandbase_key_status: Option<SandBaseKeyStatusRecord>,
 }
 
 pub(crate) async fn collect_providers(
@@ -41,9 +41,9 @@ pub(crate) async fn collect_providers(
 ) -> BTreeMap<String, ProviderStatusEntry> {
     let active = state.active_provider().await;
 
-    let openrouter_need_catalog = active.openrouter_authenticated
+    let sandbase_need_catalog = active.sandbase_authenticated
         && active
-            .openrouter_client
+            .sandbase_client
             .as_ref()
             .is_some_and(|c| !c.catalog_cache().is_fresh());
 
@@ -60,9 +60,9 @@ pub(crate) async fn collect_providers(
 
     let sidecar_fut = state.fetch_sidecar_snapshot_bounded(client_ls_address);
 
-    let openrouter_fut = async {
-        let client = active.openrouter_client.as_ref()?;
-        if !openrouter_need_catalog {
+    let sandbase_fut = async {
+        let client = active.sandbase_client.as_ref()?;
+        if !sandbase_need_catalog {
             return client.catalog_cache().cached_snapshot();
         }
         match tokio::time::timeout(
@@ -105,10 +105,10 @@ pub(crate) async fn collect_providers(
     let auth_store = std::sync::Arc::clone(state.auth_store());
     let codex_loader = state.codex_quota_loader().cloned();
     let ollama_loader = state.ollama_quota_loader().cloned();
-    let openrouter_loader = state.openrouter_key_status_loader().cloned();
+    let sandbase_loader = state.sandbase_key_status_loader().cloned();
     let codex_auth = active.codex_authenticated;
     let ollama_auth = active.ollama_authenticated;
-    let openrouter_auth = active.openrouter_authenticated;
+    let sandbase_auth = active.sandbase_authenticated;
     let codex_db_fut = async {
         if !codex_auth {
             return (None, None);
@@ -139,8 +139,8 @@ pub(crate) async fn collect_providers(
             .and_then(Result::ok)
             .flatten()
     };
-    let openrouter_db_fut = async {
-        let loader = openrouter_loader.filter(|_| openrouter_auth)?;
+    let sandbase_db_fut = async {
+        let loader = sandbase_loader.filter(|_| sandbase_auth)?;
         let handle = tokio::task::spawn_blocking(move || loader());
         tokio::time::timeout(SUBFETCH_TIMEOUT, handle)
             .await
@@ -151,26 +151,26 @@ pub(crate) async fn collect_providers(
 
     let (
         sidecar,
-        openrouter_catalog,
+        sandbase_catalog,
         opencode_go_usage_opt,
         _,
         (codex_plan, codex_limits),
         ollama_quota,
-        openrouter_key_status,
+        sandbase_key_status,
     ) = tokio::join!(
         sidecar_fut,
-        openrouter_fut,
+        sandbase_fut,
         opencode_go_fut,
         local_ollama_fut,
         codex_db_fut,
         ollama_db_fut,
-        openrouter_db_fut
+        sandbase_db_fut
     );
     let blocking_loads = BlockingQuotaLoads {
         codex_plan,
         codex_limits,
         ollama_quota,
-        openrouter_key_status,
+        sandbase_key_status,
     };
 
     let now_ms = current_epoch_ms();
@@ -228,26 +228,26 @@ pub(crate) async fn collect_providers(
         providers.insert("opencode-go".to_string(), entry);
     }
 
-    // 4. OpenRouter
-    let openrouter_zdr_verified = openrouter_catalog.as_ref().is_some_and(|c| c.zdr_fetched);
-    let openrouter_observed_ms = active
-        .openrouter_client
+    // 4. SandBase
+    let sandbase_zdr_verified = sandbase_catalog.as_ref().is_some_and(|c| c.zdr_fetched);
+    let sandbase_observed_ms = active
+        .sandbase_client
         .as_ref()
         .and_then(|c| c.catalog_cache().cached_fetched_at_ms());
     let or_err = state
         .stats()
-        .provider_error_snapshot_at(TelemetryProvider::OpenRouter, now_ms);
-    if active.openrouter_authenticated || include_unconfigured {
-        let entry = build_openrouter_status(
-            active.openrouter_authenticated,
-            active.openrouter_zdr_only,
-            openrouter_zdr_verified,
-            blocking_loads.openrouter_key_status.as_ref(),
-            openrouter_observed_ms,
+        .provider_error_snapshot_at(TelemetryProvider::SandBase, now_ms);
+    if active.sandbase_authenticated || include_unconfigured {
+        let entry = build_sandbase_status(
+            active.sandbase_authenticated,
+            active.sandbase_zdr_only,
+            sandbase_zdr_verified,
+            blocking_loads.sandbase_key_status.as_ref(),
+            sandbase_observed_ms,
             &or_err,
             now_ms,
         );
-        providers.insert("openrouter".to_string(), entry);
+        providers.insert("sandbase".to_string(), entry);
     }
 
     // 5. Ollama Cloud

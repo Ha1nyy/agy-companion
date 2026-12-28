@@ -705,10 +705,10 @@ async fn sidecar_snapshot_fetcher_skips_401_and_oversized_candidates_and_falls_b
 fn quota_loaders_are_dormant_db_safe_when_usage_dir_missing_and_read_when_present() {
     use companion_core::codex_quota::CodexQuotaStore;
     use companion_core::ollama_quota::OllamaQuotaStore;
-    use companion_core::openrouter_quota::OpenRouterQuotaStore;
+    use companion_core::sandbase_quota::SandBaseQuotaStore;
     use companion_core::{
         CodexRateLimitObservation, CodexRateLimitWindow, CodexRateLimitsSnapshot,
-        CodexSignInBinding, OllamaBalanceSnapshot, OpenRouterKeyStatusRecord,
+        CodexSignInBinding, OllamaBalanceSnapshot, SandBaseKeyStatusRecord,
     };
 
     let temp = tempfile::TempDir::new().expect("tempdir");
@@ -716,12 +716,12 @@ fn quota_loaders_are_dormant_db_safe_when_usage_dir_missing_and_read_when_presen
 
     let codex_loader = mcp_bridge::build_codex_quota_loader(usage_dir.clone());
     let ollama_loader = mcp_bridge::build_ollama_quota_loader(usage_dir.clone());
-    let openrouter_loader = mcp_bridge::build_openrouter_key_status_loader(usage_dir.clone());
+    let sandbase_loader = mcp_bridge::build_sandbase_key_status_loader(usage_dir.clone());
 
     let binding = CodexSignInBinding::new_random();
     assert!(codex_loader(&binding).is_none());
     assert!(ollama_loader().is_none());
-    assert!(openrouter_loader().is_none());
+    assert!(sandbase_loader().is_none());
     assert!(
         !usage_dir.exists(),
         "dormant quota loaders must never create usage_dir or *-quota.db files"
@@ -772,9 +772,9 @@ fn quota_loaders_are_dormant_db_safe_when_usage_dir_missing_and_read_when_presen
         Some(25.0)
     );
 
-    let or_store = OpenRouterQuotaStore::new(&usage_dir).expect("or store");
+    let or_store = SandBaseQuotaStore::new(&usage_dir).expect("or store");
     or_store
-        .upsert_key_status(&OpenRouterKeyStatusRecord {
+        .upsert_key_status(&SandBaseKeyStatusRecord {
             label: Some("sk-or-test".to_string()),
             limit_usd: Some(50.0),
             limit_remaining_usd: Some(40.0),
@@ -798,7 +798,7 @@ fn quota_loaders_are_dormant_db_safe_when_usage_dir_missing_and_read_when_presen
         })
         .expect("upsert or");
     assert_eq!(
-        openrouter_loader().and_then(|r| r.limit_remaining_usd),
+        sandbase_loader().and_then(|r| r.limit_remaining_usd),
         Some(40.0)
     );
 }

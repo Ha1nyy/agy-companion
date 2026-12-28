@@ -160,7 +160,7 @@ impl GeminiDialect for AiStudioDialect {
         if slug_or_model.starts_with("codex--")
             || slug_or_model.starts_with("ollama--")
             || slug_or_model.starts_with("olocal--")
-            || slug_or_model.starts_with("or--")
+            || slug_or_model.starts_with("sb--")
             || slug_or_model.starts_with("ocgo--")
         {
             return Err(ProviderError::InvalidPath(

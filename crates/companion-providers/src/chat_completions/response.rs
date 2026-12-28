@@ -48,7 +48,7 @@ pub(crate) fn parse_tool_call_arguments(
     Ok(val)
 }
 
-/// Maps an OpenAI/OpenRouter `finish_reason` to Gemini `finishReason`.
+/// Maps an OpenAI/SandBase `finish_reason` to Gemini `finishReason`.
 /// `"error"` aborts fail-closed via `Err(ProviderError::Upstream)`.
 pub(crate) fn map_chat_finish_reason(
     raw: &str,
@@ -65,7 +65,7 @@ pub(crate) fn map_chat_finish_reason(
     }
 }
 
-/// Extracts Gemini `usageMetadata` JSON and [`ObservedCallCost`] from an OpenAI/OpenRouter
+/// Extracts Gemini `usageMetadata` JSON and [`ObservedCallCost`] from an OpenAI/SandBase
 /// `usage` object.
 pub(crate) fn extract_usage_and_cost(
     usage: &Map<String, Value>,
@@ -173,7 +173,7 @@ pub(crate) fn extract_safe_chat_error_fields_from_value(
 /// `(http_status, gemini_error_json)` tuple with zero reflection of `error.message` or
 /// `error.metadata` (S2).
 ///
-/// Accepts both JSON integer `error.code` (e.g. OpenRouter `402`, `502`) and JSON string
+/// Accepts both JSON integer `error.code` (e.g. SandBase `402`, `502`) and JSON string
 /// `error.code` / `error.type` slugs.
 pub fn sanitize_chat_completion_error_json(
     provider_display_name: &str,
@@ -219,7 +219,7 @@ pub fn sanitize_chat_completion_error_json_with_hint(
     });
     let code_str = str_slug.as_deref().unwrap_or("");
 
-    // When upstream returned HTTP 200 with an embedded JSON `error.code` (e.g. OpenRouter mid-stream
+    // When upstream returned HTTP 200 with an embedded JSON `error.code` (e.g. SandBase mid-stream
     // or unary error object with `"code": 502` or `"code": 402`), prefer the embedded HTTP code.
     let effective_status = if (200..300).contains(&status) {
         int_code.unwrap_or(503)

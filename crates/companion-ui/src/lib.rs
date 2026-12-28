@@ -3,7 +3,7 @@
 #[cfg(feature = "dev-debug")]
 pub mod dev_debug;
 mod opencode_go;
-mod openrouter;
+mod sandbase;
 pub mod server;
 mod swr_quota;
 mod tools;

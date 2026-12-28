@@ -1,13 +1,13 @@
 use serde::{Deserialize, Serialize};
 
 use crate::config::{
-    CloudCodeConfig, DEFAULT_CODEX_BASE_URL, DEFAULT_OLLAMA_BASE_URL, DEFAULT_OPENROUTER_BASE_URL,
+    CloudCodeConfig, DEFAULT_CODEX_BASE_URL, DEFAULT_OLLAMA_BASE_URL, DEFAULT_SANDBASE_BASE_URL,
     DEFAULT_TIMEOUT_SECS, ProxyConfig,
 };
 use crate::models::{
     DEFAULT_CODEX_MODEL, DEFAULT_OLLAMA_LOCAL_BASE_URL, DEFAULT_OLLAMA_MODEL,
     default_enabled_codex_models, default_enabled_gemini_models, default_enabled_ollama_models,
-    default_enabled_openrouter_models,
+    default_enabled_sandbase_models,
 };
 use crate::validation::is_placeholder_api_key;
 
@@ -75,37 +75,37 @@ impl Default for RedactedOllamaConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RedactedOpenRouterConfig {
+pub struct RedactedSandBaseConfig {
     pub base_url: String,
     pub api_key_configured: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub api_key_hint: Option<String>,
-    #[serde(default = "default_enabled_openrouter_models")]
+    #[serde(default = "default_enabled_sandbase_models")]
     pub enabled_models: Vec<String>,
     pub timeout_secs: u64,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub zdr_only: bool,
 }
 
-impl Default for RedactedOpenRouterConfig {
+impl Default for RedactedSandBaseConfig {
     fn default() -> Self {
         Self {
-            base_url: DEFAULT_OPENROUTER_BASE_URL.to_string(),
+            base_url: DEFAULT_SANDBASE_BASE_URL.to_string(),
             api_key_configured: false,
             api_key_hint: None,
-            enabled_models: default_enabled_openrouter_models(),
+            enabled_models: default_enabled_sandbase_models(),
             timeout_secs: DEFAULT_TIMEOUT_SECS,
             zdr_only: false,
         }
     }
 }
 
-impl RedactedOpenRouterConfig {
+impl RedactedSandBaseConfig {
     pub fn is_default(&self) -> bool {
         !self.api_key_configured
             && self.api_key_hint.is_none()
-            && self.base_url == DEFAULT_OPENROUTER_BASE_URL
-            && self.enabled_models == default_enabled_openrouter_models()
+            && self.base_url == DEFAULT_SANDBASE_BASE_URL
+            && self.enabled_models == default_enabled_sandbase_models()
             && self.timeout_secs == DEFAULT_TIMEOUT_SECS
             && !self.zdr_only
     }
@@ -167,8 +167,8 @@ pub struct RedactedProvidersConfig {
     pub ollama: RedactedOllamaConfig,
     #[serde(default, skip_serializing_if = "RedactedOllamaLocalConfig::is_default")]
     pub ollama_local: RedactedOllamaLocalConfig,
-    #[serde(default, skip_serializing_if = "RedactedOpenRouterConfig::is_default")]
-    pub openrouter: RedactedOpenRouterConfig,
+    #[serde(default, skip_serializing_if = "RedactedSandBaseConfig::is_default")]
+    pub sandbase: RedactedSandBaseConfig,
     #[serde(default)]
     pub opencode_go: RedactedOpenCodeGoConfig,
 }
@@ -461,30 +461,30 @@ mod tests {
     }
 
     #[test]
-    fn redacted_openrouter_config_omits_when_default_and_redacts_when_configured() {
+    fn redacted_sandbase_config_omits_when_default_and_redacts_when_configured() {
         let cfg = Config::default();
         let default_redacted = cfg.redacted_with_all_auth(None, None, None, None);
-        assert!(default_redacted.providers.openrouter.is_default());
+        assert!(default_redacted.providers.sandbase.is_default());
         assert_eq!(default_redacted, cfg.redacted_with_auth(None, None, None));
 
-        // Unconfigured default MUST omit `providers.openrouter` so golden JSON fixtures stay byte-identical
+        // Unconfigured default MUST omit `providers.sandbase` so golden JSON fixtures stay byte-identical
         let default_val = serde_json::to_value(&default_redacted).expect("serialize default");
         assert!(
-            default_val["providers"].get("openrouter").is_none(),
-            "default RedactedOpenRouterConfig must be omitted from JSON: {default_val}"
+            default_val["providers"].get("sandbase").is_none(),
+            "default RedactedSandBaseConfig must be omitted from JSON: {default_val}"
         );
         let roundtrip: RedactedConfig =
-            serde_json::from_value(default_val).expect("deserialize without openrouter");
+            serde_json::from_value(default_val).expect("deserialize without sandbase");
         assert_eq!(roundtrip, default_redacted);
 
-        // Configured credentials serialize `providers.openrouter` with masked hint and zero plaintext leak
+        // Configured credentials serialize `providers.sandbase` with masked hint and zero plaintext leak
         let secret = "sk-or-v1-super-secret-token-7777";
-        let creds = crate::OpenRouterCredentials::parse(secret).unwrap();
+        let creds = crate::SandBaseCredentials::parse(secret).unwrap();
         let configured = cfg.redacted_with_all_auth(None, None, None, Some(&creds));
-        assert!(!configured.providers.openrouter.is_default());
-        assert!(configured.providers.openrouter.api_key_configured);
+        assert!(!configured.providers.sandbase.is_default());
+        assert!(configured.providers.sandbase.api_key_configured);
         assert_eq!(
-            configured.providers.openrouter.api_key_hint.as_deref(),
+            configured.providers.sandbase.api_key_hint.as_deref(),
             Some("sk-o...7777")
         );
         let configured_json = serde_json::to_string(&configured).expect("serialize configured");
@@ -492,46 +492,46 @@ mod tests {
         assert!(!configured_json.contains("super-secret-token"));
         let configured_val: serde_json::Value = serde_json::from_str(&configured_json).unwrap();
         assert_eq!(
-            configured_val["providers"]["openrouter"]["api_key_configured"],
+            configured_val["providers"]["sandbase"]["api_key_configured"],
             true
         );
         assert_eq!(
-            configured_val["providers"]["openrouter"]["api_key_hint"],
+            configured_val["providers"]["sandbase"]["api_key_hint"],
             "sk-o...7777"
         );
 
-        // Non-default OpenRouterConfig (e.g. paused enabled_models: []) serializes `providers.openrouter`
+        // Non-default SandBaseConfig (e.g. paused enabled_models: []) serializes `providers.sandbase`
         let mut paused_cfg = Config::default();
-        paused_cfg.providers.openrouter.enabled_models = Vec::new();
+        paused_cfg.providers.sandbase.enabled_models = Vec::new();
         let paused_redacted = paused_cfg.redacted_with_all_auth(None, None, None, None);
-        assert!(!paused_redacted.providers.openrouter.is_default());
+        assert!(!paused_redacted.providers.sandbase.is_default());
         let paused_val = serde_json::to_value(&paused_redacted).expect("serialize paused");
         assert_eq!(
-            paused_val["providers"]["openrouter"]["enabled_models"],
+            paused_val["providers"]["sandbase"]["enabled_models"],
             serde_json::json!([])
         );
         assert!(
-            paused_val["providers"]["openrouter"]
+            paused_val["providers"]["sandbase"]
                 .get("api_key_hint")
                 .is_none()
         );
         assert!(
-            paused_val["providers"]["openrouter"]
+            paused_val["providers"]["sandbase"]
                 .get("zdr_only")
                 .is_none(),
-            "zdr_only=false must be omitted from RedactedOpenRouterConfig JSON"
+            "zdr_only=false must be omitted from RedactedSandBaseConfig JSON"
         );
 
-        // zdr_only=true with unconfigured key serializes providers.openrouter (omitting api_key_hint)
+        // zdr_only=true with unconfigured key serializes providers.sandbase (omitting api_key_hint)
         let mut zdr_cfg = Config::default();
-        zdr_cfg.providers.openrouter.zdr_only = true;
+        zdr_cfg.providers.sandbase.zdr_only = true;
         let zdr_redacted = zdr_cfg.redacted_with_all_auth(None, None, None, None);
-        assert!(!zdr_redacted.providers.openrouter.is_default());
-        assert!(zdr_redacted.providers.openrouter.zdr_only);
+        assert!(!zdr_redacted.providers.sandbase.is_default());
+        assert!(zdr_redacted.providers.sandbase.zdr_only);
         let zdr_val = serde_json::to_value(&zdr_redacted).expect("serialize zdr_only");
-        assert_eq!(zdr_val["providers"]["openrouter"]["zdr_only"], true);
+        assert_eq!(zdr_val["providers"]["sandbase"]["zdr_only"], true);
         assert!(
-            zdr_val["providers"]["openrouter"]
+            zdr_val["providers"]["sandbase"]
                 .get("api_key_hint")
                 .is_none()
         );

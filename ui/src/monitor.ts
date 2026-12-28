@@ -24,7 +24,7 @@ import {
   formatModelLabel,
   formatProviderBadge,
   getLiveOpenCodeGoPriceRevision,
-  getLiveOpenRouterPriceRevision,
+  getLiveSandBasePriceRevision,
   getModelContextWindow,
   getModelListPrice,
   isBuiltinProvider,
@@ -261,7 +261,7 @@ export function computeMonitorSignature(state: AppState, scoped = true): string 
     sessionSignature(snap?.session_usage ?? null),
     monitorLimitsSignature(state),
     scoped,
-    getLiveOpenRouterPriceRevision(),
+    getLiveSandBasePriceRevision(),
     getLiveOpenCodeGoPriceRevision(),
   ]);
 }

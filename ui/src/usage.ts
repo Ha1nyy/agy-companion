@@ -16,7 +16,7 @@ import {
   formatProviderBadge,
   formatProviderFullName,
   getLiveOpenCodeGoPriceRevision,
-  getLiveOpenRouterPriceRevision,
+  getLiveSandBasePriceRevision,
   isBuiltinProvider,
   usageModelKey,
   type CostBreakdown,
@@ -331,7 +331,7 @@ export function computeUsageSignature(state: AppState): string {
     state.snapshot?.supported_models ?? null,
     state.snapshot?.supported_codex_models ?? null,
     state.snapshot?.supported_ollama_models ?? null,
-    getLiveOpenRouterPriceRevision(),
+    getLiveSandBasePriceRevision(),
     getLiveOpenCodeGoPriceRevision(),
   ]);
 }

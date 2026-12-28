@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use companion_core::{
-    CodexRateLimitsSnapshot, CodexSignInBinding, OllamaQuotaRecord, OpenRouterKeyStatusRecord,
+    CodexRateLimitsSnapshot, CodexSignInBinding, OllamaQuotaRecord, SandBaseKeyStatusRecord,
 };
 use companion_providers::{BoxFuture, OpenCodeGoUsageSnapshot};
 use serde::{Deserialize, Serialize};
@@ -17,9 +17,9 @@ pub type CodexQuotaLoader =
 /// Synchronous, SQLite-free loader hook for Ollama Cloud balance/quota snapshots.
 pub type OllamaQuotaLoader = Arc<dyn Fn() -> Option<OllamaQuotaRecord> + Send + Sync>;
 
-/// Synchronous, SQLite-free loader hook for OpenRouter `/api/v1/key` snapshots.
-pub type OpenRouterKeyStatusLoader =
-    Arc<dyn Fn() -> Option<OpenRouterKeyStatusRecord> + Send + Sync>;
+/// Synchronous, SQLite-free loader hook for SandBase `/api/v1/key` snapshots.
+pub type SandBaseKeyStatusLoader =
+    Arc<dyn Fn() -> Option<SandBaseKeyStatusRecord> + Send + Sync>;
 
 /// Asynchronous fetcher hook for Sidecar's read-only LS quota snapshot (`GET /_bridge/v1/ls-snapshot`).
 /// Receives optional validated loopback `X-Agyc-Client-Ls-Address`.

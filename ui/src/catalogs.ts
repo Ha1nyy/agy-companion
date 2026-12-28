@@ -11,7 +11,7 @@ import type {
   RedactedOllamaConfig,
   RedactedOllamaLocalConfig,
   RedactedOpenCodeGoConfig,
-  RedactedOpenRouterConfig,
+  RedactedSandBaseConfig,
 } from "./types.ts";
 
 export const PLACEHOLDER_API_KEY = "agy-companion-local";
@@ -293,7 +293,7 @@ export const DEFAULT_OLLAMA_CONFIG: RedactedOllamaConfig = {
   api_key_hint: null,
 };
 
-export const DEFAULT_ENABLED_OPENROUTER_MODELS: ReadonlyArray<string> = [
+export const DEFAULT_ENABLED_SANDBASE_MODELS: ReadonlyArray<string> = [
   "anthropic/claude-opus-5.5",
   "anthropic/claude-sonnet-5.5",
   "openai/gpt-6.3-astra",
@@ -302,16 +302,16 @@ export const DEFAULT_ENABLED_OPENROUTER_MODELS: ReadonlyArray<string> = [
   DEEPSEEK_V4_1_FLASH_CANONICAL_ID,
 ];
 
-export const CURATED_OPENROUTER_MODEL_CATALOG: ReadonlyArray<CuratedModelInfo> = [
+export const CURATED_SANDBASE_MODEL_CATALOG: ReadonlyArray<CuratedModelInfo> = [
   {
     id: "anthropic/claude-opus-5.5",
     label: "Claude Opus 5.5",
     displayName: "Claude Opus 5.5",
     defaultOn: true,
     publisher: "Anthropic",
-    provider: "openrouter",
-    desc: "Flagship Anthropic reasoning and multi-file engineering model via OpenRouter.",
-    meta: "1M context \u00b7 Vision \u00b7 Thinking \u00b7 OpenRouter",
+    provider: "sandbase",
+    desc: "Flagship Anthropic reasoning and multi-file engineering model via SandBase.",
+    meta: "1M context \u00b7 Vision \u00b7 Thinking \u00b7 SandBase",
   },
   {
     id: "anthropic/claude-sonnet-5.5",
@@ -319,9 +319,9 @@ export const CURATED_OPENROUTER_MODEL_CATALOG: ReadonlyArray<CuratedModelInfo> =
     displayName: "Claude Sonnet 5.5",
     defaultOn: true,
     publisher: "Anthropic",
-    provider: "openrouter",
-    desc: "Balanced frontier coding and refactoring model via OpenRouter.",
-    meta: "1M context \u00b7 Vision \u00b7 Thinking \u00b7 OpenRouter",
+    provider: "sandbase",
+    desc: "Balanced frontier coding and refactoring model via SandBase.",
+    meta: "1M context \u00b7 Vision \u00b7 Thinking \u00b7 SandBase",
   },
   {
     id: "openai/gpt-6.3-astra",
@@ -329,9 +329,9 @@ export const CURATED_OPENROUTER_MODEL_CATALOG: ReadonlyArray<CuratedModelInfo> =
     displayName: "GPT-6.3 Astra",
     defaultOn: true,
     publisher: "OpenAI",
-    provider: "openrouter",
-    desc: "Deep reasoning and architecture model via OpenRouter.",
-    meta: "1.05M context \u00b7 Vision \u00b7 Thinking \u00b7 OpenRouter",
+    provider: "sandbase",
+    desc: "Deep reasoning and architecture model via SandBase.",
+    meta: "1.05M context \u00b7 Vision \u00b7 Thinking \u00b7 SandBase",
   },
   {
     id: "google/gemini-4-neon",
@@ -339,9 +339,9 @@ export const CURATED_OPENROUTER_MODEL_CATALOG: ReadonlyArray<CuratedModelInfo> =
     displayName: "Gemini 4 Neon",
     defaultOn: true,
     publisher: "Google",
-    provider: "openrouter",
-    desc: "Frontier multimodal coding and analysis model via OpenRouter.",
-    meta: "1.05M context \u00b7 Vision \u00b7 Thinking \u00b7 OpenRouter",
+    provider: "sandbase",
+    desc: "Frontier multimodal coding and analysis model via SandBase.",
+    meta: "1.05M context \u00b7 Vision \u00b7 Thinking \u00b7 SandBase",
   },
   {
     id: "moonshotai/kimi-k3.1-pro",
@@ -349,9 +349,9 @@ export const CURATED_OPENROUTER_MODEL_CATALOG: ReadonlyArray<CuratedModelInfo> =
     displayName: "Kimi K3.1 Pro",
     defaultOn: true,
     publisher: "Moonshot AI",
-    provider: "openrouter",
-    desc: "Agentic coding and long-horizon reasoning model via OpenRouter.",
-    meta: "1.05M context \u00b7 Vision \u00b7 Thinking \u00b7 OpenRouter",
+    provider: "sandbase",
+    desc: "Agentic coding and long-horizon reasoning model via SandBase.",
+    meta: "1.05M context \u00b7 Vision \u00b7 Thinking \u00b7 SandBase",
   },
   {
     id: DEEPSEEK_V4_1_FLASH_CANONICAL_ID,
@@ -359,9 +359,9 @@ export const CURATED_OPENROUTER_MODEL_CATALOG: ReadonlyArray<CuratedModelInfo> =
     displayName: DEEPSEEK_V4_1_FLASH_DISPLAY_NAME,
     defaultOn: true,
     publisher: "DeepSeek",
-    provider: "openrouter",
-    desc: "Fast, ultra-budget multimodal reasoning model via OpenRouter.",
-    meta: "1.05M context \u00b7 Vision \u00b7 Thinking \u00b7 OpenRouter",
+    provider: "sandbase",
+    desc: "Fast, ultra-budget multimodal reasoning model via SandBase.",
+    meta: "1.05M context \u00b7 Vision \u00b7 Thinking \u00b7 SandBase",
   },
   {
     id: "z-ai/glm-5.4",
@@ -369,9 +369,9 @@ export const CURATED_OPENROUTER_MODEL_CATALOG: ReadonlyArray<CuratedModelInfo> =
     displayName: "GLM-5.4",
     defaultOn: false,
     publisher: "Z.ai",
-    provider: "openrouter",
-    desc: "High-capability multimodal coding model via OpenRouter.",
-    meta: "1.05M context \u00b7 Vision \u00b7 Thinking \u00b7 OpenRouter",
+    provider: "sandbase",
+    desc: "High-capability multimodal coding model via SandBase.",
+    meta: "1.05M context \u00b7 Vision \u00b7 Thinking \u00b7 SandBase",
   },
   {
     id: "qwen/qwen4-max",
@@ -379,24 +379,24 @@ export const CURATED_OPENROUTER_MODEL_CATALOG: ReadonlyArray<CuratedModelInfo> =
     displayName: "Qwen4 Max",
     defaultOn: false,
     publisher: "Qwen",
-    provider: "openrouter",
-    desc: "Flagship Qwen multimodal reasoning model via OpenRouter.",
-    meta: "1M context \u00b7 Vision \u00b7 Thinking \u00b7 OpenRouter",
+    provider: "sandbase",
+    desc: "Flagship Qwen multimodal reasoning model via SandBase.",
+    meta: "1M context \u00b7 Vision \u00b7 Thinking \u00b7 SandBase",
   },
 ];
 
-export const DEFAULT_OPENROUTER_MODEL_PRESETS: ReadonlyArray<ModelPreset> =
-  CURATED_OPENROUTER_MODEL_CATALOG.map((m) => ({
+export const DEFAULT_SANDBASE_MODEL_PRESETS: ReadonlyArray<ModelPreset> =
+  CURATED_SANDBASE_MODEL_CATALOG.map((m) => ({
     id: m.id,
-    display_name: `${m.displayName} (OpenRouter)`,
+    display_name: `${m.displayName} (SandBase)`,
     short_label: m.label,
   }));
 
-export const DEFAULT_OPENROUTER_CONFIG: RedactedOpenRouterConfig = {
-  base_url: "https://openrouter.ai/api/v1",
+export const DEFAULT_SANDBASE_CONFIG: RedactedSandBaseConfig = {
+  base_url: "https://api.sandbase.ai/v1",
   api_key_configured: false,
   api_key_hint: null,
-  enabled_models: [...DEFAULT_ENABLED_OPENROUTER_MODELS],
+  enabled_models: [...DEFAULT_ENABLED_SANDBASE_MODELS],
   timeout_secs: 900,
   zdr_only: false,
 };
@@ -447,9 +447,9 @@ export const DEFAULT_CONFIG: RedactedConfig = {
       ...DEFAULT_OLLAMA_LOCAL_CONFIG,
       enabled_models: [],
     },
-    openrouter: {
-      ...DEFAULT_OPENROUTER_CONFIG,
-      enabled_models: [...DEFAULT_ENABLED_OPENROUTER_MODELS],
+    sandbase: {
+      ...DEFAULT_SANDBASE_CONFIG,
+      enabled_models: [...DEFAULT_ENABLED_SANDBASE_MODELS],
     },
     opencode_go: {
       ...DEFAULT_OPENCODE_GO_CONFIG,

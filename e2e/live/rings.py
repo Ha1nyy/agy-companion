@@ -104,8 +104,8 @@ def run_p5a_catalog_hybrid(sandbox: LiveSandbox) -> dict[str, Any]:
                 ok = ok and any(s.startswith("gemini--") for s in slugs)
             if "ollama" in sandbox.configured_providers:
                 ok = ok and any(s.startswith("ollama--") for s in slugs)
-            if "openrouter" in sandbox.configured_providers:
-                ok = ok and any(s.startswith("or--") for s in slugs)
+            if "sandbase" in sandbox.configured_providers:
+                ok = ok and any(s.startswith("sb--") for s in slugs)
             if "opencode-go" in sandbox.configured_providers:
                 ok = ok and any(s.startswith("ocgo--") for s in slugs)
         except Exception:

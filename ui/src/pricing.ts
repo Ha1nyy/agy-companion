@@ -4,14 +4,14 @@ import {
   CURATED_MODEL_CATALOG,
   CURATED_OLLAMA_MODEL_CATALOG,
   CURATED_OPENCODE_GO_MODELS,
-  CURATED_OPENROUTER_MODEL_CATALOG,
+  CURATED_SANDBASE_MODEL_CATALOG,
   OPENCODE_GO_MODEL_PREFIX,
 } from "./catalogs.ts";
 import type {
   LocalOllamaModelInfo,
   ModelPreset,
   ModelSessionStats,
-  OpenRouterModelInfo,
+  SandBaseModelInfo,
   UsageBreakdownRow,
   UsageBucket,
   UsageSummary,
@@ -157,11 +157,11 @@ export function resetLiveOpenCodeGoModelPrices(): void {
   liveOpenCodeGoPriceRevision += 1;
 }
 
-const liveOpenRouterPrices = new Map<string, ModelListPrice>();
-let liveOpenRouterPriceRevision = 0;
+const liveSandBasePrices = new Map<string, ModelListPrice>();
+let liveSandBasePriceRevision = 0;
 
-export function setLiveOpenRouterModelPrices(
-  models: ReadonlyArray<OpenRouterModelInfo>,
+export function setLiveSandBaseModelPrices(
+  models: ReadonlyArray<SandBaseModelInfo>,
 ): void {
   const next = new Map<string, ModelListPrice>();
   for (const model of models) {
@@ -200,10 +200,10 @@ export function setLiveOpenRouterModelPrices(
     });
   }
 
-  let changed = next.size !== liveOpenRouterPrices.size;
+  let changed = next.size !== liveSandBasePrices.size;
   if (!changed) {
     for (const [id, rate] of next) {
-      const prev = liveOpenRouterPrices.get(id);
+      const prev = liveSandBasePrices.get(id);
       if (
         !prev ||
         prev.inputPerM !== rate.inputPerM ||
@@ -218,15 +218,15 @@ export function setLiveOpenRouterModelPrices(
   }
   if (!changed) return;
 
-  liveOpenRouterPrices.clear();
+  liveSandBasePrices.clear();
   for (const [id, rate] of next) {
-    liveOpenRouterPrices.set(id, rate);
+    liveSandBasePrices.set(id, rate);
   }
-  liveOpenRouterPriceRevision += 1;
+  liveSandBasePriceRevision += 1;
 }
 
-export function getLiveOpenRouterPriceRevision(): number {
-  return liveOpenRouterPriceRevision;
+export function getLiveSandBasePriceRevision(): number {
+  return liveSandBasePriceRevision;
 }
 
 const DEFAULT_OLLAMA_LOCAL_CONTEXT_WINDOW = 32_768;
@@ -290,7 +290,7 @@ const ROUTING_WIRE_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ["codex--", "openai-codex"],
   ["ollama--", "ollama"],
   ["olocal--", "ollama-local"],
-  ["or--", "openrouter"],
+  ["sb--", "sandbase"],
   ["ocgo--", "opencode-go"],
 ];
 
@@ -456,7 +456,7 @@ export function getModelListPrice(modelId: string, provider?: string): ModelList
   const placeholderNorm = lookupStaticPlaceholder(upstream)?.id ?? upstream;
   const norm = resolveDeepSeekV41FlashPricingId(placeholderNorm, effectiveProvider) ?? placeholderNorm;
 
-  const liveExact = liveOpenRouterPrices.get(norm);
+  const liveExact = liveSandBasePrices.get(norm);
   if (liveExact) return liveExact;
 
   const exact = MODEL_LIST_PRICES[norm];
@@ -465,7 +465,7 @@ export function getModelListPrice(modelId: string, provider?: string): ModelList
   const strippedCanonical = canonicalizeForPricing(norm, effectiveProvider === "ollama");
   const canonical =
     resolveDeepSeekV41FlashPricingId(strippedCanonical, effectiveProvider) ?? strippedCanonical;
-  const liveCanonical = liveOpenRouterPrices.get(canonical);
+  const liveCanonical = liveSandBasePrices.get(canonical);
   if (liveCanonical) return liveCanonical;
 
   const canonicalMatch = MODEL_LIST_PRICES[canonical];
@@ -765,8 +765,8 @@ function findKnownModelDisplayName(
   candidate: string,
   presets: ReadonlyArray<ModelPreset>,
 ): string | null {
-  const curatedOpenRouter = CURATED_OPENROUTER_MODEL_CATALOG.find((m) => m.id === candidate);
-  if (curatedOpenRouter) return curatedOpenRouter.displayName;
+  const curatedSandBase = CURATED_SANDBASE_MODEL_CATALOG.find((m) => m.id === candidate);
+  if (curatedSandBase) return curatedSandBase.displayName;
 
   const preset = presets.find((p) => normalizeModelId(p.id) === candidate);
   if (preset) return preset.display_name;
@@ -854,7 +854,7 @@ export function formatProviderBadge(provider: string, source: string | null): st
   if (p === "openai-codex" || p === "codex") return "OpenAI Codex";
   if (p === "ollama") return "Ollama";
   if (p === "ollama-local") return "Ollama Local";
-  if (p === "openrouter") return "OpenRouter";
+  if (p === "sandbase") return "SandBase";
   if (p === "opencode-go") return "OpenCode Go";
   if (!p) return "Antigravity";
   return p.charAt(0).toUpperCase() + p.slice(1);
@@ -880,7 +880,7 @@ export function formatProviderFullName(provider: string, source?: string | null)
   if (p === "openai-codex" || p === "codex") return "OpenAI Codex";
   if (p === "ollama") return "Ollama Cloud";
   if (p === "ollama-local") return "Ollama Local";
-  if (p === "openrouter") return "OpenRouter";
+  if (p === "sandbase") return "SandBase";
   if (p === "opencode-go") return "OpenCode Go";
   if (!p) return "Antigravity";
   return p.charAt(0).toUpperCase() + p.slice(1);

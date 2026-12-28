@@ -1819,8 +1819,8 @@ async fn ls_model_config_parses_quota_info_and_disabled_merges_and_strips_synthe
                         {
                             "label": "Companion Proxy Model",
                             "modelOrAlias": { "model": "MODEL_PLACEHOLDER_M335" },
-                            "modelUrl": "gemini-api://or--anthropic~sclaude-sonnet-4.6",
-                            "modelId": "companion/or--anthropic~sclaude-sonnet-4.6",
+                            "modelUrl": "gemini-api://sb--anthropic~sclaude-sonnet-4.6",
+                            "modelId": "companion/sb--anthropic~sclaude-sonnet-4.6",
                             "quotaInfo": { "remainingFraction": 1.0, "resetTime": "2026-12-22T12:00:00Z" }
                         },
                         {

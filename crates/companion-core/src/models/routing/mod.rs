@@ -5,9 +5,9 @@ use crate::opencode_go::{
 };
 
 use super::{
-    MAX_GEMINI_MODEL_LEN, OpenRouterReasoningEffort, is_codex_model, is_ollama_model,
+    MAX_GEMINI_MODEL_LEN, SandBaseReasoningEffort, is_codex_model, is_ollama_model,
     is_supported_gemini_model, validate_codex_model_syntax, validate_ollama_local_model_id,
-    validate_ollama_model_syntax, validate_openrouter_config_model_id,
+    validate_ollama_model_syntax, validate_sandbase_config_model_id,
 };
 
 pub const MAX_ROUTING_SLUG_LEN: usize = 256;
@@ -18,7 +18,7 @@ pub enum ProviderId {
     OpenAiCodex,
     Ollama,
     OllamaLocal,
-    OpenRouter,
+    SandBase,
     OpenCodeGo,
 }
 
@@ -29,7 +29,7 @@ impl ProviderId {
             Self::OpenAiCodex => "codex",
             Self::Ollama => "ollama",
             Self::OllamaLocal => "olocal",
-            Self::OpenRouter => "or",
+            Self::SandBase => "sb",
             Self::OpenCodeGo => "ocgo",
         }
     }
@@ -40,7 +40,7 @@ impl ProviderId {
             "codex" => Some(Self::OpenAiCodex),
             "ollama" => Some(Self::Ollama),
             "olocal" => Some(Self::OllamaLocal),
-            "or" => Some(Self::OpenRouter),
+            "sb" => Some(Self::SandBase),
             "ocgo" => Some(Self::OpenCodeGo),
             _ => None,
         }
@@ -52,7 +52,7 @@ impl ProviderId {
             Self::OpenAiCodex => "openai-codex",
             Self::Ollama => "ollama",
             Self::OllamaLocal => "ollama-local",
-            Self::OpenRouter => "openrouter",
+            Self::SandBase => "sandbase",
             Self::OpenCodeGo => "opencode-go",
         }
     }
@@ -63,7 +63,7 @@ impl ProviderId {
             "openai-codex" | "codex" => Some(Self::OpenAiCodex),
             "ollama" => Some(Self::Ollama),
             "ollama-local" => Some(Self::OllamaLocal),
-            "openrouter" => Some(Self::OpenRouter),
+            "sandbase" => Some(Self::SandBase),
             "opencode-go" => Some(Self::OpenCodeGo),
             _ => None,
         }
@@ -139,19 +139,19 @@ impl RoutingEffort {
     }
 }
 
-impl From<OpenRouterReasoningEffort> for RoutingEffort {
-    fn from(value: OpenRouterReasoningEffort) -> Self {
+impl From<SandBaseReasoningEffort> for RoutingEffort {
+    fn from(value: SandBaseReasoningEffort) -> Self {
         match value {
-            OpenRouterReasoningEffort::Minimal => Self::Minimal,
-            OpenRouterReasoningEffort::Low => Self::Low,
-            OpenRouterReasoningEffort::Medium => Self::Medium,
-            OpenRouterReasoningEffort::High => Self::High,
-            OpenRouterReasoningEffort::XHigh => Self::XHigh,
+            SandBaseReasoningEffort::Minimal => Self::Minimal,
+            SandBaseReasoningEffort::Low => Self::Low,
+            SandBaseReasoningEffort::Medium => Self::Medium,
+            SandBaseReasoningEffort::High => Self::High,
+            SandBaseReasoningEffort::XHigh => Self::XHigh,
         }
     }
 }
 
-impl TryFrom<RoutingEffort> for OpenRouterReasoningEffort {
+impl TryFrom<RoutingEffort> for SandBaseReasoningEffort {
     type Error = ();
 
     fn try_from(value: RoutingEffort) -> Result<Self, Self::Error> {
@@ -249,7 +249,7 @@ fn validate_routing_upstream(provider: ProviderId, upstream: &str) -> Result<(),
     }
 
     match provider {
-        ProviderId::OpenRouter => validate_openrouter_config_model_id(upstream)
+        ProviderId::SandBase => validate_sandbase_config_model_id(upstream)
             .map_err(|e| RoutingSlugError::InvalidUpstreamModel(e.to_string())),
         ProviderId::OpenCodeGo => validate_opencode_go_model(upstream)
             .map_err(|e| RoutingSlugError::InvalidUpstreamModel(e.to_string())),

@@ -18,7 +18,7 @@ import {
   type OpenCodeGoCardController,
   type OpenCodeGoCardDeps,
 } from "./opencode_go.ts";
-import { createOpenRouterSettingsCard } from "./openrouter_settings.ts";
+import { createSandBaseSettingsCard } from "./sandbase_settings.ts";
 import type { ProviderActionSet } from "./provider_actions.ts";
 import {
   createApiKeySection,
@@ -47,9 +47,9 @@ export interface SettingsViewController {
   clearCodexManualInputDom: () => void;
   clearOllamaKeyInputDom: () => void;
   focusOllamaKeyInput: () => void;
-  clearOpenRouterKeyInputDom: () => void;
-  focusOpenRouterKeyInput: () => void;
-  closeOpenRouterTray: () => void;
+  clearSandBaseKeyInputDom: () => void;
+  focusSandBaseKeyInput: () => void;
+  closeSandBaseTray: () => void;
   destroy: () => void;
 }
 
@@ -139,9 +139,9 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
   ollamaKeySection.root.append(ollamaChipStrip.root, ollamaLimitsView.root);
   providerStack.append(ollamaKeySection.root);
 
-  // Provider 4: OpenRouter
-  const openRouterCard = createOpenRouterSettingsCard(providers.openrouter, tooltip);
-  providerStack.append(openRouterCard.root);
+  // Provider 4: SandBase
+  const sandBaseCard = createSandBaseSettingsCard(providers.sandbase, tooltip);
+  providerStack.append(sandBaseCard.root);
 
   // Provider 5: OpenCode Go
   const openCodeGoCard = createOpenCodeGoCard(openCodeGo);
@@ -230,7 +230,7 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
       snap?.ollama_balance,
     );
 
-    openRouterCard.update(state, writeBusy);
+    sandBaseCard.update(state, writeBusy);
     openCodeGoCard.update(isWriteInFlight(state, true));
     ollamaLocalCard.update(state, writeBusy);
     advSection.update(state, writeBusy);
@@ -246,16 +246,16 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
     clearCodexManualInputDom: () => codexCard.clearManualInputDom(),
     clearOllamaKeyInputDom: () => ollamaKeySection.clearKeyInputDom(),
     focusOllamaKeyInput: () => ollamaKeySection.focusKeyInput(),
-    clearOpenRouterKeyInputDom: () => openRouterCard.clearKeyInputDom(),
-    focusOpenRouterKeyInput: () => openRouterCard.focusKeyInput(),
-    closeOpenRouterTray: () => openRouterCard.closeTray(),
+    clearSandBaseKeyInputDom: () => sandBaseCard.clearKeyInputDom(),
+    focusSandBaseKeyInput: () => sandBaseCard.focusKeyInput(),
+    closeSandBaseTray: () => sandBaseCard.closeTray(),
     destroy: () => {
       antigravityCard.destroy();
       geminiChipStrip.destroy();
       codexCard.destroy();
       ollamaChipStrip.destroy();
       ollamaLimitsView.destroy();
-      openRouterCard.destroy();
+      sandBaseCard.destroy();
       openCodeGoCard.destroy();
       ollamaLocalCard.destroy();
     },

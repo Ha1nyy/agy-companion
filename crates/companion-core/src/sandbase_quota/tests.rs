@@ -6,8 +6,8 @@ use tempfile::TempDir;
 use super::*;
 use crate::CoreError;
 
-fn sample_key_status(fetched_at_ms: u64, next_poll_ms: u64) -> OpenRouterKeyStatusRecord {
-    OpenRouterKeyStatusRecord {
+fn sample_key_status(fetched_at_ms: u64, next_poll_ms: u64) -> SandBaseKeyStatusRecord {
+    SandBaseKeyStatusRecord {
         label: Some("sk-or-v1-dev".to_string()),
         limit_usd: Some(50.0),
         limit_remaining_usd: Some(31.4),
@@ -31,8 +31,8 @@ fn sample_key_status(fetched_at_ms: u64, next_poll_ms: u64) -> OpenRouterKeyStat
     }
 }
 
-fn sample_price(model_id: &str, prompt: Option<f64>) -> OpenRouterModelPriceRecord {
-    OpenRouterModelPriceRecord {
+fn sample_price(model_id: &str, prompt: Option<f64>) -> SandBaseModelPriceRecord {
+    SandBaseModelPriceRecord {
         model_id: model_id.to_string(),
         display_name: format!("Display {model_id}"),
         context_length: Some(200_000),
@@ -57,8 +57,8 @@ fn sample_call_cost(
     cost_usd: Option<f64>,
     upstream_usd: Option<f64>,
     is_byok: bool,
-) -> OpenRouterCallCostRecord {
-    OpenRouterCallCostRecord {
+) -> SandBaseCallCostRecord {
+    SandBaseCallCostRecord {
         response_id: response_id.to_string(),
         timestamp_utc: ts.to_string(),
         model: model.to_string(),
@@ -77,7 +77,7 @@ fn sample_call_cost(
 fn reads_are_lazy_and_leave_usage_db_untouched() {
     let temp = TempDir::new().unwrap();
     let usage_dir = temp.path().join("usage");
-    let store = OpenRouterQuotaStore::new(&usage_dir).unwrap();
+    let store = SandBaseQuotaStore::new(&usage_dir).unwrap();
 
     assert_eq!(store.load_key_status().unwrap(), None);
     assert_eq!(
@@ -96,7 +96,7 @@ fn reads_are_lazy_and_leave_usage_db_untouched() {
     );
     assert_eq!(
         store.sum_call_costs_since("2026-12-01T00:00:00Z").unwrap(),
-        OpenRouterCallCostTotals::default()
+        SandBaseCallCostTotals::default()
     );
     store.clear_key_status().unwrap();
     assert!(!usage_dir.exists());
@@ -116,7 +116,7 @@ fn reads_are_lazy_and_leave_usage_db_untouched() {
 #[test]
 fn key_status_upsert_stale_rejection_poll_error_cooldown_and_clear() {
     let temp = TempDir::new().unwrap();
-    let store = OpenRouterQuotaStore::new(temp.path()).unwrap();
+    let store = SandBaseQuotaStore::new(temp.path()).unwrap();
 
     // Seed initial poll error before any snapshot exists.
     store
@@ -176,7 +176,7 @@ fn key_status_upsert_stale_rejection_poll_error_cooldown_and_clear() {
 #[test]
 fn model_prices_batch_upsert_lookup_ordering_and_float_sanitization() {
     let temp = TempDir::new().unwrap();
-    let store = OpenRouterQuotaStore::new(temp.path()).unwrap();
+    let store = SandBaseQuotaStore::new(temp.path()).unwrap();
 
     // Empty slice is a no-op and does not create DB.
     store.upsert_model_prices(&[]).unwrap();
@@ -185,7 +185,7 @@ fn model_prices_batch_upsert_lookup_ordering_and_float_sanitization() {
     let p1 = sample_price("openai/gpt-5.4", Some(0.0000025));
     let mut p2 = sample_price("anthropic/claude-sonnet-4.6", Some(0.000003));
     p2.cache_read_usd_per_token = Some(-0.0);
-    let mut p_auto = sample_price("openrouter/auto", Some(-1.0));
+    let mut p_auto = sample_price("sandbase/auto", Some(-1.0));
     p_auto.completion_usd_per_token = Some(f64::NAN);
     p_auto.request_usd = Some(f64::INFINITY);
 
@@ -200,7 +200,7 @@ fn model_prices_batch_upsert_lookup_ordering_and_float_sanitization() {
     assert_eq!(loaded_p1, p1);
 
     let loaded_auto = store
-        .load_model_price("openrouter/auto")
+        .load_model_price("sandbase/auto")
         .unwrap()
         .expect("auto");
     assert_eq!(loaded_auto.prompt_usd_per_token, None);
@@ -214,7 +214,7 @@ fn model_prices_batch_upsert_lookup_ordering_and_float_sanitization() {
         vec![
             "anthropic/claude-sonnet-4.6",
             "openai/gpt-5.4",
-            "openrouter/auto"
+            "sandbase/auto"
         ]
     );
 
@@ -232,7 +232,7 @@ fn model_prices_batch_upsert_lookup_ordering_and_float_sanitization() {
 #[test]
 fn call_costs_insert_lookup_since_query_totals_and_validation() {
     let temp = TempDir::new().unwrap();
-    let store = OpenRouterQuotaStore::new(temp.path()).unwrap();
+    let store = SandBaseQuotaStore::new(temp.path()).unwrap();
 
     let c1 = sample_call_cost(
         "gen-001",
@@ -253,7 +253,7 @@ fn call_costs_insert_lookup_since_query_totals_and_validation() {
     let c3 = sample_call_cost(
         "gen-003",
         "2026-12-06T09:00:00Z",
-        "openrouter/auto",
+        "sandbase/auto",
         Some(f64::NAN), // sanitized to None
         Some(-2.0),     // sanitized to None
         false,
@@ -321,7 +321,7 @@ fn call_costs_insert_lookup_since_query_totals_and_validation() {
 #[test]
 fn wal_mode_user_version_and_future_schema_fail_closed() {
     let temp = TempDir::new().unwrap();
-    let store = OpenRouterQuotaStore::new(temp.path()).unwrap();
+    let store = SandBaseQuotaStore::new(temp.path()).unwrap();
     store
         .upsert_key_status(&sample_key_status(1_000, 61_000))
         .unwrap();
@@ -335,12 +335,12 @@ fn wal_mode_user_version_and_future_schema_fail_closed() {
         let ver: u32 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(ver, OPENROUTER_QUOTA_DB_SCHEMA_VERSION);
+        assert_eq!(ver, SANDBASE_QUOTA_DB_SCHEMA_VERSION);
     }
 
     // Future schema version (> 1) fails closed on read and write without mutating disk.
     let future_temp = TempDir::new().unwrap();
-    let future_store = OpenRouterQuotaStore::new(future_temp.path()).unwrap();
+    let future_store = SandBaseQuotaStore::new(future_temp.path()).unwrap();
     {
         let conn = Connection::open(future_store.db_path()).unwrap();
         conn.pragma_update(None, "user_version", 99).unwrap();
@@ -367,12 +367,12 @@ fn enforces_0600_permissions_and_rejects_symlinks_on_db_and_sidecars() {
     use std::os::unix::fs::{PermissionsExt, symlink};
 
     let temp = TempDir::new().unwrap();
-    let store = OpenRouterQuotaStore::new(temp.path()).unwrap();
+    let store = SandBaseQuotaStore::new(temp.path()).unwrap();
     store
         .upsert_key_status(&sample_key_status(1_000, 61_000))
         .unwrap();
 
-    let db = temp.path().join(OPENROUTER_QUOTA_DB_FILENAME);
+    let db = temp.path().join(SANDBASE_QUOTA_DB_FILENAME);
     assert_eq!(
         fs::metadata(&db).unwrap().permissions().mode() & 0o777,
         0o600
@@ -380,8 +380,8 @@ fn enforces_0600_permissions_and_rejects_symlinks_on_db_and_sidecars() {
 
     // Clearing on an uninitialized (user_version == 0) DB tightens permissions without mutating to WAL.
     let empty_temp = TempDir::new().unwrap();
-    let empty_store = OpenRouterQuotaStore::new(empty_temp.path()).unwrap();
-    let empty_db = empty_temp.path().join(OPENROUTER_QUOTA_DB_FILENAME);
+    let empty_store = SandBaseQuotaStore::new(empty_temp.path()).unwrap();
+    let empty_db = empty_temp.path().join(SANDBASE_QUOTA_DB_FILENAME);
     {
         let _conn = Connection::open(&empty_db).unwrap();
     }
@@ -395,7 +395,7 @@ fn enforces_0600_permissions_and_rejects_symlinks_on_db_and_sidecars() {
     let sentinel = temp.path().join("sentinel");
     fs::write(&sentinel, b"keep").unwrap();
 
-    let journal = temp.path().join("openrouter-quota.db-journal");
+    let journal = temp.path().join("sandbase-quota.db-journal");
     symlink(&sentinel, &journal).unwrap();
     assert!(store.load_key_status().is_err());
     assert!(
@@ -410,7 +410,7 @@ fn enforces_0600_permissions_and_rejects_symlinks_on_db_and_sidecars() {
     for suffix in ["", "-wal", "-shm"] {
         let p = temp
             .path()
-            .join(format!("{OPENROUTER_QUOTA_DB_FILENAME}{suffix}"));
+            .join(format!("{SANDBASE_QUOTA_DB_FILENAME}{suffix}"));
         let _ = fs::remove_file(p);
     }
     symlink(&sentinel, &db).unwrap();
@@ -426,7 +426,7 @@ fn enforces_0600_permissions_and_rejects_symlinks_on_db_and_sidecars() {
 #[test]
 fn ro_queries_succeed_without_modifying_permissions_and_under_concurrent_writes() {
     let temp = TempDir::new().unwrap();
-    let store = OpenRouterQuotaStore::new(temp.path()).unwrap();
+    let store = SandBaseQuotaStore::new(temp.path()).unwrap();
 
     let status = sample_key_status(1_000, 61_000);
     let price = sample_price("anthropic/claude-sonnet-4.6", Some(0.000003));
@@ -485,7 +485,7 @@ fn ro_queries_succeed_without_modifying_permissions_and_under_concurrent_writes(
     }
 
     let concurrent_temp = TempDir::new().unwrap();
-    let concurrent_store = OpenRouterQuotaStore::new(concurrent_temp.path()).unwrap();
+    let concurrent_store = SandBaseQuotaStore::new(concurrent_temp.path()).unwrap();
     concurrent_store.upsert_key_status(&status).unwrap();
     concurrent_store.upsert_model_prices(&[price]).unwrap();
     concurrent_store.insert_call_cost(&cost).unwrap();

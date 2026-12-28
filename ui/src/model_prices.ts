@@ -300,7 +300,7 @@ export const MODEL_LIST_PRICES: Readonly<Record<string, ModelListPrice>> = {
     contextWindow: 131_072,
   },
 
-  // OpenRouter curated models (overridden by live /api/v1/models rates when loaded)
+  // SandBase curated models (overridden by live /api/v1/models rates when loaded)
   "anthropic/claude-opus-5.5": {
     inputPerM: 4.0,
     cachedPerM: 0.2,

@@ -1,29 +1,29 @@
-import { CURATED_OPENROUTER_MODEL_CATALOG } from "./catalogs.ts";
+import { CURATED_SANDBASE_MODEL_CATALOG } from "./catalogs.ts";
 import { el, type TooltipContent } from "./dom.ts";
 import {
   DEEPSEEK_V4_1_FLASH_CANONICAL_ID,
-  normalizeOpenRouterConfigModelId,
-  resolveOpenRouterCatalogUpstreamId,
+  normalizeSandBaseConfigModelId,
+  resolveSandBaseCatalogUpstreamId,
 } from "./placeholder_models.ts";
 import { getModelListPrice } from "./pricing.ts";
-import type { CodingFilterReason, OpenRouterModelInfo } from "./types.ts";
+import type { CodingFilterReason, SandBaseModelInfo } from "./types.ts";
 
 export {
-  normalizeOpenRouterConfigModelId as toOpenRouterConfigModelId,
-  resolveOpenRouterCatalogUpstreamId as toOpenRouterCatalogUpstreamId,
+  normalizeSandBaseConfigModelId as toSandBaseConfigModelId,
+  resolveSandBaseCatalogUpstreamId as toSandBaseCatalogUpstreamId,
 };
 
-export type OpenRouterCatalogScopeUi = "coding" | "all";
+export type SandBaseCatalogScopeUi = "coding" | "all";
 
-export interface OpenRouterFilterOptions {
+export interface SandBaseFilterOptions {
   vision: boolean;
   zdr: boolean;
   free: boolean;
   zdrFetched: boolean;
 }
 
-export interface FilteredOpenRouterCatalog {
-  visible: OpenRouterModelInfo[];
+export interface FilteredSandBaseCatalog {
+  visible: SandBaseModelInfo[];
   hiddenCount: number;
   totalMatches: number;
 }
@@ -40,7 +40,7 @@ const CODING_REASON_LABELS: Readonly<Record<CodingFilterReason, string>> = {
   non_coding_specialty: "Utility",
 };
 
-export function formatOpenRouterCodingReason(reason: CodingFilterReason): string {
+export function formatSandBaseCodingReason(reason: CodingFilterReason): string {
   return CODING_REASON_LABELS[reason];
 }
 
@@ -52,8 +52,8 @@ export function hasColonModifier(id: string, modifier: string): boolean {
     .some((part) => part.toLowerCase() === target);
 }
 
-/** Matches `crates/companion-core/src/models/openrouter.rs::validate_openrouter_config_model_id`. */
-export function isValidOpenRouterSlug(raw: string): boolean {
+/** Matches `crates/companion-core/src/models/sandbase.rs::validate_sandbase_config_model_id`. */
+export function isValidSandBaseSlug(raw: string): boolean {
   const s = raw.trim();
   if (s === DEEPSEEK_V4_1_FLASH_CANONICAL_ID) return true;
   if (s.length < 3 || s.length > 160) return false;
@@ -67,11 +67,11 @@ export function isValidOpenRouterSlug(raw: string): boolean {
   return true;
 }
 
-export function isFreeOpenRouterModel(model: OpenRouterModelInfo): boolean {
+export function isFreeSandBaseModel(model: SandBaseModelInfo): boolean {
   return model.pricing.prompt === 0 && model.pricing.completion === 0;
 }
 
-export function hasCacheReadDiscount(model: OpenRouterModelInfo): boolean {
+export function hasCacheReadDiscount(model: SandBaseModelInfo): boolean {
   return (
     model.pricing.input_cache_read !== null &&
     model.pricing.prompt !== null &&
@@ -80,15 +80,15 @@ export function hasCacheReadDiscount(model: OpenRouterModelInfo): boolean {
 }
 
 export function findCatalogModel(
-  catalog: ReadonlyArray<OpenRouterModelInfo> | null,
+  catalog: ReadonlyArray<SandBaseModelInfo> | null,
   id: string,
-): OpenRouterModelInfo | null {
+): SandBaseModelInfo | null {
   if (!catalog) return null;
-  const lower = resolveOpenRouterCatalogUpstreamId(id).toLowerCase();
+  const lower = resolveSandBaseCatalogUpstreamId(id).toLowerCase();
   return catalog.find((m) => m.id.toLowerCase() === lower) ?? null;
 }
 
-export function computeCatalogSig(catalog: ReadonlyArray<OpenRouterModelInfo> | null): string {
+export function computeCatalogSig(catalog: ReadonlyArray<SandBaseModelInfo> | null): string {
   return JSON.stringify([
     catalog?.length ?? -1,
     catalog
@@ -100,16 +100,16 @@ export function computeCatalogSig(catalog: ReadonlyArray<OpenRouterModelInfo> | 
   ]);
 }
 
-export function filterOpenRouterCatalog(
-  catalog: ReadonlyArray<OpenRouterModelInfo>,
+export function filterSandBaseCatalog(
+  catalog: ReadonlyArray<SandBaseModelInfo>,
   query: string,
-  scope: OpenRouterCatalogScopeUi,
-  filters: OpenRouterFilterOptions,
-): FilteredOpenRouterCatalog {
+  scope: SandBaseCatalogScopeUi,
+  filters: SandBaseFilterOptions,
+): FilteredSandBaseCatalog {
   const q = query.trim().toLowerCase();
-  const matchesQuery = (m: OpenRouterModelInfo): boolean => {
+  const matchesQuery = (m: SandBaseModelInfo): boolean => {
     if (!q) return true;
-    const isFree = isFreeOpenRouterModel(m);
+    const isFree = isFreeSandBaseModel(m);
     const isTee = hasColonModifier(m.id, "tee");
     return (
       m.id.toLowerCase().includes(q) ||
@@ -120,10 +120,10 @@ export function filterOpenRouterCatalog(
     );
   };
 
-  const matchesExtra = (m: OpenRouterModelInfo): boolean => {
+  const matchesExtra = (m: SandBaseModelInfo): boolean => {
     if (filters.vision && !m.supports_vision) return false;
     if (filters.zdr && filters.zdrFetched && !m.zdr_supported) return false;
-    if (filters.free && !isFreeOpenRouterModel(m)) return false;
+    if (filters.free && !isFreeSandBaseModel(m)) return false;
     return true;
   };
 
@@ -154,8 +154,8 @@ function formatRatePerM(perTokenUsd: number): string {
   return `$${Number.isInteger(perM) ? perM.toFixed(0) : perM.toFixed(2)}`;
 }
 
-export function formatModelPriceSummary(model: OpenRouterModelInfo): string {
-  if (isFreeOpenRouterModel(model)) return "Free";
+export function formatModelPriceSummary(model: SandBaseModelInfo): string {
+  if (isFreeSandBaseModel(model)) return "Free";
   if (model.pricing.prompt === null || model.pricing.completion === null) {
     return "Dynamic";
   }
@@ -190,18 +190,18 @@ export function buildPopoverNodes(
 export function getZdrPolicyPopoverLines(): string[] {
   return [
     "Routes only to zero-retention endpoints and blocks non-ZDR or :free models.",
-    "ZDR = zero storage; ZDR* = abuse checks only (no training). BYOK requires enabling ZDR on your key in OpenRouter.",
+    "ZDR = zero storage; ZDR* = abuse checks only (no training). BYOK requires enabling ZDR on your key in SandBase.",
   ];
 }
 
 export function getZdrStarPopoverLines(): string[] {
   return [
     "Safety-retention only: no training, but abuse-prevention checks may retain prompts.",
-    "Allowed on standard OpenRouter accounts; Enterprise strict-ZDR accounts block it.",
+    "Allowed on standard SandBase accounts; Enterprise strict-ZDR accounts block it.",
   ];
 }
 
-const OPENROUTER_PUBLISHER_MAP: Readonly<Record<string, string>> = {
+const SANDBASE_PUBLISHER_MAP: Readonly<Record<string, string>> = {
   anthropic: "Anthropic",
   openai: "OpenAI",
   google: "Google",
@@ -215,12 +215,12 @@ const OPENROUTER_PUBLISHER_MAP: Readonly<Record<string, string>> = {
   minimax: "MiniMax",
 };
 
-export function deriveOpenRouterPublisher(modelId: string): string | null {
+export function deriveSandBasePublisher(modelId: string): string | null {
   const slashIdx = modelId.indexOf("/");
   if (slashIdx <= 0) return null;
   const org = modelId.slice(0, slashIdx).trim().toLowerCase();
   if (!org) return null;
-  const mapped = OPENROUTER_PUBLISHER_MAP[org];
+  const mapped = SANDBASE_PUBLISHER_MAP[org];
   if (mapped) return mapped;
   const titled = org
     .split(/[-_.]+/)
@@ -242,11 +242,11 @@ function formatContextLabel(ctx: number | null | undefined): string | null {
   return `${Math.round(ctx)} context`;
 }
 
-function resolveOpenRouterTooltipPrice(
+function resolveSandBaseTooltipPrice(
   id: string,
-  catalogMatch: OpenRouterModelInfo | null,
+  catalogMatch: SandBaseModelInfo | null,
 ): TooltipContent["price"] {
-  const priced = getModelListPrice(id, "openrouter");
+  const priced = getModelListPrice(id, "sandbase");
   if (priced) return priced;
   if (!catalogMatch) return null;
   const { prompt, completion, input_cache_read } = catalogMatch.pricing;
@@ -269,24 +269,24 @@ function resolveOpenRouterTooltipPrice(
   return { inputPerM, cachedPerM, outputPerM };
 }
 
-export function buildOpenRouterChipTooltip(
+export function buildSandBaseChipTooltip(
   id: string,
   label: string,
-  catalogMatch: OpenRouterModelInfo | null,
+  catalogMatch: SandBaseModelInfo | null,
   zdrKnown: boolean,
 ): TooltipContent {
-  const canonicalId = normalizeOpenRouterConfigModelId(id);
-  const curated = CURATED_OPENROUTER_MODEL_CATALOG.find((c) => c.id === canonicalId) ?? null;
-  const publisher = curated?.publisher ?? deriveOpenRouterPublisher(id);
-  const desc = curated?.desc ?? "Served via OpenRouter.";
+  const canonicalId = normalizeSandBaseConfigModelId(id);
+  const curated = CURATED_SANDBASE_MODEL_CATALOG.find((c) => c.id === canonicalId) ?? null;
+  const publisher = curated?.publisher ?? deriveSandBasePublisher(id);
+  const desc = curated?.desc ?? "Served via SandBase.";
   const isFreeSlug = hasColonModifier(id, "free");
-  const price = resolveOpenRouterTooltipPrice(id, catalogMatch);
+  const price = resolveSandBaseTooltipPrice(id, catalogMatch);
 
   let meta: string;
   if (catalogMatch) {
     const parts: string[] = [];
     const ctxLabel = formatContextLabel(
-      catalogMatch.context_length ?? getModelListPrice(id, "openrouter")?.contextWindow,
+      catalogMatch.context_length ?? getModelListPrice(id, "sandbase")?.contextWindow,
     );
     if (ctxLabel) parts.push(ctxLabel);
     if (catalogMatch.supports_vision) parts.push("Vision");
@@ -294,17 +294,17 @@ export function buildOpenRouterChipTooltip(
     if (zdrKnown && catalogMatch.zdr_supported) {
       parts.push(catalogMatch.zdr_strict ? "ZDR" : "ZDR*");
     }
-    if (isFreeSlug || isFreeOpenRouterModel(catalogMatch)) parts.push("Free");
-    parts.push("OpenRouter");
+    if (isFreeSlug || isFreeSandBaseModel(catalogMatch)) parts.push("Free");
+    parts.push("SandBase");
     meta = parts.join(" \u00b7 ");
   } else if (curated) {
     meta = curated.meta;
   } else {
     const parts: string[] = [];
-    const ctxLabel = formatContextLabel(getModelListPrice(id, "openrouter")?.contextWindow);
+    const ctxLabel = formatContextLabel(getModelListPrice(id, "sandbase")?.contextWindow);
     if (ctxLabel) parts.push(ctxLabel);
     if (isFreeSlug) parts.push("Free");
-    parts.push("OpenRouter");
+    parts.push("SandBase");
     meta = parts.join(" \u00b7 ");
   }
 

@@ -16,11 +16,11 @@ use crate::fs_safe::{
 use crate::redaction::mask_account_id;
 use crate::validation::{ApiKey, is_placeholder_api_key, is_printable_ascii_with_space};
 
-mod openrouter;
+mod sandbase;
 
-pub use openrouter::{
-    MAX_OPENROUTER_API_KEY_BYTES, OPENROUTER_AUTH_FILENAME, OPENROUTER_CREDENTIALS_SCHEMA_VERSION,
-    OpenRouterCredentials, openrouter_auth_path, validate_openrouter_api_key,
+pub use sandbase::{
+    MAX_SANDBASE_API_KEY_BYTES, SANDBASE_AUTH_FILENAME, SANDBASE_CREDENTIALS_SCHEMA_VERSION,
+    SandBaseCredentials, sandbase_auth_path, validate_sandbase_api_key,
 };
 
 pub const AUTH_SCHEMA_VERSION: u32 = 1;
@@ -856,9 +856,9 @@ pub trait AuthStore: Send + Sync {
     fn load_ollama(&self) -> Result<Option<OllamaCredentials>, CoreError>;
     fn save_ollama(&self, creds: &OllamaCredentials) -> Result<(), CoreError>;
     fn clear_ollama(&self) -> Result<(), CoreError>;
-    fn load_openrouter(&self) -> Result<Option<OpenRouterCredentials>, CoreError>;
-    fn save_openrouter(&self, creds: &OpenRouterCredentials) -> Result<(), CoreError>;
-    fn clear_openrouter(&self) -> Result<(), CoreError>;
+    fn load_sandbase(&self) -> Result<Option<SandBaseCredentials>, CoreError>;
+    fn save_sandbase(&self, creds: &SandBaseCredentials) -> Result<(), CoreError>;
+    fn clear_sandbase(&self) -> Result<(), CoreError>;
     fn load_opencode_go(&self) -> Result<Option<OpenCodeGoCredentials>, CoreError> {
         Ok(None)
     }
@@ -908,8 +908,8 @@ impl FileAuthStore {
         self.auth_dir.join(OLLAMA_AUTH_FILENAME)
     }
 
-    pub fn openrouter_path(&self) -> PathBuf {
-        self.auth_dir.join(OPENROUTER_AUTH_FILENAME)
+    pub fn sandbase_path(&self) -> PathBuf {
+        self.auth_dir.join(SANDBASE_AUTH_FILENAME)
     }
 
     pub fn opencode_go_path(&self) -> PathBuf {
@@ -950,8 +950,8 @@ impl FileAuthStore {
         inspect_auth_file_stamp(&self.auth_dir, OLLAMA_AUTH_FILENAME)
     }
 
-    pub fn inspect_openrouter_stamp(&self) -> FileStamp {
-        inspect_auth_file_stamp(&self.auth_dir, OPENROUTER_AUTH_FILENAME)
+    pub fn inspect_sandbase_stamp(&self) -> FileStamp {
+        inspect_auth_file_stamp(&self.auth_dir, SANDBASE_AUTH_FILENAME)
     }
 
     pub fn load_gemini_with_stamp(
@@ -1005,20 +1005,20 @@ impl FileAuthStore {
         Ok((stamp, creds))
     }
 
-    pub fn load_openrouter_with_stamp(
+    pub fn load_sandbase_with_stamp(
         &self,
-    ) -> Result<(FileStamp, Option<OpenRouterCredentials>), CoreError> {
+    ) -> Result<(FileStamp, Option<SandBaseCredentials>), CoreError> {
         if fs_safe::inspect_existing_dir(&self.auth_dir)?.is_none() {
             return Ok((FileStamp::Missing, None));
         }
-        let path = self.openrouter_path();
+        let path = self.sandbase_path();
         let stamp = fs_safe::inspect_file_stamp(&path);
         let Some(bytes) =
             fs_safe::read_verified_bytes_for_stamp(&path, &stamp, MAX_AUTH_FILE_BYTES)?
         else {
             return Ok((FileStamp::Missing, None));
         };
-        let creds = OpenRouterCredentials::from_json_bytes(&bytes, &path)?;
+        let creds = SandBaseCredentials::from_json_bytes(&bytes, &path)?;
         Ok((stamp, creds))
     }
 }
@@ -1224,11 +1224,11 @@ impl AuthStore for FileAuthStore {
         }
     }
 
-    fn load_openrouter(&self) -> Result<Option<OpenRouterCredentials>, CoreError> {
+    fn load_sandbase(&self) -> Result<Option<SandBaseCredentials>, CoreError> {
         if fs_safe::inspect_existing_dir(&self.auth_dir)?.is_none() {
             return Ok(None);
         }
-        let path = self.openrouter_path();
+        let path = self.sandbase_path();
         let Some((raw, _meta)) = fs_safe::read_regular_file_utf8_bounded(
             &path,
             MAX_AUTH_FILE_BYTES,
@@ -1237,10 +1237,10 @@ impl AuthStore for FileAuthStore {
         else {
             return Ok(None);
         };
-        OpenRouterCredentials::from_json_str(&raw, &path)
+        SandBaseCredentials::from_json_str(&raw, &path)
     }
 
-    fn save_openrouter(&self, creds: &OpenRouterCredentials) -> Result<(), CoreError> {
+    fn save_sandbase(&self, creds: &SandBaseCredentials) -> Result<(), CoreError> {
         creds.validate()?;
         fs_safe::inspect_existing_dir(&self.auth_dir)?;
 
@@ -1251,18 +1251,18 @@ impl AuthStore for FileAuthStore {
         payload.push('\n');
 
         fs_safe::write_atomic(
-            &self.openrouter_path(),
+            &self.sandbase_path(),
             payload.as_bytes(),
             AUTH_WRITE_OPTIONS,
         )?;
         Ok(())
     }
 
-    fn clear_openrouter(&self) -> Result<(), CoreError> {
+    fn clear_sandbase(&self) -> Result<(), CoreError> {
         if fs_safe::inspect_existing_dir(&self.auth_dir)?.is_none() {
             return Ok(());
         }
-        let path = self.openrouter_path();
+        let path = self.sandbase_path();
         if fs_safe::inspect_regular_file_if_exists(&path, None)?.is_none() {
             return Ok(());
         }
@@ -1280,7 +1280,7 @@ pub struct MemoryAuthStore {
     gemini: RwLock<Option<GeminiCredentials>>,
     codex: RwLock<Option<CodexCredentials>>,
     ollama: RwLock<Option<OllamaCredentials>>,
-    openrouter: RwLock<Option<OpenRouterCredentials>>,
+    sandbase: RwLock<Option<SandBaseCredentials>>,
     opencode_go: RwLock<Option<OpenCodeGoCredentials>>,
 }
 
@@ -1294,7 +1294,7 @@ impl MemoryAuthStore {
             gemini: RwLock::new(Some(GeminiCredentials::new(api_key))),
             codex: RwLock::new(None),
             ollama: RwLock::new(None),
-            openrouter: RwLock::new(None),
+            sandbase: RwLock::new(None),
             opencode_go: RwLock::new(None),
         }
     }
@@ -1304,7 +1304,7 @@ impl MemoryAuthStore {
             gemini: RwLock::new(None),
             codex: RwLock::new(Some(creds)),
             ollama: RwLock::new(None),
-            openrouter: RwLock::new(None),
+            sandbase: RwLock::new(None),
             opencode_go: RwLock::new(None),
         }
     }
@@ -1314,7 +1314,7 @@ impl MemoryAuthStore {
             gemini: RwLock::new(None),
             codex: RwLock::new(None),
             ollama: RwLock::new(Some(OllamaCredentials::new(api_key))),
-            openrouter: RwLock::new(None),
+            sandbase: RwLock::new(None),
             opencode_go: RwLock::new(None),
         }
     }
@@ -1324,27 +1324,27 @@ impl MemoryAuthStore {
             gemini: RwLock::new(None),
             codex: RwLock::new(None),
             ollama: RwLock::new(Some(creds)),
-            openrouter: RwLock::new(None),
+            sandbase: RwLock::new(None),
             opencode_go: RwLock::new(None),
         }
     }
 
-    pub fn with_openrouter_key(api_key: SecretString) -> Self {
+    pub fn with_sandbase_key(api_key: SecretString) -> Self {
         Self {
             gemini: RwLock::new(None),
             codex: RwLock::new(None),
             ollama: RwLock::new(None),
-            openrouter: RwLock::new(Some(OpenRouterCredentials::new(api_key))),
+            sandbase: RwLock::new(Some(SandBaseCredentials::new(api_key))),
             opencode_go: RwLock::new(None),
         }
     }
 
-    pub fn with_openrouter_credentials(creds: OpenRouterCredentials) -> Self {
+    pub fn with_sandbase_credentials(creds: SandBaseCredentials) -> Self {
         Self {
             gemini: RwLock::new(None),
             codex: RwLock::new(None),
             ollama: RwLock::new(None),
-            openrouter: RwLock::new(Some(creds)),
+            sandbase: RwLock::new(Some(creds)),
             opencode_go: RwLock::new(None),
         }
     }
@@ -1423,20 +1423,20 @@ impl AuthStore for MemoryAuthStore {
         Ok(())
     }
 
-    fn load_openrouter(&self) -> Result<Option<OpenRouterCredentials>, CoreError> {
-        let guard = self.openrouter.read().unwrap_or_else(|e| e.into_inner());
+    fn load_sandbase(&self) -> Result<Option<SandBaseCredentials>, CoreError> {
+        let guard = self.sandbase.read().unwrap_or_else(|e| e.into_inner());
         Ok(guard.clone())
     }
 
-    fn save_openrouter(&self, creds: &OpenRouterCredentials) -> Result<(), CoreError> {
+    fn save_sandbase(&self, creds: &SandBaseCredentials) -> Result<(), CoreError> {
         creds.validate()?;
-        let mut guard = self.openrouter.write().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self.sandbase.write().unwrap_or_else(|e| e.into_inner());
         *guard = Some(creds.clone());
         Ok(())
     }
 
-    fn clear_openrouter(&self) -> Result<(), CoreError> {
-        let mut guard = self.openrouter.write().unwrap_or_else(|e| e.into_inner());
+    fn clear_sandbase(&self) -> Result<(), CoreError> {
+        let mut guard = self.sandbase.write().unwrap_or_else(|e| e.into_inner());
         *guard = None;
         Ok(())
     }

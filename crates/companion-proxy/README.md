@@ -6,10 +6,10 @@ Loopback-only Axum HTTP proxy routing multi-provider requests and bridging Antig
 
 | File | Responsibility |
 | --- | --- |
-| `src/lib.rs` | `ProxyState` & `ProxyStateOptions` seams, OpenRouter/bridge hooks, `WakeDetector`, loopback `S1` bind, `serve*` |
+| `src/lib.rs` | `ProxyState` & `ProxyStateOptions` seams, SandBase/bridge hooks, `WakeDetector`, loopback `S1` bind, `serve*` |
 | `src/dev_debug/` | (`dev-debug` only) `DebugController` (hot-reload, async writer, TTL sweep), `DebugCaptureStream`, tests |
 | `src/activity.rs` | `ActivityTracker`, `InFlightGuard`, and `TelemetryProvider` enum for `--idle-shutdown-secs` and cooldowns |
-| `src/hot_reload.rs` | Non-blocking `HotReloadProvider` watching `config.json` and `auth/{gemini,codex,ollama,openrouter,opencode-go}.json` |
+| `src/hot_reload.rs` | Non-blocking `HotReloadProvider` watching `config.json` and `auth/{gemini,codex,ollama,sandbase,opencode-go}.json` |
 | `src/rss.rs` | `RssSampler` coalescing `15s` TTL-cached current-process RSS memory measurements |
 | `src/session.rs` | Passive single-pass `extract_request_session_context` reading `conversation_id` and workspace project path |
 | `src/sse.rs` | Zero-buffering SSE/JSON stream tee extracting `usageMetadata` without mutating forwarded bytes (`S4`) |
@@ -25,11 +25,11 @@ Loopback-only Axum HTTP proxy routing multi-provider requests and bridging Antig
 | `src/cloudcode/slots.rs` | ThinkingVariant; Gem/Codex/Ollama M334..=M399; M700..=M799 OR; M800..=M899 OCGo; M900..=M999 Local; M1000..=M1099 Helium |
 | `src/cloudcode/icons.rs` | 21-family `ModelIconFamily` SVG `data:image/svg+xml` registry (incl. xAI/StepFun/LongCat/Reflection) and sanitizer |
 | `src/cloudcode/catalog.rs` | Multi-provider `fetchAvailableModels` merging, canonical `gemini-api://` `modelUrl` emission, and `groupedModels` |
-| `src/cloudcode/openrouter_meta.rs` | OpenRouter CloudCode variant metadata hydration (vision, reasoning, and capped `maxOutputTokens`) |
+| `src/cloudcode/sandbase_meta.rs` | SandBase CloudCode variant metadata hydration (vision, reasoning, and capped `maxOutputTokens`) |
 | `src/cloudcode/ollama_local_meta.rs` | Local Ollama CloudCode variant metadata hydration (`/api/show` context/thinking, `num_ctx` override, icons) |
 | `src/routes/mod.rs` | `MAX_PROXY_BODY_BYTES` (`64 MiB`), `build_router` (incl. `/_bridge/v1/provider-status`), error helpers, `S7` headers |
 | `src/routes/middleware.rs` | `GET`/`POST` guard (`405`), upfront/streaming `64 MiB` body limits (`413`), and inbound key/content-type checks |
-| `src/routes/internal.rs` | `GET /health`, `GET /api/stats`, and `GET /v1beta/models` (Gemini + enabled Ollama, Local, OpenRouter & OCGo) |
+| `src/routes/internal.rs` | `GET /health`, `GET /api/stats`, and `GET /v1beta/models` (Gemini + enabled Ollama, Local, SandBase & OCGo) |
 | `src/routes/gemini.rs` | `POST /v1beta/models/{*rest}` `parse_routing_slug()` + `ProviderId` dispatch, full-slug forward, `401` + tee |
 | `src/routes/cloudcode.rs` | `POST /v1internal:fetchAvailableModels` merging and `/v1internal:*` raw stream with `agyc:*` sig sanitization |
 | `src/routes/thought_sig.rs` | CloudCode `agyc:*` foreign-signature sanitizer (`sanitize_cloudcode_agyc_thought_signatures`) with fast-path |

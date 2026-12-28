@@ -4,8 +4,8 @@ use std::time::Duration;
 use rusqlite::{Connection, ErrorCode, OptionalExtension, TransactionBehavior, params};
 
 use super::{
-    OPENROUTER_QUOTA_DB_FILENAME, OPENROUTER_QUOTA_DB_SCHEMA_VERSION, OpenRouterCallCostRecord,
-    OpenRouterCallCostTotals, OpenRouterKeyStatusRecord, OpenRouterModelPriceRecord,
+    SANDBASE_QUOTA_DB_FILENAME, SANDBASE_QUOTA_DB_SCHEMA_VERSION, SandBaseCallCostRecord,
+    SandBaseCallCostTotals, SandBaseKeyStatusRecord, SandBaseModelPriceRecord,
 };
 use crate::config::CoreError;
 use crate::fs_safe::{self, FsError};
@@ -16,7 +16,7 @@ use crate::usage::sqlite::db_error;
 const SQLITE_INIT_BUSY_RETRIES: u32 = 16;
 
 const SCHEMA_V1_DDL: &str = "
-CREATE TABLE IF NOT EXISTS openrouter_key_status (
+CREATE TABLE IF NOT EXISTS sandbase_key_status (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     label TEXT,
     limit_usd REAL CHECK (limit_usd IS NULL OR limit_usd >= 0),
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS openrouter_key_status (
     last_error TEXT
 ) STRICT, WITHOUT ROWID;
 
-CREATE TABLE IF NOT EXISTS openrouter_model_prices (
+CREATE TABLE IF NOT EXISTS sandbase_model_prices (
     model_id TEXT PRIMARY KEY,
     display_name TEXT NOT NULL,
     context_length INTEGER CHECK (context_length IS NULL OR context_length >= 0),
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS openrouter_model_prices (
     updated_at_ms INTEGER NOT NULL CHECK (updated_at_ms >= 0)
 ) STRICT, WITHOUT ROWID;
 
-CREATE TABLE IF NOT EXISTS openrouter_call_costs (
+CREATE TABLE IF NOT EXISTS sandbase_call_costs (
     response_id TEXT PRIMARY KEY,
     timestamp_utc TEXT NOT NULL,
     model TEXT NOT NULL,
@@ -71,12 +71,12 @@ CREATE TABLE IF NOT EXISTS openrouter_call_costs (
     is_byok INTEGER NOT NULL CHECK (is_byok IN (0, 1))
 ) STRICT, WITHOUT ROWID;
 
-CREATE INDEX IF NOT EXISTS idx_openrouter_call_costs_ts
-    ON openrouter_call_costs (timestamp_utc);
+CREATE INDEX IF NOT EXISTS idx_sandbase_call_costs_ts
+    ON sandbase_call_costs (timestamp_utc);
 ";
 
 const UPSERT_KEY_STATUS_SQL: &str = "
-INSERT INTO openrouter_key_status (
+INSERT INTO sandbase_key_status (
     id, label, limit_usd, limit_remaining_usd, limit_reset, include_byok_in_limit,
     usage_usd, usage_daily_usd, usage_weekly_usd, usage_monthly_usd,
     byok_usage_usd, byok_usage_daily_usd, byok_usage_weekly_usd, byok_usage_monthly_usd,
@@ -105,11 +105,11 @@ ON CONFLICT (id) DO UPDATE SET
     fetched_at_ms = excluded.fetched_at_ms,
     next_allowed_poll_at_ms = excluded.next_allowed_poll_at_ms,
     last_error = excluded.last_error
-WHERE excluded.fetched_at_ms >= openrouter_key_status.fetched_at_ms
+WHERE excluded.fetched_at_ms >= sandbase_key_status.fetched_at_ms
 ";
 
 const UPSERT_POLL_ERROR_SQL: &str = "
-INSERT INTO openrouter_key_status (
+INSERT INTO sandbase_key_status (
     id, include_byok_in_limit,
     usage_usd, usage_daily_usd, usage_weekly_usd, usage_monthly_usd,
     byok_usage_usd, byok_usage_daily_usd, byok_usage_weekly_usd, byok_usage_monthly_usd,
@@ -117,12 +117,12 @@ INSERT INTO openrouter_key_status (
 )
 VALUES (1, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, ?1, ?2)
 ON CONFLICT (id) DO UPDATE SET
-    next_allowed_poll_at_ms = MAX(openrouter_key_status.next_allowed_poll_at_ms, excluded.next_allowed_poll_at_ms),
+    next_allowed_poll_at_ms = MAX(sandbase_key_status.next_allowed_poll_at_ms, excluded.next_allowed_poll_at_ms),
     last_error = excluded.last_error
 ";
 
 const UPSERT_MODEL_PRICE_SQL: &str = "
-INSERT INTO openrouter_model_prices (
+INSERT INTO sandbase_model_prices (
     model_id, display_name, context_length, max_output_tokens,
     prompt_usd_per_token, completion_usd_per_token,
     cache_read_usd_per_token, cache_write_usd_per_token,
@@ -147,7 +147,7 @@ ON CONFLICT (model_id) DO UPDATE SET
 ";
 
 const INSERT_CALL_COST_SQL: &str = "
-INSERT INTO openrouter_call_costs (
+INSERT INTO sandbase_call_costs (
     response_id, timestamp_utc, model,
     prompt_tokens, completion_tokens, cached_tokens, cache_write_tokens, reasoning_tokens,
     cost_usd, upstream_inference_cost_usd, is_byok
@@ -166,23 +166,23 @@ ON CONFLICT (response_id) DO UPDATE SET
     is_byok = excluded.is_byok
 ";
 
-/// Sibling `0600` SQLite store (`openrouter-quota.db`) beside `usage.db` (`v4`) holding:
-/// 1. `openrouter_key_status` (`/api/v1/key` snapshots + poll cooldowns)
-/// 2. `openrouter_model_prices` (`/api/v1/models` per-token rates + capabilities)
-/// 3. `openrouter_call_costs` (exact per-call USD spend keyed by `response_id`)
+/// Sibling `0600` SQLite store (`sandbase-quota.db`) beside `usage.db` (`v4`) holding:
+/// 1. `sandbase_key_status` (`/api/v1/key` snapshots + poll cooldowns)
+/// 2. `sandbase_model_prices` (`/api/v1/models` per-token rates + capabilities)
+/// 3. `sandbase_call_costs` (exact per-call USD spend keyed by `response_id`)
 ///
-/// Reads are strictly lazy and never create `usage_dir` or `openrouter-quota.db`.
+/// Reads are strictly lazy and never create `usage_dir` or `sandbase-quota.db`.
 #[derive(Debug, Clone)]
-pub struct OpenRouterQuotaStore {
+pub struct SandBaseQuotaStore {
     usage_dir: PathBuf,
     db_path: PathBuf,
 }
 
-impl OpenRouterQuotaStore {
+impl SandBaseQuotaStore {
     pub fn new(usage_dir: impl Into<PathBuf>) -> Result<Self, CoreError> {
         let usage_dir = usage_dir.into();
         fs_safe::inspect_existing_dir(&usage_dir)?;
-        let db_path = usage_dir.join(OPENROUTER_QUOTA_DB_FILENAME);
+        let db_path = usage_dir.join(SANDBASE_QUOTA_DB_FILENAME);
         Ok(Self { usage_dir, db_path })
     }
 
@@ -190,7 +190,7 @@ impl OpenRouterQuotaStore {
         &self.db_path
     }
 
-    pub fn upsert_key_status(&self, record: &OpenRouterKeyStatusRecord) -> Result<(), CoreError> {
+    pub fn upsert_key_status(&self, record: &SandBaseKeyStatusRecord) -> Result<(), CoreError> {
         let fetched_at_i64 = u64_to_i64(&self.db_path, record.fetched_at_ms, "fetched_at_ms")?;
         let next_poll_i64 = u64_to_i64(
             &self.db_path,
@@ -245,7 +245,7 @@ impl OpenRouterQuotaStore {
         Ok(())
     }
 
-    pub fn load_key_status(&self) -> Result<Option<OpenRouterKeyStatusRecord>, CoreError> {
+    pub fn load_key_status(&self) -> Result<Option<SandBaseKeyStatusRecord>, CoreError> {
         let Some(conn) = self.open_ro_if_exists()? else {
             return Ok(None);
         };
@@ -260,11 +260,11 @@ impl OpenRouterQuotaStore {
                     byok_usage_usd, byok_usage_daily_usd, byok_usage_weekly_usd, byok_usage_monthly_usd,
                     is_free_tier, rate_limit_requests, rate_limit_interval, free_model_daily_requests,
                     fetched_at_ms, next_allowed_poll_at_ms, last_error
-                 FROM openrouter_key_status
+                 FROM sandbase_key_status
                  WHERE id = 1",
                 [],
                 |row| {
-                    Ok(OpenRouterKeyStatusRecord {
+                    Ok(SandBaseKeyStatusRecord {
                         label: row.get(0)?,
                         limit_usd: sanitize_opt_f64(row.get(1)?),
                         limit_remaining_usd: sanitize_opt_f64(row.get(2)?),
@@ -347,7 +347,7 @@ impl OpenRouterQuotaStore {
             self.tighten_sqlite_permissions()?;
             return Ok(());
         }
-        tx.execute("DELETE FROM openrouter_key_status WHERE id = 1", [])
+        tx.execute("DELETE FROM sandbase_key_status WHERE id = 1", [])
             .map_err(err)?;
         tx.commit().map_err(err)?;
         drop(conn);
@@ -357,7 +357,7 @@ impl OpenRouterQuotaStore {
 
     pub fn upsert_model_prices(
         &self,
-        prices: &[OpenRouterModelPriceRecord],
+        prices: &[SandBaseModelPriceRecord],
     ) -> Result<(), CoreError> {
         if prices.is_empty() {
             return Ok(());
@@ -411,7 +411,7 @@ impl OpenRouterQuotaStore {
     pub fn load_model_price(
         &self,
         model_id: &str,
-    ) -> Result<Option<OpenRouterModelPriceRecord>, CoreError> {
+    ) -> Result<Option<SandBaseModelPriceRecord>, CoreError> {
         let Some(conn) = self.open_ro_if_exists()? else {
             return Ok(None);
         };
@@ -426,7 +426,7 @@ impl OpenRouterQuotaStore {
                     cache_read_usd_per_token, cache_write_usd_per_token,
                     request_usd, image_usd,
                     supports_reasoning, supports_vision, supports_tools, updated_at_ms
-                 FROM openrouter_model_prices
+                 FROM sandbase_model_prices
                  WHERE model_id = ?1",
                 params![model_id],
                 model_price_from_row,
@@ -436,7 +436,7 @@ impl OpenRouterQuotaStore {
         Ok(result)
     }
 
-    pub fn load_all_model_prices(&self) -> Result<Vec<OpenRouterModelPriceRecord>, CoreError> {
+    pub fn load_all_model_prices(&self) -> Result<Vec<SandBaseModelPriceRecord>, CoreError> {
         let Some(conn) = self.open_ro_if_exists()? else {
             return Ok(Vec::new());
         };
@@ -452,7 +452,7 @@ impl OpenRouterQuotaStore {
                         cache_read_usd_per_token, cache_write_usd_per_token,
                         request_usd, image_usd,
                         supports_reasoning, supports_vision, supports_tools, updated_at_ms
-                     FROM openrouter_model_prices
+                     FROM sandbase_model_prices
                      ORDER BY model_id ASC",
                 )
                 .map_err(|e| db_error(&self.db_path, e))?;
@@ -465,7 +465,7 @@ impl OpenRouterQuotaStore {
         Ok(result)
     }
 
-    pub fn insert_call_cost(&self, record: &OpenRouterCallCostRecord) -> Result<(), CoreError> {
+    pub fn insert_call_cost(&self, record: &SandBaseCallCostRecord) -> Result<(), CoreError> {
         if record.response_id.trim().is_empty() {
             return Err(db_error(&self.db_path, "response_id must not be empty"));
         }
@@ -515,7 +515,7 @@ impl OpenRouterQuotaStore {
     pub fn load_call_cost_by_response_id(
         &self,
         response_id: &str,
-    ) -> Result<Option<OpenRouterCallCostRecord>, CoreError> {
+    ) -> Result<Option<SandBaseCallCostRecord>, CoreError> {
         let Some(conn) = self.open_ro_if_exists()? else {
             return Ok(None);
         };
@@ -528,7 +528,7 @@ impl OpenRouterQuotaStore {
                     response_id, timestamp_utc, model,
                     prompt_tokens, completion_tokens, cached_tokens, cache_write_tokens, reasoning_tokens,
                     cost_usd, upstream_inference_cost_usd, is_byok
-                 FROM openrouter_call_costs
+                 FROM sandbase_call_costs
                  WHERE response_id = ?1",
                 params![response_id],
                 call_cost_from_row,
@@ -541,7 +541,7 @@ impl OpenRouterQuotaStore {
     pub fn load_call_costs_since(
         &self,
         since_utc: &str,
-    ) -> Result<Vec<OpenRouterCallCostRecord>, CoreError> {
+    ) -> Result<Vec<SandBaseCallCostRecord>, CoreError> {
         let normalized_since = normalize_utc_timestamp(since_utc)
             .ok_or_else(|| db_error(&self.db_path, "invalid since_utc (expected RFC 3339)"))?;
         let Some(conn) = self.open_ro_if_exists()? else {
@@ -557,7 +557,7 @@ impl OpenRouterQuotaStore {
                         response_id, timestamp_utc, model,
                         prompt_tokens, completion_tokens, cached_tokens, cache_write_tokens, reasoning_tokens,
                         cost_usd, upstream_inference_cost_usd, is_byok
-                     FROM openrouter_call_costs
+                     FROM sandbase_call_costs
                      WHERE timestamp_utc >= ?1
                      ORDER BY timestamp_utc ASC, response_id ASC",
                 )
@@ -574,14 +574,14 @@ impl OpenRouterQuotaStore {
     pub fn sum_call_costs_since(
         &self,
         since_utc: &str,
-    ) -> Result<OpenRouterCallCostTotals, CoreError> {
+    ) -> Result<SandBaseCallCostTotals, CoreError> {
         let normalized_since = normalize_utc_timestamp(since_utc)
             .ok_or_else(|| db_error(&self.db_path, "invalid since_utc (expected RFC 3339)"))?;
         let Some(conn) = self.open_ro_if_exists()? else {
-            return Ok(OpenRouterCallCostTotals::default());
+            return Ok(SandBaseCallCostTotals::default());
         };
         if schema_version(&self.db_path, &conn)? == 0 {
-            return Ok(OpenRouterCallCostTotals::default());
+            return Ok(SandBaseCallCostTotals::default());
         }
         let totals = conn
             .query_row(
@@ -590,11 +590,11 @@ impl OpenRouterQuotaStore {
                     COALESCE(SUM(COALESCE(cost_usd, 0.0)), 0.0),
                     COALESCE(SUM(CASE WHEN is_byok = 1 THEN COALESCE(upstream_inference_cost_usd, 0.0) ELSE 0.0 END), 0.0),
                     COALESCE(SUM(is_byok), 0)
-                 FROM openrouter_call_costs
+                 FROM sandbase_call_costs
                  WHERE timestamp_utc >= ?1",
                 params![normalized_since],
                 |row| {
-                    Ok(OpenRouterCallCostTotals {
+                    Ok(SandBaseCallCostTotals {
                         calls: u64::try_from(row.get::<_, i64>(0)?).unwrap_or(0),
                         cost_usd: sanitize_f64(row.get(1)?),
                         byok_upstream_inference_cost_usd: sanitize_f64(row.get(2)?),
@@ -610,7 +610,7 @@ impl OpenRouterQuotaStore {
         sqlite_guard::open_ro_if_exists(
             &self.usage_dir,
             &self.db_path,
-            OPENROUTER_QUOTA_DB_FILENAME,
+            SANDBASE_QUOTA_DB_FILENAME,
         )
     }
 
@@ -618,7 +618,7 @@ impl OpenRouterQuotaStore {
         let (conn, _identity) = sqlite_guard::open_or_init_rw(
             &self.usage_dir,
             &self.db_path,
-            OPENROUTER_QUOTA_DB_FILENAME,
+            SANDBASE_QUOTA_DB_FILENAME,
         )?;
         // Validate user_version BEFORE executing mutating WAL PRAGMA so future-version DBs fail closed without mutation.
         let _ = schema_version(&self.db_path, &conn)?;
@@ -644,8 +644,8 @@ impl OpenRouterQuotaStore {
     }
 }
 
-fn model_price_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<OpenRouterModelPriceRecord> {
-    Ok(OpenRouterModelPriceRecord {
+fn model_price_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SandBaseModelPriceRecord> {
+    Ok(SandBaseModelPriceRecord {
         model_id: row.get(0)?,
         display_name: row.get(1)?,
         context_length: row
@@ -667,8 +667,8 @@ fn model_price_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<OpenRouterM
     })
 }
 
-fn call_cost_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<OpenRouterCallCostRecord> {
-    Ok(OpenRouterCallCostRecord {
+fn call_cost_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SandBaseCallCostRecord> {
+    Ok(SandBaseCallCostRecord {
         response_id: row.get(0)?,
         timestamp_utc: row.get(1)?,
         model: row.get(2)?,
@@ -714,7 +714,7 @@ fn ensure_schema(path: &Path, tx: &rusqlite::Transaction<'_>) -> Result<(), Core
     if schema_version(path, tx)? == 0 {
         let err = |e| db_error(path, e);
         tx.execute_batch(SCHEMA_V1_DDL).map_err(err)?;
-        tx.pragma_update(None, "user_version", OPENROUTER_QUOTA_DB_SCHEMA_VERSION)
+        tx.pragma_update(None, "user_version", SANDBASE_QUOTA_DB_SCHEMA_VERSION)
             .map_err(err)?;
     }
     Ok(())
@@ -730,11 +730,11 @@ fn schema_version(path: &Path, conn: &Connection) -> Result<u32, CoreError> {
             format!("invalid negative or out-of-range user_version {raw}"),
         )
     })?;
-    if version > OPENROUTER_QUOTA_DB_SCHEMA_VERSION {
+    if version > SANDBASE_QUOTA_DB_SCHEMA_VERSION {
         return Err(db_error(
             path,
             format!(
-                "unsupported openrouter quota database version {version} (supported: {OPENROUTER_QUOTA_DB_SCHEMA_VERSION})"
+                "unsupported sandbase quota database version {version} (supported: {SANDBASE_QUOTA_DB_SCHEMA_VERSION})"
             ),
         ));
     }

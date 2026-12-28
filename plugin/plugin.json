@@ -4,7 +4,7 @@
   "displayName": "Antigravity Companion",
   "logo": "assets/logo.svg",
   "version": "1.0.1-dev.0",
-  "description": "A tiny, blazing-fast Rust plugin for Google Antigravity (agy) that connects ChatGPT Codex, Ollama Cloud, Local Ollama, OpenRouter, OpenCode Go, and Gemini API \u2014 with live context, prompt-cache, and cost tracking.",
+  "description": "A tiny, blazing-fast Rust plugin for Google Antigravity (agy) that connects ChatGPT Codex, Ollama Cloud, Local Ollama, SandBase, OpenCode Go, and Gemini API \u2014 with live context, prompt-cache, and cost tracking.",
   "suggestedPrompts": [
     "Open the Antigravity Companion settings panel",
     "/lead-worker Save frontier quota: plan the work here, delegate coding and tests to a cheaper worker session, and independently review its diff before I approve",
@@ -20,7 +20,7 @@
     "byok",
     "chatgpt",
     "codex",
-    "openrouter",
+    "sandbase",
     "ollama",
     "ollama-cloud",
     "opencode-go",

@@ -1,4 +1,4 @@
-use companion_core::{CodexRateLimitsSnapshot, OllamaQuotaRecord, OpenRouterKeyStatusRecord};
+use companion_core::{CodexRateLimitsSnapshot, OllamaQuotaRecord, SandBaseKeyStatusRecord};
 use companion_providers::OpenCodeGoUsageSnapshot;
 
 use crate::ProxyState;
@@ -292,11 +292,11 @@ pub fn build_opencode_go_status(
     entry
 }
 
-pub fn build_openrouter_status(
+pub fn build_sandbase_status(
     authenticated: bool,
     zdr_only: bool,
     zdr_verified: bool,
-    key_status: Option<&OpenRouterKeyStatusRecord>,
+    key_status: Option<&SandBaseKeyStatusRecord>,
     catalog_fetched_at_ms: Option<u64>,
     err: &ProviderErrorSnapshot,
     now_ms: u64,

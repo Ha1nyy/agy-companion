@@ -46,7 +46,7 @@ fn ollama_local_catalog_uses_m900_band_with_zero_drift_to_existing_providers() {
 
     let gemini = vec!["gemini-4-carbon".to_string()];
     let ollama = vec!["gemma4:31b".to_string()];
-    let openrouter = vec!["anthropic/claude-sonnet-5.5".to_string()];
+    let sandbase = vec!["anthropic/claude-sonnet-5.5".to_string()];
     let opencode_go = vec!["ocgo-deepseek-v4.1-flash".to_string()];
 
     let baseline_bytes = merge_available_models_with_opencode_go_and_metadata(
@@ -57,7 +57,7 @@ fn ollama_local_catalog_uses_m900_band_with_zero_drift_to_existing_providers() {
         "gpt-6.2-sol",
         &ollama,
         "gemma4:31b",
-        &openrouter,
+        &sandbase,
         &HashMap::new(),
         &opencode_go,
     )
@@ -114,7 +114,7 @@ fn ollama_local_catalog_uses_m900_band_with_zero_drift_to_existing_providers() {
         "gpt-6.2-sol",
         &ollama,
         "gemma4:31b",
-        &openrouter,
+        &sandbase,
         &HashMap::new(),
         &opencode_go,
         &local_models,

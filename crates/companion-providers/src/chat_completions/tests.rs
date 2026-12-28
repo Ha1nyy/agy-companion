@@ -53,7 +53,7 @@ impl Default for TestDialect {
         Self {
             token: Some("sk-test-token-123".to_string()),
             max_tokens_field: MaxTokensField::MaxTokens,
-            reasoning_format: ReasoningRequestFormat::OpenRouterObject,
+            reasoning_format: ReasoningRequestFormat::SandBaseObject,
             roundtrip_reasoning: true,
             extra_headers: vec![(
                 HeaderName::from_static("x-test-dialect"),
@@ -283,8 +283,8 @@ fn request_handles_images_rejects_file_data_and_supports_reasoning_formats() {
         "data:image/png;base64,iVBORw0KGgo="
     );
 
-    // Slug effort override takes precedence in OpenRouterObject mode.
-    dialect.reasoning_format = ReasoningRequestFormat::OpenRouterObject;
+    // Slug effort override takes precedence in SandBaseObject mode.
+    dialect.reasoning_format = ReasoningRequestFormat::SandBaseObject;
     let out_override = translate_gemini_to_chat_completions_request(
         &dialect,
         &resolved("anthropic/claude-opus-4.6", Some(RoutingEffort::XHigh)),
@@ -328,10 +328,10 @@ fn request_handles_images_rejects_file_data_and_supports_reasoning_formats() {
     )
     .unwrap();
     assert_eq!(out_oai_max["reasoning_effort"], "high");
-    dialect.reasoning_format = ReasoningRequestFormat::OpenRouterObject;
+    dialect.reasoning_format = ReasoningRequestFormat::SandBaseObject;
 
     // Disabled thinking (`thinkingBudget: 0` or `thinkingLevel: "NONE"`) omits `reasoning`
-    // because mandatory-reasoning OpenRouter endpoints reject `effort: "none"` with HTTP 400.
+    // because mandatory-reasoning SandBase endpoints reject `effort: "none"` with HTTP 400.
     let disabled_req = serde_json::to_vec(&json!({
         "contents": [{ "role": "user", "parts": [{ "text": "hi" }] }],
         "generationConfig": { "thinkingConfig": { "thinkingBudget": 0 } }
@@ -540,7 +540,7 @@ fn sse_translator_handles_keepalives_post_finish_usage_and_byok_cost_once() {
     );
 
     let sse = concat!(
-        ": OPENROUTER PROCESSING\n\n",
+        ": SANDBASE PROCESSING\n\n",
         "data: {\"id\":\"gen-12345\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning\":\"dup\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"index\":0,\"text\":\"plan\"}]}}]}\n\n",
         "data: {\"id\":\"gen-12345\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hello\"}}]}\n\n",
         "data: {\"id\":\"gen-12345\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
@@ -677,9 +677,9 @@ fn sse_translator_aborts_on_eof_or_done_before_finish_or_midstream_error() {
 
 #[test]
 fn error_sanitization_handles_integer_and_string_codes_and_strips_message_metadata() {
-    // OpenRouter 402 integer code.
+    // SandBase 402 integer code.
     let (status, json) = sanitize_chat_completion_error_json(
-        "OpenRouter",
+        "SandBase",
         402,
         br#"{"error":{"code":402,"message":"Insufficient credits for user@example.com","metadata":{"raw":"sk-or-secret"}}}"#,
     );
@@ -687,7 +687,7 @@ fn error_sanitization_handles_integer_and_string_codes_and_strips_message_metada
     assert_eq!(json["error"]["status"], "RESOURCE_EXHAUSTED");
     assert_eq!(
         json["error"]["message"],
-        "OpenRouter account has insufficient credits"
+        "SandBase account has insufficient credits"
     );
     let dumped = json.to_string();
     assert!(!dumped.contains("user@example.com"));
@@ -695,7 +695,7 @@ fn error_sanitization_handles_integer_and_string_codes_and_strips_message_metada
 
     // HTTP 200 with embedded integer code 502.
     let (status_502, json_502) = sanitize_chat_completion_error_json(
-        "OpenRouter",
+        "SandBase",
         200,
         br#"{"error":{"code":502,"message":"provider raw crash","metadata":{"provider":"x"}}}"#,
     );
@@ -705,7 +705,7 @@ fn error_sanitization_handles_integer_and_string_codes_and_strips_message_metada
 
     // String error code mapping.
     let (status_ctx, json_ctx) = sanitize_chat_completion_error_json(
-        "OpenRouter",
+        "SandBase",
         400,
         br#"{"error":{"code":"context_length_exceeded","message":"too many tokens"}}"#,
     );
@@ -725,7 +725,7 @@ fn error_sanitization_with_hint_augments_404_and_model_not_found_only() {
 
     // HTTP 404 receives hint.
     let (status_404, json_404) = sanitize_chat_completion_error_json_with_hint(
-        "OpenRouter",
+        "SandBase",
         404,
         br#"{"error":{"code":404,"message":"No endpoints found matching your data policy"}}"#,
         Some(hint),
@@ -733,13 +733,13 @@ fn error_sanitization_with_hint_augments_404_and_model_not_found_only() {
     assert_eq!(status_404, 404);
     assert_eq!(
         json_404["error"]["message"],
-        format!("OpenRouter endpoint or model not found ({hint})")
+        format!("SandBase endpoint or model not found ({hint})")
     );
     assert!(!json_404.to_string().contains("No endpoints found"));
 
     // String `model_not_found` code also maps to 404 and receives hint.
     let (status_mnf, json_mnf) = sanitize_chat_completion_error_json_with_hint(
-        "OpenRouter",
+        "SandBase",
         400,
         br#"{"error":{"code":"model_not_found","message":"raw secret"}}"#,
         Some(hint),
@@ -747,12 +747,12 @@ fn error_sanitization_with_hint_augments_404_and_model_not_found_only() {
     assert_eq!(status_mnf, 404);
     assert_eq!(
         json_mnf["error"]["message"],
-        format!("Requested OpenRouter model is not available ({hint})")
+        format!("Requested SandBase model is not available ({hint})")
     );
 
     // Non-404 status ignores hint.
     let (status_402, json_402) = sanitize_chat_completion_error_json_with_hint(
-        "OpenRouter",
+        "SandBase",
         402,
         br#"{"error":{"code":402}}"#,
         Some(hint),
@@ -760,7 +760,7 @@ fn error_sanitization_with_hint_augments_404_and_model_not_found_only() {
     assert_eq!(status_402, 402);
     assert_eq!(
         json_402["error"]["message"],
-        "OpenRouter account has insufficient credits"
+        "SandBase account has insufficient credits"
     );
 
     // Unary HTTP 200 embedded 404 passes dialect.not_found_error_hint() through.

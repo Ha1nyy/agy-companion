@@ -36,7 +36,7 @@ struct PendingStreamToolCall {
     arguments: String,
 }
 
-/// Bounded incremental SSE translator (`OpenAI / OpenRouter Chat Completions SSE -> Gemini SSE`).
+/// Bounded incremental SSE translator (`OpenAI / SandBase Chat Completions SSE -> Gemini SSE`).
 pub struct ChatCompletionSseTranslator {
     provider_display_name: &'static str,
     thought_signature_prefix: &'static str,
@@ -276,7 +276,7 @@ impl ChatCompletionSseTranslator {
         }
 
         if line[0] == b':' {
-            // OpenRouter emits `: OPENROUTER PROCESSING` keep-alive comments during warm-up.
+            // SandBase emits `: SANDBASE PROCESSING` keep-alive comments during warm-up.
             return Ok(());
         }
 

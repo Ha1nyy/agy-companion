@@ -585,7 +585,7 @@ class TestCujMcp(E2ETestCase):
             before_usage_entries,
             "offline provider_status must not create any files in usage_dir",
         )
-        for db_name in ("ollama-quota.db", "openrouter-quota.db"):
+        for db_name in ("ollama-quota.db", "sandbase-quota.db"):
             self.assertFalse(
                 (env.usage_dir / db_name).exists(),
                 f"offline provider_status must not create {db_name}",

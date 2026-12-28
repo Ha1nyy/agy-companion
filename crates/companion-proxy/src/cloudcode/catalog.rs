@@ -4,12 +4,12 @@ use companion_core::{
     CanonicalModelRef, DEFAULT_GEMINI_CONTEXT_WINDOW, DEFAULT_GEMINI_MAX_OUTPUT_TOKENS,
     FALLBACK_CODEX_CONTEXT_WINDOW, FALLBACK_CODEX_MAX_OUTPUT_TOKENS,
     FALLBACK_OLLAMA_CONTEXT_WINDOW, FALLBACK_OLLAMA_MAX_OUTPUT_TOKENS, LocalOllamaModelInfo,
-    OllamaThinkingSupport, OpenRouterModelPriceRecord, ProviderId, RoutingEffort,
+    OllamaThinkingSupport, SandBaseModelPriceRecord, ProviderId, RoutingEffort,
     compute_compaction_window, encode_routing_slug, find_curated_codex_model,
     find_curated_ollama_model, find_opencode_go_model, is_supported_gemini_model,
     ollama_local_picker_display_name, ollama_picker_display_name, opencode_go_display_name,
-    opencode_go_model_limits, opencode_go_upstream_model, openrouter_display_name,
-    openrouter_to_proxy_slug, split_opencode_go_effort_suffix,
+    opencode_go_model_limits, opencode_go_upstream_model, sandbase_display_name,
+    sandbase_to_proxy_slug, split_opencode_go_effort_suffix,
 };
 use serde_json::{Map, Value, json};
 
@@ -18,17 +18,17 @@ use super::icons::{
     sanitize_upstream_icon_details,
 };
 use super::ollama_local_meta::{build_injected_ollama_local_details, ollama_local_base_id};
-use super::openrouter_meta::build_injected_openrouter_variant_details;
+use super::sandbase_meta::build_injected_sandbase_variant_details;
 use super::slots::{
     ThinkingVariant, assign_deterministic_placeholder_enums,
     assign_gemini_helium_placeholder_enums, assign_ollama_local_placeholder_enums,
     assign_ollama_off_placeholder_enums, assign_opencode_go_placeholder_enums,
-    assign_openrouter_placeholder_enums, available_placeholder_slots, collect_used_model_enums,
+    assign_sandbase_placeholder_enums, available_placeholder_slots, collect_used_model_enums,
     ollama_default_thinking_suffix, ollama_local_default_thinking_suffix,
     ollama_local_variants_for_model, ollama_variants_for_model, opencode_go_variants_for_model,
-    openrouter_default_thinking_suffix, openrouter_variants_for_model,
+    sandbase_default_thinking_suffix, sandbase_variants_for_model,
     select_all_provider_models_for_available_slots, select_ollama_local_models,
-    select_opencode_go_models, select_openrouter_models, variants_for_model,
+    select_opencode_go_models, select_sandbase_models, variants_for_model,
 };
 
 const GEMINI_BACKEND_LABEL: &str = "AI Studio";
@@ -925,7 +925,7 @@ pub fn merge_available_models_all_providers(
     ollama_models: &[String],
     ollama_default_model: &str,
 ) -> Result<Vec<u8>, serde_json::Error> {
-    merge_available_models_with_openrouter(
+    merge_available_models_with_sandbase(
         upstream_body,
         gemini_models,
         gemini_default_model,
@@ -937,12 +937,12 @@ pub fn merge_available_models_all_providers(
     )
 }
 
-/// Merge proxy-backed Gemini, OpenAI Codex, Ollama Cloud, and/or OpenRouter models into an
+/// Merge proxy-backed Gemini, OpenAI Codex, Ollama Cloud, and/or SandBase models into an
 /// upstream Cloud Code `FetchAvailableModelsResponse` JSON payload with collision-free
 /// placeholder slots (`M334..=M399` Gemini/Codex/Ollama, `M1000..=M1003` Gemini Helium, disjoint
-/// `M700..=M799` OpenRouter).
+/// `M700..=M799` SandBase).
 #[allow(clippy::too_many_arguments)]
-pub fn merge_available_models_with_openrouter(
+pub fn merge_available_models_with_sandbase(
     upstream_body: &[u8],
     gemini_models: &[String],
     gemini_default_model: &str,
@@ -950,9 +950,9 @@ pub fn merge_available_models_with_openrouter(
     codex_default_model: &str,
     ollama_models: &[String],
     ollama_default_model: &str,
-    openrouter_models: &[String],
+    sandbase_models: &[String],
 ) -> Result<Vec<u8>, serde_json::Error> {
-    merge_available_models_with_openrouter_and_metadata(
+    merge_available_models_with_sandbase_and_metadata(
         upstream_body,
         gemini_models,
         gemini_default_model,
@@ -960,16 +960,16 @@ pub fn merge_available_models_with_openrouter(
         codex_default_model,
         ollama_models,
         ollama_default_model,
-        openrouter_models,
+        sandbase_models,
         &HashMap::new(),
     )
 }
 
-/// Merge proxy-backed Gemini, OpenAI Codex, Ollama Cloud, and/or OpenRouter models into an
+/// Merge proxy-backed Gemini, OpenAI Codex, Ollama Cloud, and/or SandBase models into an
 /// upstream Cloud Code `FetchAvailableModelsResponse` JSON payload, hydrating dynamic
-/// non-curated OpenRouter models from cached `/api/v1/models` metadata when available.
+/// non-curated SandBase models from cached `/api/v1/models` metadata when available.
 #[allow(clippy::too_many_arguments)]
-pub fn merge_available_models_with_openrouter_and_metadata(
+pub fn merge_available_models_with_sandbase_and_metadata(
     upstream_body: &[u8],
     gemini_models: &[String],
     gemini_default_model: &str,
@@ -977,8 +977,8 @@ pub fn merge_available_models_with_openrouter_and_metadata(
     codex_default_model: &str,
     ollama_models: &[String],
     ollama_default_model: &str,
-    openrouter_models: &[String],
-    openrouter_metadata: &HashMap<String, OpenRouterModelPriceRecord>,
+    sandbase_models: &[String],
+    sandbase_metadata: &HashMap<String, SandBaseModelPriceRecord>,
 ) -> Result<Vec<u8>, serde_json::Error> {
     merge_available_models_with_opencode_go_and_metadata(
         upstream_body,
@@ -988,14 +988,14 @@ pub fn merge_available_models_with_openrouter_and_metadata(
         codex_default_model,
         ollama_models,
         ollama_default_model,
-        openrouter_models,
-        openrouter_metadata,
+        sandbase_models,
+        sandbase_metadata,
         &[],
     )
 }
 
 /// Merge every companion provider into an upstream `FetchAvailableModelsResponse`: Gemini, Codex
-/// and Ollama in `M334..=M399`, Gemini Helium in `M1000..=M1003`, OpenRouter in `M700..=M799`, and
+/// and Ollama in `M334..=M399`, Gemini Helium in `M1000..=M1003`, SandBase in `M700..=M799`, and
 /// OpenCode Go (`ocgo-*` picker IDs) in `M800..=M899`.
 #[allow(clippy::too_many_arguments)]
 pub fn merge_available_models_with_opencode_go(
@@ -1006,7 +1006,7 @@ pub fn merge_available_models_with_opencode_go(
     codex_default_model: &str,
     ollama_models: &[String],
     ollama_default_model: &str,
-    openrouter_models: &[String],
+    sandbase_models: &[String],
     opencode_go_models: &[String],
 ) -> Result<Vec<u8>, serde_json::Error> {
     merge_available_models_with_opencode_go_and_metadata(
@@ -1017,14 +1017,14 @@ pub fn merge_available_models_with_opencode_go(
         codex_default_model,
         ollama_models,
         ollama_default_model,
-        openrouter_models,
+        sandbase_models,
         &HashMap::new(),
         opencode_go_models,
     )
 }
 
 /// Merge every companion provider into an upstream `FetchAvailableModelsResponse`, hydrating
-/// dynamic non-curated OpenRouter models from cached `/api/v1/models` metadata when available.
+/// dynamic non-curated SandBase models from cached `/api/v1/models` metadata when available.
 #[allow(clippy::too_many_arguments)]
 pub fn merge_available_models_with_opencode_go_and_metadata(
     upstream_body: &[u8],
@@ -1034,8 +1034,8 @@ pub fn merge_available_models_with_opencode_go_and_metadata(
     codex_default_model: &str,
     ollama_models: &[String],
     ollama_default_model: &str,
-    openrouter_models: &[String],
-    openrouter_metadata: &HashMap<String, OpenRouterModelPriceRecord>,
+    sandbase_models: &[String],
+    sandbase_metadata: &HashMap<String, SandBaseModelPriceRecord>,
     opencode_go_models: &[String],
 ) -> Result<Vec<u8>, serde_json::Error> {
     merge_available_models_with_ollama_local(
@@ -1046,8 +1046,8 @@ pub fn merge_available_models_with_opencode_go_and_metadata(
         codex_default_model,
         ollama_models,
         ollama_default_model,
-        openrouter_models,
-        openrouter_metadata,
+        sandbase_models,
+        sandbase_metadata,
         opencode_go_models,
         &[],
         &HashMap::new(),
@@ -1066,8 +1066,8 @@ pub fn merge_available_models_with_ollama_local(
     codex_default_model: &str,
     ollama_models: &[String],
     ollama_default_model: &str,
-    openrouter_models: &[String],
-    openrouter_metadata: &HashMap<String, OpenRouterModelPriceRecord>,
+    sandbase_models: &[String],
+    sandbase_metadata: &HashMap<String, SandBaseModelPriceRecord>,
     opencode_go_models: &[String],
     ollama_local_models: &[String],
     ollama_local_metadata: &HashMap<String, LocalOllamaModelInfo>,
@@ -1107,14 +1107,14 @@ pub fn merge_available_models_with_ollama_local(
             ollama_default_model,
             available_slots,
         );
-    let selected_openrouter = select_openrouter_models(openrouter_models);
+    let selected_sandbase = select_sandbase_models(sandbase_models);
     let selected_opencode_go = select_opencode_go_models(opencode_go_models);
     let selected_ollama_local = select_ollama_local_models(ollama_local_models);
 
     if selected_gemini.is_empty()
         && selected_codex.is_empty()
         && selected_ollama.is_empty()
-        && selected_openrouter.is_empty()
+        && selected_sandbase.is_empty()
         && selected_opencode_go.is_empty()
         && selected_ollama_local.is_empty()
     {
@@ -1140,10 +1140,10 @@ pub fn merge_available_models_with_ollama_local(
         &selected_ollama,
         &used_enums,
     ));
-    let openrouter_slot_map = if selected_openrouter.is_empty() {
+    let sandbase_slot_map = if selected_sandbase.is_empty() {
         std::collections::HashMap::new()
     } else {
-        assign_openrouter_placeholder_enums(&selected_openrouter, &used_enums)
+        assign_sandbase_placeholder_enums(&selected_sandbase, &used_enums)
     };
     let opencode_go_slot_map = if selected_opencode_go.is_empty() {
         std::collections::HashMap::new()
@@ -1302,42 +1302,42 @@ pub fn merge_available_models_with_ollama_local(
         }
     }
 
-    for canonical_id in &selected_openrouter {
-        let base_slug = openrouter_to_proxy_slug(canonical_id, None);
+    for canonical_id in &selected_sandbase {
+        let base_slug = sandbase_to_proxy_slug(canonical_id, None);
         let base_id = format!("companion/{base_slug}");
-        let variants = openrouter_variants_for_model(canonical_id);
+        let variants = sandbase_variants_for_model(canonical_id);
         if variants.is_empty() {
-            let Some(enum_name) = openrouter_slot_map.get(canonical_id) else {
+            let Some(enum_name) = sandbase_slot_map.get(canonical_id) else {
                 continue;
             };
-            let details = build_injected_openrouter_variant_details(
+            let details = build_injected_sandbase_variant_details(
                 canonical_id,
                 enum_name,
                 None,
-                openrouter_metadata,
+                sandbase_metadata,
             );
             injected_model_ids.push(base_id.clone());
             injected_details.push((base_id, details));
             continue;
         }
 
-        let display_base = openrouter_display_name(canonical_id);
+        let display_base = sandbase_display_name(canonical_id);
         let mut level_entries = Vec::with_capacity(variants.len());
 
         for variant in variants {
             let slot_key = format!("{canonical_id}-{}", variant.suffix);
-            let Some(enum_name) = openrouter_slot_map.get(&slot_key) else {
+            let Some(enum_name) = sandbase_slot_map.get(&slot_key) else {
                 break;
             };
 
             // Antigravity `groupedModels` resolves variants via `<base_id>-<thinkingSuffix>`,
             // while `modelUrl` carries the bijective `~e<effort>` slug for proxy routing.
             let variant_id = format!("{base_id}-{}", variant.suffix);
-            let details = build_injected_openrouter_variant_details(
+            let details = build_injected_sandbase_variant_details(
                 canonical_id,
                 enum_name,
                 Some(variant),
-                openrouter_metadata,
+                sandbase_metadata,
             );
 
             injected_model_ids.push(variant_id.clone());
@@ -1351,7 +1351,7 @@ pub fn merge_available_models_with_ollama_local(
         if !level_entries.is_empty() {
             let mut group_obj = Map::new();
             group_obj.insert("displayName".to_string(), json!(display_base));
-            if let Some(default_suffix) = openrouter_default_thinking_suffix(canonical_id)
+            if let Some(default_suffix) = sandbase_default_thinking_suffix(canonical_id)
                 && level_entries.iter().any(|entry| {
                     entry.get("thinkingSuffix").and_then(Value::as_str) == Some(default_suffix)
                 })

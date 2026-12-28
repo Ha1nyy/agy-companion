@@ -793,7 +793,7 @@ describe("buildBannerNode priority queue & interactions", () => {
     );
   });
 
-  it("computeBannerSignature and buildBannerNode lock banner actions during OpenRouter and OpenCode Go writes", () => {
+  it("computeBannerSignature and buildBannerNode lock banner actions during SandBase and OpenCode Go writes", () => {
     const { actions } = noopActions();
     const active = loadActiveSnapshot();
     const unixDisabled: SettingsSnapshot = {
@@ -815,9 +815,9 @@ describe("buildBannerNode priority queue & interactions", () => {
     const idleSigWin = computeBannerSignature(makeState({ snapshot: winNotHybrid }), 1000);
 
     for (const flag of [
-      "openrouterSaving",
-      "openrouterClearing",
-      "openrouterZdrSaving",
+      "sandbaseSaving",
+      "sandbaseClearing",
+      "sandbaseZdrSaving",
       "opencodeGoBusy",
     ] as const) {
       const busyUnixState = makeState({ snapshot: unixDisabled, [flag]: true });

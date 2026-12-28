@@ -12,7 +12,7 @@ use companion_core::{
     CodexRateLimitsSnapshot, CodexSignInBinding, Config, GeminiCredentials, LocalOllamaModelInfo,
     MemoryAuthStore, NoopUsageSink, OllamaBalanceSnapshot, OllamaCredentials,
     OllamaIncludedUsdBalance, OllamaLegacyQuotaWindow, OllamaQuotaRecord, OpenCodeGoCredentials,
-    OpenRouterCredentials, OpenRouterKeyStatusRecord, SecretString,
+    SandBaseCredentials, SandBaseKeyStatusRecord, SecretString,
 };
 use companion_providers::{
     BoxFuture, CodexAuth, ForwardRequest, ForwardResponse, LocalOllamaCatalogCache,
@@ -549,7 +549,7 @@ async fn day0_empty_state_emits_empty_providers_without_nagging() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn guardrails_and_c1_redaction_with_sidecar_hydration_matrix() {
-    // Mock OpenRouter + OpenCode Go + Local Ollama HTTP servers on 127.0.0.1:0.
+    // Mock SandBase + OpenCode Go + Local Ollama HTTP servers on 127.0.0.1:0.
     let mock_upstream = Router::new()
         .route(
             "/or/models",
@@ -648,7 +648,7 @@ async fn guardrails_and_c1_redaction_with_sidecar_hydration_matrix() {
         .save_ollama(&OllamaCredentials::parse("ollama-secret-key-xyz").unwrap())
         .unwrap();
     auth_store
-        .save_openrouter(&OpenRouterCredentials::parse("sk-or-secret-xyz123").unwrap())
+        .save_sandbase(&SandBaseCredentials::parse("sk-or-secret-xyz123").unwrap())
         .unwrap();
     auth_store
         .save_opencode_go(&OpenCodeGoCredentials::parse("sk-ocgo-secret-xyz123").unwrap())
@@ -660,9 +660,9 @@ async fn guardrails_and_c1_redaction_with_sidecar_hydration_matrix() {
         .unwrap();
 
     let mut cfg = Config::default();
-    cfg.providers.openrouter.base_url = format!("http://{addr}/or");
-    cfg.providers.openrouter.zdr_only = true;
-    cfg.providers.openrouter.enabled_models = vec![
+    cfg.providers.sandbase.base_url = format!("http://{addr}/or");
+    cfg.providers.sandbase.zdr_only = true;
+    cfg.providers.sandbase.enabled_models = vec![
         "anthropic/claude-opus-5.5".to_string(),
         "deepseek-v4.1-flash".to_string(),
     ];
@@ -745,8 +745,8 @@ async fn guardrails_and_c1_redaction_with_sidecar_hydration_matrix() {
         })
     });
 
-    let or_key_loader: OpenRouterKeyStatusLoader = Arc::new(move || {
-        Some(OpenRouterKeyStatusRecord {
+    let or_key_loader: SandBaseKeyStatusLoader = Arc::new(move || {
+        Some(SandBaseKeyStatusRecord {
             label: Some("my-secret-key-label".to_string()),
             limit_usd: Some(100.0),
             limit_remaining_usd: Some(80.0),
@@ -756,7 +756,7 @@ async fn guardrails_and_c1_redaction_with_sidecar_hydration_matrix() {
             free_model_daily_requests: Some(50),
             fetched_at_ms: now_ms,
             next_allowed_poll_at_ms: now_ms + 60_000,
-            last_error: Some("raw openrouter key error".to_string()),
+            last_error: Some("raw sandbase key error".to_string()),
             ..Default::default()
         })
     });
@@ -772,7 +772,7 @@ async fn guardrails_and_c1_redaction_with_sidecar_hydration_matrix() {
             sidecar_snapshot_fetcher: Some(fetcher),
             codex_quota_loader: Some(codex_loader),
             ollama_quota_loader: Some(ollama_loader),
-            openrouter_key_status_loader: Some(or_key_loader),
+            sandbase_key_status_loader: Some(or_key_loader),
             ..Default::default()
         },
         Arc::new(StubCodexAuth),
@@ -796,7 +796,7 @@ async fn guardrails_and_c1_redaction_with_sidecar_hydration_matrix() {
         "alice@secret.example.com",
         "my-secret-key-label",
         "raw internal ollama error",
-        "raw openrouter key error",
+        "raw sandbase key error",
         "AIzaFakeSecretKeyForBridgeTest",
         "sk-or-secret",
         "sk-ocgo-secret",
@@ -818,9 +818,9 @@ async fn guardrails_and_c1_redaction_with_sidecar_hydration_matrix() {
         status_cli["providers"]["ollama-local"]["single_model_preferred"],
         true
     );
-    // Guardrail #7: OpenRouter exposes free-tier and ZDR flags.
-    assert_eq!(status_cli["providers"]["openrouter"]["zdr_only"], true);
-    assert_eq!(status_cli["providers"]["openrouter"]["zdr_verified"], true);
+    // Guardrail #7: SandBase exposes free-tier and ZDR flags.
+    assert_eq!(status_cli["providers"]["sandbase"]["zdr_only"], true);
+    assert_eq!(status_cli["providers"]["sandbase"]["zdr_verified"], true);
     // OpenCode Go remaining pct = 100 - used (rolling 20 => 80, weekly 35 => 65).
     assert_eq!(status_cli["providers"]["opencode-go"]["w5h_pct"], 80);
     assert_eq!(status_cli["providers"]["opencode-go"]["weekly_pct"], 65);
@@ -1113,7 +1113,7 @@ async fn active_exhaustion_overrides_expired_reset_due_unverified_for_codex_and_
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn backward_clock_jump_marks_quota_stale_across_codex_openrouter_and_ollama() {
+async fn backward_clock_jump_marks_quota_stale_across_codex_sandbase_and_ollama() {
     let now_ms = crate::bridge::status::current_epoch_ms();
     let future_observed_ms = now_ms + 600_000;
     let now_s = now_ms / 1_000;
@@ -1139,7 +1139,7 @@ async fn backward_clock_jump_marks_quota_stale_across_codex_openrouter_and_ollam
         .save_ollama(&OllamaCredentials::parse("ollama-secret-clock").unwrap())
         .unwrap();
     auth_store
-        .save_openrouter(&OpenRouterCredentials::parse("sk-or-secret-clock").unwrap())
+        .save_sandbase(&SandBaseCredentials::parse("sk-or-secret-clock").unwrap())
         .unwrap();
 
     let codex_loader: CodexQuotaLoader = Arc::new(move |_| {
@@ -1171,8 +1171,8 @@ async fn backward_clock_jump_marks_quota_stale_across_codex_openrouter_and_ollam
             last_attempt_at_ms: Some(future_observed_ms),
         })
     });
-    let or_key_loader: OpenRouterKeyStatusLoader = Arc::new(move || {
-        Some(OpenRouterKeyStatusRecord {
+    let or_key_loader: SandBaseKeyStatusLoader = Arc::new(move || {
+        Some(SandBaseKeyStatusRecord {
             label: None,
             limit_usd: Some(50.0),
             limit_remaining_usd: Some(40.0),
@@ -1187,7 +1187,7 @@ async fn backward_clock_jump_marks_quota_stale_across_codex_openrouter_and_ollam
         })
     });
 
-    // Fail OpenRouter catalog refresh quickly so it doesn't wait 1s.
+    // Fail SandBase catalog refresh quickly so it doesn't wait 1s.
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let srv = tokio::spawn(async move {
@@ -1199,7 +1199,7 @@ async fn backward_clock_jump_marks_quota_stale_across_codex_openrouter_and_ollam
     });
 
     let mut cfg = Config::default();
-    cfg.providers.openrouter.base_url = format!("https://{addr}");
+    cfg.providers.sandbase.base_url = format!("https://{addr}");
 
     let state = ProxyState::from_config_with_codex_auth(
         cfg,
@@ -1210,7 +1210,7 @@ async fn backward_clock_jump_marks_quota_stale_across_codex_openrouter_and_ollam
             mcp_bridge_token: Some(TEST_BRIDGE_TOKEN.to_string()),
             codex_quota_loader: Some(codex_loader),
             ollama_quota_loader: Some(ollama_loader),
-            openrouter_key_status_loader: Some(or_key_loader),
+            sandbase_key_status_loader: Some(or_key_loader),
             ..Default::default()
         },
         Arc::new(StubCodexAuth),
@@ -1219,7 +1219,7 @@ async fn backward_clock_jump_marks_quota_stale_across_codex_openrouter_and_ollam
     let app = build_router(state);
 
     let status = fetch_provider_status_json(&app, TEST_BRIDGE_TOKEN, None, None).await;
-    for provider in ["openai-codex", "openrouter", "ollama"] {
+    for provider in ["openai-codex", "sandbase", "ollama"] {
         assert_eq!(
             status["providers"][provider]["stale"], true,
             "{provider} should be stale when observed_ms > now_ms"
@@ -1288,7 +1288,7 @@ async fn include_unconfigured_emits_all_seven_providers_and_unauthenticated_ocgo
         "antigravity",
         "openai-codex",
         "opencode-go",
-        "openrouter",
+        "sandbase",
         "ollama",
         "ollama-local",
         "gemini",
@@ -1429,14 +1429,14 @@ fn status_builders_map_error_labels_and_quota_exhaustion() {
     assert!(ocgo_entry.stale);
     assert_eq!(ocgo_entry.error.as_deref(), Some("stale_cache"));
 
-    // 2. OpenRouter quota exhaustion (<= 0.0 -> ready: false).
+    // 2. SandBase quota exhaustion (<= 0.0 -> ready: false).
     for &(remaining_usd, expected_ready) in &[(0.0, false), (-1.5, false), (0.01, true)] {
-        let rec = OpenRouterKeyStatusRecord {
+        let rec = SandBaseKeyStatusRecord {
             limit_remaining_usd: Some(remaining_usd),
             fetched_at_ms: now_ms,
             ..Default::default()
         };
-        let entry = build_openrouter_status(
+        let entry = build_sandbase_status(
             true,
             false,
             false,
@@ -1447,7 +1447,7 @@ fn status_builders_map_error_labels_and_quota_exhaustion() {
         );
         assert_eq!(
             entry.ready, expected_ready,
-            "openrouter remaining={remaining_usd}"
+            "sandbase remaining={remaining_usd}"
         );
     }
 
@@ -1788,7 +1788,7 @@ async fn bridge_ls_address_validation_cooldowns_and_payload_limit() {
 }
 
 #[test]
-fn build_ollama_and_openrouter_status_mark_stale_when_last_error_present() {
+fn build_ollama_and_sandbase_status_mark_stale_when_last_error_present() {
     let now_ms = 1_790_000_000_000;
     let empty_err = ProviderErrorSnapshot::default();
 
@@ -1816,7 +1816,7 @@ fn build_ollama_and_openrouter_status_mark_stale_when_last_error_present() {
         "fresh fetched_at_ms with last_error must mark Ollama stale"
     );
 
-    let or_record = OpenRouterKeyStatusRecord {
+    let or_record = SandBaseKeyStatusRecord {
         label: None,
         limit_usd: Some(20.0),
         limit_remaining_usd: Some(10.0),
@@ -1838,7 +1838,7 @@ fn build_ollama_and_openrouter_status_mark_stale_when_last_error_present() {
         next_allowed_poll_at_ms: now_ms + 60_000,
         last_error: Some("503 upstream".to_string()),
     };
-    let or_entry = build_openrouter_status(
+    let or_entry = build_sandbase_status(
         true,
         false,
         true,
@@ -1849,15 +1849,15 @@ fn build_ollama_and_openrouter_status_mark_stale_when_last_error_present() {
     );
     assert!(
         or_entry.stale,
-        "fresh fetched_at_ms with last_error must mark OpenRouter stale"
+        "fresh fetched_at_ms with last_error must mark SandBase stale"
     );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn bridge_collect_isolates_slow_codex_db_from_ollama_and_openrouter() {
+async fn bridge_collect_isolates_slow_codex_db_from_ollama_and_sandbase() {
     use companion_core::{
         AUTH_SCHEMA_VERSION, CodexAuthMode, CodexCredentials, CodexSignInBinding,
-        OllamaCredentials, OpenRouterCredentials, SecretString,
+        OllamaCredentials, SandBaseCredentials, SecretString,
     };
 
     let now_ms = crate::bridge::status::current_epoch_ms();
@@ -1882,12 +1882,12 @@ async fn bridge_collect_isolates_slow_codex_db_from_ollama_and_openrouter() {
         .save_ollama(&OllamaCredentials::parse("ol_bridge_iso_1234").unwrap())
         .unwrap();
     auth_store
-        .save_openrouter(&OpenRouterCredentials::new(SecretString::new(
+        .save_sandbase(&SandBaseCredentials::new(SecretString::new(
             "sk-or-v1-bridge-iso-1234",
         )))
         .unwrap();
 
-    // Codex DB blocks longer than SUBFETCH_TIMEOUT (1s); Ollama & OpenRouter must still populate!
+    // Codex DB blocks longer than SUBFETCH_TIMEOUT (1s); Ollama & SandBase must still populate!
     let slow_codex: CodexQuotaLoader = Arc::new(|_| {
         std::thread::sleep(Duration::from_millis(1_300));
         None
@@ -1912,8 +1912,8 @@ async fn bridge_collect_isolates_slow_codex_db_from_ollama_and_openrouter() {
             last_attempt_at_ms: Some(now_ms),
         })
     });
-    let fast_or: OpenRouterKeyStatusLoader = Arc::new(move || {
-        Some(OpenRouterKeyStatusRecord {
+    let fast_or: SandBaseKeyStatusLoader = Arc::new(move || {
+        Some(SandBaseKeyStatusRecord {
             label: None,
             limit_usd: Some(50.0),
             limit_remaining_usd: Some(40.0),
@@ -1946,7 +1946,7 @@ async fn bridge_collect_isolates_slow_codex_db_from_ollama_and_openrouter() {
             mcp_bridge_token: Some(TEST_BRIDGE_TOKEN.to_string()),
             codex_quota_loader: Some(slow_codex),
             ollama_quota_loader: Some(fast_ollama),
-            openrouter_key_status_loader: Some(fast_or),
+            sandbase_key_status_loader: Some(fast_or),
             ..Default::default()
         },
     )
@@ -1954,7 +1954,7 @@ async fn bridge_collect_isolates_slow_codex_db_from_ollama_and_openrouter() {
     let app = build_router(state);
     let json = fetch_provider_status_json(&app, TEST_BRIDGE_TOKEN, None, None).await;
     assert_eq!(json["providers"]["ollama"]["included_remaining_usd"], 12.0);
-    assert_eq!(json["providers"]["openrouter"]["limit_remaining_usd"], 40.0);
+    assert_eq!(json["providers"]["sandbase"]["limit_remaining_usd"], 40.0);
     assert_eq!(
         json["providers"]["openai-codex"]["quota_source"],
         "unavailable"

@@ -89,7 +89,7 @@ for (const [provider, chipIndex] of [
   });
 }
 
-test("OpenRouter search tray + provider_actions normalize deepseek/deepseek-v4.1-flash-1214 to canonical deepseek-v4.1-flash", async (t) => {
+test("SandBase search tray + provider_actions normalize deepseek/deepseek-v4.1-flash-1214 to canonical deepseek-v4.1-flash", async (t) => {
   const env = installFakeDom();
   let mounted: ReturnType<typeof mountApp> = null;
   t.after(() => {
@@ -111,10 +111,10 @@ test("OpenRouter search tray + provider_actions normalize deepseek/deepseek-v4.1
     if (path === "/_api/get_opencode_go") {
       return Response.json({ api_key_configured: false, api_key_hint: null, enabled_models: [], supported_models: [] });
     }
-    if (path === "/_api/get_openrouter_key") {
+    if (path === "/_api/get_sandbase_key") {
       return Response.json({ configured: true, key_status: null, stale: false, last_error: null });
     }
-    if (path === "/_api/get_openrouter_models") {
+    if (path === "/_api/get_sandbase_models") {
       return Response.json({
         models: [
           {
@@ -159,7 +159,7 @@ test("OpenRouter search tray + provider_actions normalize deepseek/deepseek-v4.1
     }
     if (path === "/_api/save_settings") {
       const body = JSON.parse(String(init?.body ?? "{}"));
-      enabled = body.providers.openrouter.enabled_models;
+      enabled = body.providers.sandbase.enabled_models;
       saves.push(enabled);
     }
     return Response.json({
@@ -168,8 +168,8 @@ test("OpenRouter search tray + provider_actions normalize deepseek/deepseek-v4.1
         ...base.config,
         providers: {
           ...base.config.providers,
-          openrouter: {
-            base_url: "https://openrouter.ai/api/v1",
+          sandbase: {
+            base_url: "https://api.sandbase.ai/v1",
             api_key_configured: true,
             api_key_hint: "sk-o...abcd",
             enabled_models: enabled,
@@ -187,7 +187,7 @@ test("OpenRouter search tray + provider_actions normalize deepseek/deepseek-v4.1
   await setImmediate();
   root.querySelector("#tab-settings")!.click();
 
-  const card = root.querySelector('[data-provider="openrouter"]')!;
+  const card = root.querySelector('[data-provider="sandbase"]')!;
   const searchInp = card.querySelector("#or-inline-search")!;
   searchInp.focus();
   const rows = card.querySelectorAll(".or-row");

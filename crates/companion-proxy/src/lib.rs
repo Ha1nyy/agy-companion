@@ -29,16 +29,16 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use companion_core::{
     ApiKey, AuthStore, CloudCodeUpstream, Config, CoreError, DEFAULT_CLOUDCODE_UPSTREAM_URL,
     DEFAULT_CODEX_BASE_URL, DEFAULT_CODEX_MODEL, DEFAULT_GEMINI_MODEL, DEFAULT_OLLAMA_BASE_URL,
-    DEFAULT_OLLAMA_LOCAL_BASE_URL, DEFAULT_OLLAMA_MODEL, DEFAULT_OPENROUTER_BASE_URL,
+    DEFAULT_OLLAMA_LOCAL_BASE_URL, DEFAULT_OLLAMA_MODEL, DEFAULT_SANDBASE_BASE_URL,
     DEFAULT_TIMEOUT_SECS, FileAuthStore, FsError, LocalOllamaModelInfo, MemoryAuthStore,
-    OllamaCredentials, OpenRouterCredentials, OpenRouterModelPriceRecord, UpstreamModelCatalog,
-    UsageSink, WakeDetector, default_enabled_gemini_models, find_curated_openrouter_model,
+    OllamaCredentials, SandBaseCredentials, SandBaseModelPriceRecord, UpstreamModelCatalog,
+    UsageSink, WakeDetector, default_enabled_gemini_models, find_curated_sandbase_model,
     is_placeholder_api_key,
 };
 use companion_providers::{
     CodexAuth, CodexAuthManager, CodexAuthOptions, CodexProvider, CodexQuotaPublisher,
     GeminiProvider, LocalOllamaCatalogCache, OllamaProvider, OpenCodeGoProvider,
-    OpenCodeGoUsageCache, OpenRouterCatalogPriceObserver, OpenRouterProvider, ProviderAdapter,
+    OpenCodeGoUsageCache, SandBaseCatalogPriceObserver, SandBaseProvider, ProviderAdapter,
     ProviderError, UsageCostObserver,
 };
 use thiserror::Error;
@@ -49,7 +49,7 @@ pub(crate) use activity::InFlightGuard;
 pub use activity::TelemetryProvider;
 use bridge::SidecarLsSnapshot;
 pub use bridge::{
-    CodexQuotaLoader, OllamaQuotaLoader, OpenRouterKeyStatusLoader, SidecarSnapshotFetcher,
+    CodexQuotaLoader, OllamaQuotaLoader, SandBaseKeyStatusLoader, SidecarSnapshotFetcher,
 };
 use hot_reload::HotReloadProvider;
 
@@ -57,20 +57,20 @@ pub use cloudcode::{
     CloudCodeClient, CloudCodeError, MAX_CLOUDCODE_CATALOG_BYTES, is_cloudcode_path,
     merge_available_models, merge_available_models_all_providers,
     merge_available_models_multi_provider, merge_available_models_with_ollama_local,
-    merge_available_models_with_openrouter, merge_available_models_with_openrouter_and_metadata,
+    merge_available_models_with_sandbase, merge_available_models_with_sandbase_and_metadata,
     validate_cloudcode_path,
 };
 
-/// SQLite-free in-memory cache of `/api/v1/models` metadata used to hydrate dynamic OpenRouter
+/// SQLite-free in-memory cache of `/api/v1/models` metadata used to hydrate dynamic SandBase
 /// models in `fetchAvailableModels` without pulling SQLite into `companion-proxy`.
-pub type OpenRouterMetadataCache = Arc<RwLock<HashMap<String, OpenRouterModelPriceRecord>>>;
+pub type SandBaseMetadataCache = Arc<RwLock<HashMap<String, SandBaseModelPriceRecord>>>;
 
 /// Optional cross-process reload hook invoked inside `spawn_blocking` when a non-curated enabled
-/// OpenRouter model is absent from [`OpenRouterMetadataCache`].
-pub type OpenRouterMetadataLoader =
-    Arc<dyn Fn() -> Option<Vec<OpenRouterModelPriceRecord>> + Send + Sync>;
+/// SandBase model is absent from [`SandBaseMetadataCache`].
+pub type SandBaseMetadataLoader =
+    Arc<dyn Fn() -> Option<Vec<SandBaseModelPriceRecord>> + Send + Sync>;
 
-const OPENROUTER_METADATA_RELOAD_THROTTLE: Duration = Duration::from_secs(5);
+const SANDBASE_METADATA_RELOAD_THROTTLE: Duration = Duration::from_secs(5);
 pub use companion_core::protocol::{HealthResponse, PROTOCOL_VERSION, StatsSnapshot};
 pub use routes::{DEFAULT_MAX_JSON_TEE_BYTES, MAX_PROXY_BODY_BYTES, build_router};
 pub use session::{extract_conversation_id, sanitize_conversation_id};
@@ -108,8 +108,8 @@ pub(crate) struct ActiveProvider {
     pub(crate) ollama_provider: Option<Arc<dyn ProviderAdapter>>,
     pub(crate) ollama_local_provider: Option<Arc<dyn ProviderAdapter>>,
     pub(crate) ollama_local_client: Option<Arc<OllamaProvider>>,
-    pub(crate) openrouter_provider: Option<Arc<dyn ProviderAdapter>>,
-    pub(crate) openrouter_client: Option<Arc<OpenRouterProvider>>,
+    pub(crate) sandbase_provider: Option<Arc<dyn ProviderAdapter>>,
+    pub(crate) sandbase_client: Option<Arc<SandBaseProvider>>,
     pub(crate) cloudcode: Arc<CloudCodeClient>,
     pub(crate) cloudcode_upstream: CloudCodeUpstream,
     pub(crate) cloudcode_timeout_secs: u64,
@@ -131,11 +131,11 @@ pub(crate) struct ActiveProvider {
     pub(crate) ollama_local_timeout_secs: u64,
     pub(crate) ollama_local_num_ctx: Option<u64>,
     pub(crate) ollama_local_enabled_models: Vec<String>,
-    pub(crate) openrouter_authenticated: bool,
-    pub(crate) openrouter_base_url: String,
-    pub(crate) openrouter_timeout_secs: u64,
-    pub(crate) openrouter_zdr_only: bool,
-    pub(crate) openrouter_enabled_models: Vec<String>,
+    pub(crate) sandbase_authenticated: bool,
+    pub(crate) sandbase_base_url: String,
+    pub(crate) sandbase_timeout_secs: u64,
+    pub(crate) sandbase_zdr_only: bool,
+    pub(crate) sandbase_enabled_models: Vec<String>,
     pub(crate) opencode_go_provider: Option<Arc<OpenCodeGoProvider>>,
     pub(crate) opencode_go_base_url: String,
     pub(crate) opencode_go_timeout_secs: u64,
@@ -155,17 +155,17 @@ pub struct ProxyStateOptions {
     pub role: Option<String>,
     pub upstream_catalog: Option<Arc<UpstreamModelCatalog>>,
     pub codex_quota_publisher: Option<CodexQuotaPublisher>,
-    pub openrouter_cost_observer: Option<Arc<dyn UsageCostObserver>>,
-    pub openrouter_price_observer: Option<Arc<dyn OpenRouterCatalogPriceObserver>>,
-    pub openrouter_metadata_cache: Option<OpenRouterMetadataCache>,
-    pub openrouter_metadata_loader: Option<OpenRouterMetadataLoader>,
+    pub sandbase_cost_observer: Option<Arc<dyn UsageCostObserver>>,
+    pub sandbase_price_observer: Option<Arc<dyn SandBaseCatalogPriceObserver>>,
+    pub sandbase_metadata_cache: Option<SandBaseMetadataCache>,
+    pub sandbase_metadata_loader: Option<SandBaseMetadataLoader>,
     pub local_ollama_catalog: Option<Arc<LocalOllamaCatalogCache>>,
     pub wake_detector: Option<Arc<WakeDetector>>,
     pub mcp_bridge_token: Option<String>,
     pub sidecar_snapshot_fetcher: Option<SidecarSnapshotFetcher>,
     pub codex_quota_loader: Option<CodexQuotaLoader>,
     pub ollama_quota_loader: Option<OllamaQuotaLoader>,
-    pub openrouter_key_status_loader: Option<OpenRouterKeyStatusLoader>,
+    pub sandbase_key_status_loader: Option<SandBaseKeyStatusLoader>,
     pub opencode_go_usage_cache: Option<Arc<OpenCodeGoUsageCache>>,
     #[cfg(feature = "dev-debug")]
     pub debug_config_path: Option<PathBuf>,
@@ -189,20 +189,20 @@ impl fmt::Debug for ProxyStateOptions {
             .field("role", &self.role)
             .field("has_upstream_catalog", &self.upstream_catalog.is_some())
             .field(
-                "has_openrouter_cost_observer",
-                &self.openrouter_cost_observer.is_some(),
+                "has_sandbase_cost_observer",
+                &self.sandbase_cost_observer.is_some(),
             )
             .field(
-                "has_openrouter_price_observer",
-                &self.openrouter_price_observer.is_some(),
+                "has_sandbase_price_observer",
+                &self.sandbase_price_observer.is_some(),
             )
             .field(
-                "has_openrouter_metadata_cache",
-                &self.openrouter_metadata_cache.is_some(),
+                "has_sandbase_metadata_cache",
+                &self.sandbase_metadata_cache.is_some(),
             )
             .field(
-                "has_openrouter_metadata_loader",
-                &self.openrouter_metadata_loader.is_some(),
+                "has_sandbase_metadata_loader",
+                &self.sandbase_metadata_loader.is_some(),
             )
             .field(
                 "has_local_ollama_catalog",
@@ -220,8 +220,8 @@ impl fmt::Debug for ProxyStateOptions {
                 &self.ollama_quota_loader.is_some(),
             )
             .field(
-                "has_openrouter_key_status_loader",
-                &self.openrouter_key_status_loader.is_some(),
+                "has_sandbase_key_status_loader",
+                &self.sandbase_key_status_loader.is_some(),
             )
             .field(
                 "has_opencode_go_usage_cache",
@@ -246,17 +246,17 @@ impl Default for ProxyStateOptions {
             role: None,
             upstream_catalog: None,
             codex_quota_publisher: None,
-            openrouter_cost_observer: None,
-            openrouter_price_observer: None,
-            openrouter_metadata_cache: None,
-            openrouter_metadata_loader: None,
+            sandbase_cost_observer: None,
+            sandbase_price_observer: None,
+            sandbase_metadata_cache: None,
+            sandbase_metadata_loader: None,
             local_ollama_catalog: None,
             wake_detector: None,
             mcp_bridge_token: None,
             sidecar_snapshot_fetcher: None,
             codex_quota_loader: None,
             ollama_quota_loader: None,
-            openrouter_key_status_loader: None,
+            sandbase_key_status_loader: None,
             opencode_go_usage_cache: None,
             #[cfg(feature = "dev-debug")]
             debug_config_path: None,
@@ -285,9 +285,9 @@ struct ProxyStateInner {
     stats: Arc<ProxyStats>,
     usage_sink: Arc<dyn UsageSink>,
     upstream_catalog: Arc<UpstreamModelCatalog>,
-    openrouter_metadata_cache: OpenRouterMetadataCache,
-    openrouter_metadata_loader: Option<OpenRouterMetadataLoader>,
-    last_openrouter_metadata_reload: Mutex<Option<Instant>>,
+    sandbase_metadata_cache: SandBaseMetadataCache,
+    sandbase_metadata_loader: Option<SandBaseMetadataLoader>,
+    last_sandbase_metadata_reload: Mutex<Option<Instant>>,
     local_ollama_catalog: Arc<LocalOllamaCatalogCache>,
     activity: Arc<ActivityTracker>,
     wake_detector: Arc<WakeDetector>,
@@ -298,7 +298,7 @@ struct ProxyStateInner {
     sidecar_snapshot_cache: Mutex<Option<CachedSidecarSnapshot>>,
     codex_quota_loader: Option<CodexQuotaLoader>,
     ollama_quota_loader: Option<OllamaQuotaLoader>,
-    openrouter_key_status_loader: Option<OpenRouterKeyStatusLoader>,
+    sandbase_key_status_loader: Option<SandBaseKeyStatusLoader>,
     opencode_go_usage_cache: Arc<OpenCodeGoUsageCache>,
     #[cfg(feature = "dev-debug")]
     debug: Option<Arc<dev_debug::DebugController>>,
@@ -346,8 +346,8 @@ impl ProxyState {
                     ollama_provider: None,
                     ollama_local_provider: None,
                     ollama_local_client: None,
-                    openrouter_provider: None,
-                    openrouter_client: None,
+                    sandbase_provider: None,
+                    sandbase_client: None,
                     cloudcode,
                     cloudcode_upstream: CloudCodeUpstream::Auto,
                     cloudcode_timeout_secs: DEFAULT_TIMEOUT_SECS,
@@ -369,11 +369,11 @@ impl ProxyState {
                     ollama_local_timeout_secs: DEFAULT_TIMEOUT_SECS,
                     ollama_local_num_ctx: None,
                     ollama_local_enabled_models: Vec::new(),
-                    openrouter_authenticated: false,
-                    openrouter_base_url: DEFAULT_OPENROUTER_BASE_URL.to_string(),
-                    openrouter_timeout_secs: DEFAULT_TIMEOUT_SECS,
-                    openrouter_zdr_only: false,
-                    openrouter_enabled_models: Vec::new(),
+                    sandbase_authenticated: false,
+                    sandbase_base_url: DEFAULT_SANDBASE_BASE_URL.to_string(),
+                    sandbase_timeout_secs: DEFAULT_TIMEOUT_SECS,
+                    sandbase_zdr_only: false,
+                    sandbase_enabled_models: Vec::new(),
                     opencode_go_provider: None,
                     opencode_go_base_url: String::new(),
                     opencode_go_timeout_secs: DEFAULT_TIMEOUT_SECS,
@@ -383,9 +383,9 @@ impl ProxyState {
                 stats: Arc::new(ProxyStats::new()),
                 usage_sink,
                 upstream_catalog: Arc::new(UpstreamModelCatalog::new()),
-                openrouter_metadata_cache: Arc::new(RwLock::new(HashMap::new())),
-                openrouter_metadata_loader: None,
-                last_openrouter_metadata_reload: Mutex::new(None),
+                sandbase_metadata_cache: Arc::new(RwLock::new(HashMap::new())),
+                sandbase_metadata_loader: None,
+                last_sandbase_metadata_reload: Mutex::new(None),
                 local_ollama_catalog: Arc::new(LocalOllamaCatalogCache::default()),
                 activity: Arc::new(ActivityTracker::new()),
                 wake_detector,
@@ -396,7 +396,7 @@ impl ProxyState {
                 sidecar_snapshot_cache: Mutex::new(None),
                 codex_quota_loader: None,
                 ollama_quota_loader: None,
-                openrouter_key_status_loader: None,
+                sandbase_key_status_loader: None,
                 opencode_go_usage_cache: Arc::new(OpenCodeGoUsageCache::new()),
                 #[cfg(feature = "dev-debug")]
                 debug: None,
@@ -457,7 +457,7 @@ impl ProxyState {
         let initial_gemini_creds = auth_store.load_gemini()?;
         let initial_codex_creds = auth_store.load_codex()?;
         let initial_ollama_creds = auth_store.load_ollama()?;
-        let initial_openrouter_creds = auth_store.load_openrouter()?;
+        let initial_sandbase_creds = auth_store.load_sandbase()?;
         let local_ollama_catalog = options.local_ollama_catalog.unwrap_or_else(|| {
             Arc::new(LocalOllamaCatalogCache::new(
                 config.providers.ollama_local.base_url.clone(),
@@ -470,12 +470,12 @@ impl ProxyState {
             &codex_auth,
             initial_ollama_creds.as_ref(),
             true,
-            initial_openrouter_creds.as_ref(),
+            initial_sandbase_creds.as_ref(),
             true,
             options.env_fallback,
             options.codex_quota_publisher.as_ref(),
-            options.openrouter_cost_observer.as_ref(),
-            options.openrouter_price_observer.as_ref(),
+            options.sandbase_cost_observer.as_ref(),
+            options.sandbase_price_observer.as_ref(),
             &local_ollama_catalog,
             &wake_detector,
             Some(&auth_store),
@@ -504,12 +504,12 @@ impl ProxyState {
                 initial_gemini_creds,
                 initial_codex_creds,
                 initial_ollama_creds,
-                initial_openrouter_creds,
+                initial_sandbase_creds,
                 active,
                 options.env_fallback,
                 options.codex_quota_publisher,
-                options.openrouter_cost_observer,
-                options.openrouter_price_observer,
+                options.sandbase_cost_observer,
+                options.sandbase_price_observer,
                 Arc::clone(&local_ollama_catalog),
                 Arc::clone(&wake_detector),
             )?)),
@@ -525,11 +525,11 @@ impl ProxyState {
                 upstream_catalog: options
                     .upstream_catalog
                     .unwrap_or_else(|| Arc::new(UpstreamModelCatalog::new())),
-                openrouter_metadata_cache: options
-                    .openrouter_metadata_cache
+                sandbase_metadata_cache: options
+                    .sandbase_metadata_cache
                     .unwrap_or_else(|| Arc::new(RwLock::new(HashMap::new()))),
-                openrouter_metadata_loader: options.openrouter_metadata_loader,
-                last_openrouter_metadata_reload: Mutex::new(None),
+                sandbase_metadata_loader: options.sandbase_metadata_loader,
+                last_sandbase_metadata_reload: Mutex::new(None),
                 local_ollama_catalog,
                 activity: Arc::new(ActivityTracker::new()),
                 wake_detector,
@@ -543,7 +543,7 @@ impl ProxyState {
                 sidecar_snapshot_cache: Mutex::new(None),
                 codex_quota_loader: options.codex_quota_loader,
                 ollama_quota_loader: options.ollama_quota_loader,
-                openrouter_key_status_loader: options.openrouter_key_status_loader,
+                sandbase_key_status_loader: options.sandbase_key_status_loader,
                 opencode_go_usage_cache: options
                     .opencode_go_usage_cache
                     .unwrap_or_else(|| Arc::new(OpenCodeGoUsageCache::new())),
@@ -567,8 +567,8 @@ impl ProxyState {
         &self.inner.upstream_catalog
     }
 
-    pub fn openrouter_metadata_cache(&self) -> &OpenRouterMetadataCache {
-        &self.inner.openrouter_metadata_cache
+    pub fn sandbase_metadata_cache(&self) -> &SandBaseMetadataCache {
+        &self.inner.sandbase_metadata_cache
     }
 
     pub fn local_ollama_catalog(&self) -> &Arc<LocalOllamaCatalogCache> {
@@ -595,8 +595,8 @@ impl ProxyState {
         self.inner.ollama_quota_loader.as_ref()
     }
 
-    pub(crate) fn openrouter_key_status_loader(&self) -> Option<&OpenRouterKeyStatusLoader> {
-        self.inner.openrouter_key_status_loader.as_ref()
+    pub(crate) fn sandbase_key_status_loader(&self) -> Option<&SandBaseKeyStatusLoader> {
+        self.inner.sandbase_key_status_loader.as_ref()
     }
 
     pub(crate) async fn fetch_sidecar_snapshot_bounded(
@@ -668,28 +668,28 @@ impl ProxyState {
         snapshot
     }
 
-    /// Snapshots cached OpenRouter `/api/v1/models` metadata for `openrouter_models`.
+    /// Snapshots cached SandBase `/api/v1/models` metadata for `sandbase_models`.
     ///
     /// If any non-curated enabled model is absent from memory and a cross-process loader is
     /// configured (and outside the throttle window), reloads via `spawn_blocking` and merges
     /// the returned records into memory before snapshotting.
-    pub(crate) async fn snapshot_openrouter_metadata(
+    pub(crate) async fn snapshot_sandbase_metadata(
         &self,
-        openrouter_models: &[String],
-    ) -> HashMap<String, OpenRouterModelPriceRecord> {
-        if openrouter_models.is_empty() {
+        sandbase_models: &[String],
+    ) -> HashMap<String, SandBaseModelPriceRecord> {
+        if sandbase_models.is_empty() {
             return HashMap::new();
         }
         let missing_dynamic = {
             let guard = self
                 .inner
-                .openrouter_metadata_cache
+                .sandbase_metadata_cache
                 .read()
                 .unwrap_or_else(|e| e.into_inner());
-            openrouter_models.iter().any(|id| {
+            sandbase_models.iter().any(|id| {
                 let trimmed = id.trim();
                 !trimmed.is_empty()
-                    && find_curated_openrouter_model(trimmed).is_none()
+                    && find_curated_sandbase_model(trimmed).is_none()
                     && !guard.contains_key(trimmed)
             })
         };
@@ -697,17 +697,17 @@ impl ProxyState {
         if missing_dynamic
             && let Some(loader) = self
                 .inner
-                .openrouter_metadata_loader
+                .sandbase_metadata_loader
                 .as_ref()
                 .map(Arc::clone)
         {
             let should_reload = {
                 let mut last = self
                     .inner
-                    .last_openrouter_metadata_reload
+                    .last_sandbase_metadata_reload
                     .lock()
                     .unwrap_or_else(|e| e.into_inner());
-                let due = last.is_none_or(|ts| ts.elapsed() >= OPENROUTER_METADATA_RELOAD_THROTTLE);
+                let due = last.is_none_or(|ts| ts.elapsed() >= SANDBASE_METADATA_RELOAD_THROTTLE);
                 if due {
                     *last = Some(Instant::now());
                 }
@@ -719,7 +719,7 @@ impl ProxyState {
             {
                 let mut guard = self
                     .inner
-                    .openrouter_metadata_cache
+                    .sandbase_metadata_cache
                     .write()
                     .unwrap_or_else(|e| e.into_inner());
                 for rec in records {
@@ -730,11 +730,11 @@ impl ProxyState {
 
         let guard = self
             .inner
-            .openrouter_metadata_cache
+            .sandbase_metadata_cache
             .read()
             .unwrap_or_else(|e| e.into_inner());
-        let mut snapshot = HashMap::with_capacity(openrouter_models.len());
-        for raw_id in openrouter_models {
+        let mut snapshot = HashMap::with_capacity(sandbase_models.len());
+        for raw_id in sandbase_models {
             let trimmed = raw_id.trim();
             if let Some(rec) = guard.get(trimmed) {
                 snapshot.insert(trimmed.to_string(), rec.clone());
@@ -755,9 +755,9 @@ impl ProxyState {
         self.inner.wake_detector.epoch()
     }
 
-    /// Returns the currently active, hot-reloaded [`OpenRouterProvider`] when authenticated.
-    pub async fn openrouter_provider(&self) -> Option<Arc<OpenRouterProvider>> {
-        self.active_provider().await.openrouter_client
+    /// Returns the currently active, hot-reloaded [`SandBaseProvider`] when authenticated.
+    pub async fn sandbase_provider(&self) -> Option<Arc<SandBaseProvider>> {
+        self.active_provider().await.sandbase_client
     }
 
     /// Returns the currently active, hot-reloaded Local [`OllamaProvider`] when enabled.
@@ -832,12 +832,12 @@ pub(crate) fn build_active_provider(
     codex_auth: &Arc<dyn CodexAuth>,
     ollama_creds: Option<&OllamaCredentials>,
     ollama_auth_changed: bool,
-    openrouter_creds: Option<&OpenRouterCredentials>,
-    openrouter_auth_changed: bool,
+    sandbase_creds: Option<&SandBaseCredentials>,
+    sandbase_auth_changed: bool,
     env_fallback: bool,
     codex_quota_publisher: Option<&CodexQuotaPublisher>,
-    openrouter_cost_observer: Option<&Arc<dyn UsageCostObserver>>,
-    openrouter_price_observer: Option<&Arc<dyn OpenRouterCatalogPriceObserver>>,
+    sandbase_cost_observer: Option<&Arc<dyn UsageCostObserver>>,
+    sandbase_price_observer: Option<&Arc<dyn SandBaseCatalogPriceObserver>>,
     local_ollama_catalog: &Arc<LocalOllamaCatalogCache>,
     wake_detector: &Arc<WakeDetector>,
     auth_store: Option<&Arc<dyn AuthStore>>,
@@ -923,23 +923,23 @@ pub(crate) fn build_active_provider(
             }
         }
     };
-    let openrouter_authenticated = openrouter_creds.is_some_and(|creds| {
+    let sandbase_authenticated = sandbase_creds.is_some_and(|creds| {
         !is_placeholder_api_key(creds.api_key.expose()) && creds.validate().is_ok()
     });
-    let (openrouter_client, openrouter_provider): (
-        Option<Arc<OpenRouterProvider>>,
+    let (sandbase_client, sandbase_provider): (
+        Option<Arc<SandBaseProvider>>,
         Option<Arc<dyn ProviderAdapter>>,
-    ) = if !openrouter_authenticated {
+    ) = if !sandbase_authenticated {
         (None, None)
     } else {
         match previous_active {
             Some(prev)
-                if !openrouter_auth_changed
-                    && prev.openrouter_authenticated
-                    && prev.openrouter_base_url == config.providers.openrouter.base_url
-                    && prev.openrouter_timeout_secs == config.providers.openrouter.timeout_secs
-                    && prev.openrouter_zdr_only == config.providers.openrouter.zdr_only
-                    && let Some(ref existing) = prev.openrouter_client =>
+                if !sandbase_auth_changed
+                    && prev.sandbase_authenticated
+                    && prev.sandbase_base_url == config.providers.sandbase.base_url
+                    && prev.sandbase_timeout_secs == config.providers.sandbase.timeout_secs
+                    && prev.sandbase_zdr_only == config.providers.sandbase.zdr_only
+                    && let Some(ref existing) = prev.sandbase_client =>
             {
                 let client = Arc::clone(existing);
                 let adapter: Arc<dyn ProviderAdapter> =
@@ -947,15 +947,15 @@ pub(crate) fn build_active_provider(
                 (Some(client), Some(adapter))
             }
             _ => {
-                let mut client = OpenRouterProvider::from_config_with_wake_detector(
-                    &config.providers.openrouter,
-                    openrouter_creds,
+                let mut client = SandBaseProvider::from_config_with_wake_detector(
+                    &config.providers.sandbase,
+                    sandbase_creds,
                     Arc::clone(wake_detector),
                 )?;
-                if let Some(observer) = openrouter_cost_observer {
+                if let Some(observer) = sandbase_cost_observer {
                     client = client.with_usage_cost_observer(Arc::clone(observer));
                 }
-                if let Some(observer) = openrouter_price_observer {
+                if let Some(observer) = sandbase_price_observer {
                     client = client.with_catalog_price_observer(Arc::clone(observer));
                 }
                 let client = Arc::new(client);
@@ -1003,8 +1003,8 @@ pub(crate) fn build_active_provider(
         ollama_provider,
         ollama_local_provider,
         ollama_local_client,
-        openrouter_provider,
-        openrouter_client,
+        sandbase_provider,
+        sandbase_client,
         cloudcode,
         cloudcode_upstream: config.cloudcode.upstream.clone(),
         cloudcode_timeout_secs: config.providers.gemini.timeout_secs,
@@ -1026,11 +1026,11 @@ pub(crate) fn build_active_provider(
         ollama_local_timeout_secs: ollama_local_cfg.timeout_secs,
         ollama_local_num_ctx: ollama_local_cfg.num_ctx,
         ollama_local_enabled_models: ollama_local_cfg.enabled_models.clone(),
-        openrouter_authenticated,
-        openrouter_base_url: config.providers.openrouter.base_url.clone(),
-        openrouter_timeout_secs: config.providers.openrouter.timeout_secs,
-        openrouter_zdr_only: config.providers.openrouter.zdr_only,
-        openrouter_enabled_models: config.providers.openrouter.enabled_models.clone(),
+        sandbase_authenticated,
+        sandbase_base_url: config.providers.sandbase.base_url.clone(),
+        sandbase_timeout_secs: config.providers.sandbase.timeout_secs,
+        sandbase_zdr_only: config.providers.sandbase.zdr_only,
+        sandbase_enabled_models: config.providers.sandbase.enabled_models.clone(),
         opencode_go_provider,
         opencode_go_base_url: opencode_go_cfg.base_url.clone(),
         opencode_go_timeout_secs: opencode_go_cfg.timeout_secs,

@@ -115,8 +115,8 @@ describe("sidecar transport helpers", () => {
         "test_connection",
         "reopen_with_companion",
         "cancel_reopen_with_companion",
-        "get_openrouter_models",
-        "get_openrouter_key",
+        "get_sandbase_models",
+        "get_sandbase_key",
       ] as const) {
         const res =
           tool === "complete_codex_login"
@@ -135,8 +135,8 @@ describe("sidecar transport helpers", () => {
           "/_api/test_connection",
           "/_api/reopen_with_companion",
           "/_api/cancel_reopen_with_companion",
-          "/_api/get_openrouter_models",
-          "/_api/get_openrouter_key",
+          "/_api/get_sandbase_models",
+          "/_api/get_sandbase_key",
         ],
       );
       assert.equal(requests[0].headers["X-Sidecar-Token"], "tok-codex");

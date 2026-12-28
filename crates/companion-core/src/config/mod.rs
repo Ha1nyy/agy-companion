@@ -26,23 +26,23 @@ use paths::{
 };
 use raw::RawConfig;
 
-use crate::auth::{CodexCredentials, GeminiCredentials, OllamaCredentials, OpenRouterCredentials};
+use crate::auth::{CodexCredentials, GeminiCredentials, OllamaCredentials, SandBaseCredentials};
 use crate::fs_safe::{self, FsError, SymlinkPolicy};
 pub use crate::models::DEFAULT_OLLAMA_LOCAL_BASE_URL;
 use crate::models::{
     DEFAULT_CODEX_MODEL, DEFAULT_GEMINI_MODEL, DEFAULT_OLLAMA_MODEL,
     MAX_OLLAMA_LOCAL_ENABLED_MODELS, default_enabled_codex_models, default_enabled_gemini_models,
-    default_enabled_ollama_models, default_enabled_openrouter_models,
+    default_enabled_ollama_models, default_enabled_sandbase_models,
     normalize_codex_config_model_id, normalize_enabled_codex_models,
     normalize_enabled_gemini_models, normalize_enabled_ollama_local_models,
-    normalize_enabled_ollama_models, normalize_enabled_openrouter_models,
+    normalize_enabled_ollama_models, normalize_enabled_sandbase_models,
     normalize_ollama_config_model_id, validate_codex_model, validate_gemini_model,
     validate_ollama_local_model_id, validate_ollama_local_num_ctx, validate_ollama_model,
-    validate_openrouter_config_model_id,
+    validate_sandbase_config_model_id,
 };
 use crate::redaction::{
     RedactedCodexConfig, RedactedConfig, RedactedGeminiConfig, RedactedOllamaConfig,
-    RedactedOllamaLocalConfig, RedactedOpenCodeGoConfig, RedactedOpenRouterConfig,
+    RedactedOllamaLocalConfig, RedactedOpenCodeGoConfig, RedactedSandBaseConfig,
     RedactedProvidersConfig, api_key_hint,
 };
 use crate::validation::{validate_trimmed_ascii_field, validate_upstream_url};
@@ -55,8 +55,8 @@ pub const DEFAULT_LISTEN_PORT_NONZERO: NonZeroU16 =
 pub const DEFAULT_GEMINI_BASE_URL: &str = "https://generativelanguage.googleapis.com";
 pub const DEFAULT_CODEX_BASE_URL: &str = "https://chatgpt.com/backend-api/codex";
 pub const DEFAULT_OLLAMA_BASE_URL: &str = "https://ollama.com";
-pub const DEFAULT_OPENROUTER_BASE_URL: &str = "https://openrouter.ai/api/v1";
-pub const MAX_OPENROUTER_ENABLED_MODELS: usize = crate::models::MAX_OPENROUTER_ENABLED_MODELS;
+pub const DEFAULT_SANDBASE_BASE_URL: &str = "https://api.sandbase.ai/v1";
+pub const MAX_SANDBASE_ENABLED_MODELS: usize = crate::models::MAX_SANDBASE_ENABLED_MODELS;
 pub const CLOUDCODE_DAILY_UPSTREAM_URL: &str = "https://daily-cloudcode-pa.googleapis.com";
 pub const CLOUDCODE_PROD_UPSTREAM_URL: &str = "https://cloudcode-pa.googleapis.com";
 pub const DEFAULT_CLOUDCODE_UPSTREAM_URL: &str = "auto";
@@ -336,16 +336,16 @@ impl Default for OllamaConfig {
     }
 }
 
-fn default_openrouter_base_url() -> String {
-    DEFAULT_OPENROUTER_BASE_URL.to_string()
+fn default_sandbase_base_url() -> String {
+    DEFAULT_SANDBASE_BASE_URL.to_string()
 }
 
-fn is_default_openrouter_base_url(url: &str) -> bool {
-    url == DEFAULT_OPENROUTER_BASE_URL
+fn is_default_sandbase_base_url(url: &str) -> bool {
+    url == DEFAULT_SANDBASE_BASE_URL
 }
 
-fn is_default_enabled_openrouter_models(models: &[String]) -> bool {
-    models == default_enabled_openrouter_models().as_slice()
+fn is_default_enabled_sandbase_models(models: &[String]) -> bool {
+    models == default_enabled_sandbase_models().as_slice()
 }
 
 fn default_timeout_secs() -> u64 {
@@ -358,15 +358,15 @@ fn is_default_timeout_secs(secs: &u64) -> bool {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct OpenRouterConfig {
+pub struct SandBaseConfig {
     #[serde(
-        default = "default_openrouter_base_url",
-        skip_serializing_if = "is_default_openrouter_base_url"
+        default = "default_sandbase_base_url",
+        skip_serializing_if = "is_default_sandbase_base_url"
     )]
     pub base_url: String,
     #[serde(
-        default = "default_enabled_openrouter_models",
-        skip_serializing_if = "is_default_enabled_openrouter_models"
+        default = "default_enabled_sandbase_models",
+        skip_serializing_if = "is_default_enabled_sandbase_models"
     )]
     pub enabled_models: Vec<String>,
     #[serde(
@@ -378,21 +378,21 @@ pub struct OpenRouterConfig {
     pub zdr_only: bool,
 }
 
-impl Default for OpenRouterConfig {
+impl Default for SandBaseConfig {
     fn default() -> Self {
         Self {
-            base_url: DEFAULT_OPENROUTER_BASE_URL.to_string(),
-            enabled_models: default_enabled_openrouter_models(),
+            base_url: DEFAULT_SANDBASE_BASE_URL.to_string(),
+            enabled_models: default_enabled_sandbase_models(),
             timeout_secs: DEFAULT_TIMEOUT_SECS,
             zdr_only: false,
         }
     }
 }
 
-impl OpenRouterConfig {
+impl SandBaseConfig {
     pub fn is_default(&self) -> bool {
-        self.base_url == DEFAULT_OPENROUTER_BASE_URL
-            && self.enabled_models == default_enabled_openrouter_models()
+        self.base_url == DEFAULT_SANDBASE_BASE_URL
+            && self.enabled_models == default_enabled_sandbase_models()
             && self.timeout_secs == DEFAULT_TIMEOUT_SECS
             && !self.zdr_only
     }
@@ -435,8 +435,8 @@ pub struct ProvidersConfig {
     pub ollama: OllamaConfig,
     #[serde(default, skip_serializing_if = "OllamaLocalConfig::is_default")]
     pub ollama_local: OllamaLocalConfig,
-    #[serde(default, skip_serializing_if = "OpenRouterConfig::is_default")]
-    pub openrouter: OpenRouterConfig,
+    #[serde(default, skip_serializing_if = "SandBaseConfig::is_default")]
+    pub sandbase: SandBaseConfig,
     #[serde(default, skip_serializing_if = "OpenCodeGoConfig::is_default")]
     pub opencode_go: OpenCodeGoConfig,
 }
@@ -524,7 +524,7 @@ pub struct OllamaConfigPatch {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct OpenRouterConfigPatch {
+pub struct SandBaseConfigPatch {
     pub base_url: Option<String>,
     pub enabled_models: Option<Vec<String>>,
     pub timeout_secs: Option<u64>,
@@ -537,7 +537,7 @@ pub struct ProvidersConfigPatch {
     pub codex: Option<CodexConfigPatch>,
     pub ollama: Option<OllamaConfigPatch>,
     pub ollama_local: Option<OllamaLocalConfigPatch>,
-    pub openrouter: Option<OpenRouterConfigPatch>,
+    pub sandbase: Option<SandBaseConfigPatch>,
     pub opencode_go: Option<OpenCodeGoConfigPatch>,
 }
 
@@ -569,7 +569,7 @@ impl Config {
             || self.providers.codex.timeout_secs == 0
             || self.providers.ollama.timeout_secs == 0
             || self.providers.ollama_local.timeout_secs == 0
-            || self.providers.openrouter.timeout_secs == 0
+            || self.providers.sandbase.timeout_secs == 0
             || self.providers.opencode_go.timeout_secs == 0
         {
             return Err(CoreError::InvalidTimeout);
@@ -608,17 +608,17 @@ impl Config {
             validate_ollama_local_num_ctx(num_ctx)?;
         }
 
-        if self.providers.openrouter.enabled_models.len() > MAX_OPENROUTER_ENABLED_MODELS {
+        if self.providers.sandbase.enabled_models.len() > MAX_SANDBASE_ENABLED_MODELS {
             return Err(CoreError::InvalidModel {
                 reason: format!(
-                    "openrouter enabled_models exceeds maximum of {MAX_OPENROUTER_ENABLED_MODELS} models"
+                    "sandbase enabled_models exceeds maximum of {MAX_SANDBASE_ENABLED_MODELS} models"
                 ),
             });
         }
-        for model in &self.providers.openrouter.enabled_models {
-            validate_openrouter_config_model_id(model)?;
+        for model in &self.providers.sandbase.enabled_models {
+            validate_sandbase_config_model_id(model)?;
         }
-        validate_upstream_url(&self.providers.openrouter.base_url)?;
+        validate_upstream_url(&self.providers.sandbase.base_url)?;
 
         for model in &self.providers.opencode_go.enabled_models {
             crate::opencode_go::validate_opencode_go_model(model)?;
@@ -662,11 +662,11 @@ impl Config {
         gemini_creds: Option<&GeminiCredentials>,
         codex_creds: Option<&CodexCredentials>,
         ollama_creds: Option<&OllamaCredentials>,
-        openrouter_creds: Option<&OpenRouterCredentials>,
+        sandbase_creds: Option<&SandBaseCredentials>,
     ) -> RedactedConfig {
         let hint = gemini_creds.map(|creds| creds.api_key.hint());
         let ollama_hint = ollama_creds.and_then(OllamaCredentials::api_key_hint);
-        let openrouter_hint = openrouter_creds.and_then(OpenRouterCredentials::api_key_hint);
+        let sandbase_hint = sandbase_creds.and_then(SandBaseCredentials::api_key_hint);
         let (codex_authenticated, codex_account_hint, codex_plan_type, codex_expires_at_ms) =
             match codex_creds {
                 Some(creds) => (
@@ -715,13 +715,13 @@ impl Config {
                     timeout_secs: self.providers.ollama_local.timeout_secs,
                     num_ctx: self.providers.ollama_local.num_ctx,
                 },
-                openrouter: RedactedOpenRouterConfig {
-                    base_url: self.providers.openrouter.base_url.clone(),
-                    api_key_configured: openrouter_hint.is_some(),
-                    api_key_hint: openrouter_hint,
-                    enabled_models: self.providers.openrouter.enabled_models.clone(),
-                    timeout_secs: self.providers.openrouter.timeout_secs,
-                    zdr_only: self.providers.openrouter.zdr_only,
+                sandbase: RedactedSandBaseConfig {
+                    base_url: self.providers.sandbase.base_url.clone(),
+                    api_key_configured: sandbase_hint.is_some(),
+                    api_key_hint: sandbase_hint,
+                    enabled_models: self.providers.sandbase.enabled_models.clone(),
+                    timeout_secs: self.providers.sandbase.timeout_secs,
+                    zdr_only: self.providers.sandbase.zdr_only,
                 },
                 opencode_go: RedactedOpenCodeGoConfig {
                     base_url: self.providers.opencode_go.base_url.clone(),
@@ -772,9 +772,9 @@ impl Config {
         let ollama_enabled_models = normalize_enabled_ollama_models(raw_ollama_enabled.clone())?;
         let ollama_local_enabled_models =
             normalize_enabled_ollama_local_models(raw_cfg.providers.ollama_local.enabled_models)?;
-        let raw_openrouter_enabled = raw_cfg.providers.openrouter.enabled_models;
-        let openrouter_enabled_models =
-            normalize_enabled_openrouter_models(raw_openrouter_enabled.clone())?;
+        let raw_sandbase_enabled = raw_cfg.providers.sandbase.enabled_models;
+        let sandbase_enabled_models =
+            normalize_enabled_sandbase_models(raw_sandbase_enabled.clone())?;
         let mut opencode_go = raw_cfg.providers.opencode_go;
         opencode_go.enabled_models =
             crate::opencode_go::normalize_enabled_opencode_go_models(opencode_go.enabled_models)?;
@@ -783,7 +783,7 @@ impl Config {
             || raw_codex_enabled != codex_enabled_models
             || raw_ollama_default != ollama_default_model
             || raw_ollama_enabled != ollama_enabled_models
-            || raw_openrouter_enabled != openrouter_enabled_models;
+            || raw_sandbase_enabled != sandbase_enabled_models;
 
         let config = Config {
             schema_version: raw_cfg.schema_version,
@@ -815,11 +815,11 @@ impl Config {
                     timeout_secs: raw_cfg.providers.ollama_local.timeout_secs,
                     num_ctx: raw_cfg.providers.ollama_local.num_ctx,
                 },
-                openrouter: OpenRouterConfig {
-                    base_url: raw_cfg.providers.openrouter.base_url,
-                    enabled_models: openrouter_enabled_models,
-                    timeout_secs: raw_cfg.providers.openrouter.timeout_secs,
-                    zdr_only: raw_cfg.providers.openrouter.zdr_only,
+                sandbase: SandBaseConfig {
+                    base_url: raw_cfg.providers.sandbase.base_url,
+                    enabled_models: sandbase_enabled_models,
+                    timeout_secs: raw_cfg.providers.sandbase.timeout_secs,
+                    zdr_only: raw_cfg.providers.sandbase.zdr_only,
                 },
                 opencode_go,
             },
@@ -1022,31 +1022,31 @@ impl Config {
                     next.providers.ollama_local.num_ctx = num_ctx_opt;
                 }
             }
-            if let Some(openrouter) = providers.openrouter {
-                if let Some(raw_models) = openrouter.enabled_models {
+            if let Some(sandbase) = providers.sandbase {
+                if let Some(raw_models) = sandbase.enabled_models {
                     let mut trimmed_models = Vec::with_capacity(raw_models.len());
                     for raw_model in raw_models {
                         let trimmed =
-                            validate_trimmed_ascii_field(&raw_model, "openrouter.enabled_models")?;
+                            validate_trimmed_ascii_field(&raw_model, "sandbase.enabled_models")?;
                         trimmed_models.push(trimmed);
                     }
-                    next.providers.openrouter.enabled_models =
-                        normalize_enabled_openrouter_models(trimmed_models)?;
+                    next.providers.sandbase.enabled_models =
+                        normalize_enabled_sandbase_models(trimmed_models)?;
                 }
-                if let Some(raw_base_url) = openrouter.base_url {
+                if let Some(raw_base_url) = sandbase.base_url {
                     let trimmed =
-                        validate_trimmed_ascii_field(&raw_base_url, "openrouter.base_url")?;
+                        validate_trimmed_ascii_field(&raw_base_url, "sandbase.base_url")?;
                     validate_upstream_url(&trimmed)?;
-                    next.providers.openrouter.base_url = trimmed;
+                    next.providers.sandbase.base_url = trimmed;
                 }
-                if let Some(secs) = openrouter.timeout_secs {
+                if let Some(secs) = sandbase.timeout_secs {
                     if secs == 0 {
                         return Err(CoreError::InvalidTimeout);
                     }
-                    next.providers.openrouter.timeout_secs = secs;
+                    next.providers.sandbase.timeout_secs = secs;
                 }
-                if let Some(zdr_only) = openrouter.zdr_only {
-                    next.providers.openrouter.zdr_only = zdr_only;
+                if let Some(zdr_only) = sandbase.zdr_only {
+                    next.providers.sandbase.zdr_only = zdr_only;
                 }
             }
         }

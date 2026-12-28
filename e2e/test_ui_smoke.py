@@ -1949,13 +1949,13 @@ class TestUiSmoke(E2ETestCase):
 
             session.assert_no_console_errors()
 
-    def test_ui_smoke_openrouter_settings_card_spend_zdr_and_option_a_plus_tray(self) -> None:
-        """OpenRouter Settings card across 360/460/640px Dark & Light: 3-col vs 2+1 spend strip, exact ZDR OFF/ON copy + (i) popover, Option A+ below/flip-above non-overlap invariant, scope toggle, ZDR lock/:free disable, keyboard nav, zero console errors."""
+    def test_ui_smoke_sandbase_settings_card_spend_zdr_and_option_a_plus_tray(self) -> None:
+        """SandBase Settings card across 360/460/640px Dark & Light: 3-col vs 2+1 spend strip, exact ZDR OFF/ON copy + (i) popover, Option A+ below/flip-above non-overlap invariant, scope toggle, ZDR lock/:free disable, keyboard nav, zero console errors."""
         chrome_bin = require_chrome_or_skip(self)
         env = self.make_env()
         html = self._load_dist_html()
 
-        openrouter_key_status = {
+        sandbase_key_status = {
             "label": "sk-or-v1-smoke",
             "limit_usd": 50.0,
             "limit_remaining_usd": 31.4,
@@ -1976,7 +1976,7 @@ class TestUiSmoke(E2ETestCase):
             "fetched_at_ms": 1_747_300_000_000,
             "next_allowed_poll_at_ms": 1_747_300_060_000,
         }
-        openrouter_models_payload = {
+        sandbase_models_payload = {
             "models": [
                 {
                     "id": "anthropic/claude-opus-5.5",
@@ -2077,7 +2077,7 @@ class TestUiSmoke(E2ETestCase):
                     "zdr_strict": False,
                 },
                 {
-                    "id": "openrouter/auto",
+                    "id": "sandbase/auto",
                     "name": "Auto Router",
                     "context_length": 200_000,
                     "pricing": {},
@@ -2114,8 +2114,8 @@ class TestUiSmoke(E2ETestCase):
         }
 
         snap = _make_snapshot(reachable=True, rss_bytes=25_165_824)
-        snap["config"]["providers"]["openrouter"] = {
-            "base_url": "https://openrouter.ai/api/v1",
+        snap["config"]["providers"]["sandbase"] = {
+            "base_url": "https://api.sandbase.ai/v1",
             "enabled_models": [
                 "anthropic/claude-opus-5.5",
                 "anthropic/claude-sonnet-5.5",
@@ -2130,16 +2130,16 @@ class TestUiSmoke(E2ETestCase):
             "api_key_configured": True,
             "api_key_hint": "sk-o...e2e1",
         }
-        snap["openrouter_key_status"] = openrouter_key_status
+        snap["sandbase_key_status"] = sandbase_key_status
 
         boot = {
             "theme": "dark",
             "initialSnapshot": snap,
             "initialUsage": {"7d": _make_usage_7d()},
-            "initial_openrouter_models": openrouter_models_payload,
-            "initial_openrouter_key": {
+            "initial_sandbase_models": sandbase_models_payload,
+            "initial_sandbase_key": {
                 "configured": True,
-                "key_status": openrouter_key_status,
+                "key_status": sandbase_key_status,
                 "stale": False,
             },
         }
@@ -2154,7 +2154,7 @@ class TestUiSmoke(E2ETestCase):
             session.eval_app("document.getElementById('tab-settings').click();")
             session.wait_for(
                 """(() => {
-                  const card = document.querySelector('[data-provider="openrouter"]');
+                  const card = document.querySelector('[data-provider="sandbase"]');
                   const inp = document.getElementById('or-inline-search');
                   const tiles = card ? card.querySelectorAll('.quota-grid.cols-3 .codex-limit') : [];
                     return Boolean(
@@ -2169,8 +2169,8 @@ class TestUiSmoke(E2ETestCase):
 
             ds_chip = session.eval_app(
                 """(() => {
-                  const chip = document.querySelector('[data-provider="openrouter"] button.m-chip[data-model-id="deepseek-v4.1-flash"]');
-                  const teeChip = document.querySelector('[data-provider="openrouter"] button.m-chip[data-model-id="deepseek/deepseek-v4.1-flash:tee"]');
+                  const chip = document.querySelector('[data-provider="sandbase"] button.m-chip[data-model-id="deepseek-v4.1-flash"]');
+                  const teeChip = document.querySelector('[data-provider="sandbase"] button.m-chip[data-model-id="deepseek/deepseek-v4.1-flash:tee"]');
                   return {
                     chip: chip ? { checked: chip.getAttribute('aria-checked'), text: (chip.textContent || '').trim() } : null,
                     hasTeeChip: Boolean(teeChip),
@@ -2187,7 +2187,7 @@ class TestUiSmoke(E2ETestCase):
               const docEl = document.documentElement;
               const scroll = document.querySelector('.pane-scroll');
               const wrap = document.querySelector('.content-wrap');
-              const card = document.querySelector('[data-provider="openrouter"]');
+              const card = document.querySelector('[data-provider="sandbase"]');
               const grid = card ? card.querySelector('.quota-grid.cols-3') : null;
               const gridRect = grid ? grid.getBoundingClientRect() : null;
               const tiles = grid ? [...grid.querySelectorAll('.codex-limit')].map((t) => {{
@@ -2228,7 +2228,7 @@ class TestUiSmoke(E2ETestCase):
                     session.set_theme(theme)
                     session._flush_frames()
                     m = session.eval_app(measure_card_js)
-                    ctx = f"openrouter viewport={width}x{height} theme={theme}"
+                    ctx = f"sandbase viewport={width}x{height} theme={theme}"
                     self.assertLessEqual(m["docOverflow"], 1, f"docOverflow ({ctx})")
                     self.assertLessEqual(m["scrollOverflow"], 1, f"scrollOverflow ({ctx})")
                     self.assertLessEqual(m["wrapOverflow"], 1, f"wrapOverflow ({ctx})")
@@ -2269,7 +2269,7 @@ class TestUiSmoke(E2ETestCase):
             session.capture_screenshot()
             session.eval_app(
                 """(() => {
-                  const btn = document.querySelector('[data-provider="openrouter"] .or-info-btn');
+                  const btn = document.querySelector('[data-provider="sandbase"] .or-info-btn');
                   if (!btn) throw new Error('missing .or-info-btn');
                   btn.scrollIntoView({ block: 'center' });
                 })()"""
@@ -2277,7 +2277,7 @@ class TestUiSmoke(E2ETestCase):
             session.capture_screenshot()
             info_pt = session.eval_app(
                 """(() => {
-                  const btn = document.querySelector('[data-provider="openrouter"] .or-info-btn');
+                  const btn = document.querySelector('[data-provider="sandbase"] .or-info-btn');
                   const r = btn.getBoundingClientRect();
                   return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
                 })()"""
@@ -2314,7 +2314,7 @@ class TestUiSmoke(E2ETestCase):
             measure_tray_js = """(() => {
               const docEl = document.documentElement;
               const scroll = document.querySelector('.pane-scroll');
-              const tray = document.querySelector('[data-provider="openrouter"] .or-tray');
+              const tray = document.querySelector('[data-provider="sandbase"] .or-tray');
               const bar = tray ? tray.querySelector('.or-tray-bar') : null;
               const rows = tray ? [...tray.querySelectorAll('.or-results .or-row')] : [];
               const firstRow = rows[0] || null;
@@ -2374,7 +2374,7 @@ class TestUiSmoke(E2ETestCase):
                     })()"""
                 )
                 session.wait_for(
-                    "Boolean(document.querySelector('[data-provider=\"openrouter\"] .or-tray.is-below:not([hidden])'))",
+                    "Boolean(document.querySelector('[data-provider=\"sandbase\"] .or-tray.is-below:not([hidden])'))",
                     timeout=3.0,
                 )
                 below = session.eval_app(measure_tray_js)
@@ -2395,7 +2395,7 @@ class TestUiSmoke(E2ETestCase):
                 session.eval_app(
                     """(() => {
                       const scroll = document.querySelector('.pane-scroll');
-                      const box = document.querySelector('[data-provider="openrouter"] .or-search-box');
+                      const box = document.querySelector('[data-provider="sandbase"] .or-search-box');
                       const sRect = scroll.getBoundingClientRect();
                       const bRect = box.getBoundingClientRect();
                       scroll.scrollTop = Math.max(0, scroll.scrollTop + (bRect.bottom - (sRect.bottom - 60)));
@@ -2403,7 +2403,7 @@ class TestUiSmoke(E2ETestCase):
                     })()"""
                 )
                 session.wait_for(
-                    "Boolean(document.querySelector('[data-provider=\"openrouter\"] .or-tray.is-above:not([hidden])'))",
+                    "Boolean(document.querySelector('[data-provider=\"sandbase\"] .or-tray.is-above:not([hidden])'))",
                     timeout=3.0,
                 )
                 above = session.eval_app(measure_tray_js)
@@ -2426,22 +2426,22 @@ class TestUiSmoke(E2ETestCase):
             self.assertEqual(st_coding["allPressed"], "false")
             self.assertEqual(st_coding["rowCount"], 7)
             self.assertTrue(st_coding["hasHintBanner"])
-            self.assertNotIn("openrouter/auto", st_coding["rowIds"])
+            self.assertNotIn("sandbase/auto", st_coding["rowIds"])
             self.assertNotIn("black-forest-labs/flux-2-pro", st_coding["rowIds"])
             self.assertEqual(st_coding["activeIdx"], 0)
 
             # Switch to All scope -> exposes non-coding models with warning badges.
-            session.eval_app("document.querySelector('[data-provider=\"openrouter\"] button[data-scope=\"all\"]').click();")
+            session.eval_app("document.querySelector('[data-provider=\"sandbase\"] button[data-scope=\"all\"]').click();")
             session._flush_frames()
             st_all = session.eval_app(measure_tray_js)
             self.assertEqual(st_all["codingPressed"], "false")
             self.assertEqual(st_all["allPressed"], "true")
             self.assertEqual(st_all["rowCount"], 9)
-            self.assertIn("openrouter/auto", st_all["rowIds"])
+            self.assertIn("sandbase/auto", st_all["rowIds"])
             self.assertIn("black-forest-labs/flux-2-pro", st_all["rowIds"])
 
             # Switch back to Coding-ready.
-            session.eval_app("document.querySelector('[data-provider=\"openrouter\"] button[data-scope=\"coding\"]').click();")
+            session.eval_app("document.querySelector('[data-provider=\"sandbase\"] button[data-scope=\"coding\"]').click();")
             session._flush_frames()
 
             # Real CDP ArrowDown moves active row 0 -> 1; Escape closes tray while keeping focus on #or-inline-search.
@@ -2477,7 +2477,7 @@ class TestUiSmoke(E2ETestCase):
             # Enabled :free model stays pinned non-destructively with amber "⚠ No ZDR" badge.
             free_chip = session.eval_app(
                 """(() => {
-                  const chip = document.querySelector('[data-provider="openrouter"] button.m-chip[data-model-id="qwen/qwen4-coder:free"]');
+                  const chip = document.querySelector('[data-provider="sandbase"] button.m-chip[data-model-id="qwen/qwen4-coder:free"]');
                   return chip ? {
                     checked: chip.getAttribute('aria-checked'),
                     hasWarnClass: chip.classList.contains('is-zdr-warn'),
@@ -2493,7 +2493,7 @@ class TestUiSmoke(E2ETestCase):
             # Re-open search tray with ZDR ON -> [ZDR] locked, [:free] disabled, non-ZDR filtered out, non-overlap holds.
             session.eval_app("document.getElementById('or-inline-search').focus(); document.getElementById('or-inline-search').click();")
             session.wait_for(
-                "Boolean(document.querySelector('[data-provider=\"openrouter\"] .or-tray:not([hidden])'))",
+                "Boolean(document.querySelector('[data-provider=\"sandbase\"] .or-tray:not([hidden])'))",
                 timeout=3.0,
             )
             zdr_tray = session.eval_app(measure_tray_js)
@@ -2536,8 +2536,8 @@ class TestUiSmoke(E2ETestCase):
                 "short_label": "DeepSeek V4.1 Flash",
             }
         ]
-        snap["config"]["providers"]["openrouter"] = {
-            "base_url": "https://openrouter.ai/api/v1",
+        snap["config"]["providers"]["sandbase"] = {
+            "base_url": "https://api.sandbase.ai/v1",
             "enabled_models": [
                 "deepseek-v4.1-flash",
                 "deepseek/deepseek-v4.1-flash:tee",
@@ -2578,10 +2578,10 @@ class TestUiSmoke(E2ETestCase):
             },
             {
                 "timestamp_ms": 1_747_300_020_000,
-                "provider": "openrouter",
+                "provider": "sandbase",
                 "source": "proxy",
                 "model": "deepseek/deepseek-v4.1-flash-1214",
-                "model_display_name": "DeepSeek V4.1 Flash (OpenRouter)",
+                "model_display_name": "DeepSeek V4.1 Flash (SandBase)",
                 "input_tokens": 1_200,
                 "cached_tokens": 200,
                 "output_tokens": 250,
@@ -2592,10 +2592,10 @@ class TestUiSmoke(E2ETestCase):
             },
             {
                 "timestamp_ms": 1_747_300_030_000,
-                "provider": "openrouter",
+                "provider": "sandbase",
                 "source": "proxy",
                 "model": "deepseek/deepseek-v4.1-flash",
-                "model_display_name": "deepseek/deepseek-v4.1-flash (OpenRouter)",
+                "model_display_name": "deepseek/deepseek-v4.1-flash (SandBase)",
                 "input_tokens": 800,
                 "cached_tokens": 0,
                 "output_tokens": 120,
@@ -2645,10 +2645,10 @@ class TestUiSmoke(E2ETestCase):
                 "total_latency_ms": 280,
             },
             {
-                "provider": "openrouter",
+                "provider": "sandbase",
                 "source": "proxy",
                 "model": "deepseek/deepseek-v4.1-flash-1214",
-                "model_display_name": "DeepSeek V4.1 Flash (OpenRouter)",
+                "model_display_name": "DeepSeek V4.1 Flash (SandBase)",
                 "requests": 1,
                 "input_tokens": 1_200,
                 "cached_tokens": 200,
@@ -2657,10 +2657,10 @@ class TestUiSmoke(E2ETestCase):
                 "total_latency_ms": 340,
             },
             {
-                "provider": "openrouter",
+                "provider": "sandbase",
                 "source": "proxy",
                 "model": "deepseek/deepseek-v4.1-flash",
-                "model_display_name": "deepseek/deepseek-v4.1-flash (OpenRouter)",
+                "model_display_name": "deepseek/deepseek-v4.1-flash (SandBase)",
                 "requests": 1,
                 "input_tokens": 800,
                 "cached_tokens": 0,
@@ -2681,10 +2681,10 @@ class TestUiSmoke(E2ETestCase):
                 "total_latency_ms": 220,
             },
             {
-                "provider": "openrouter",
+                "provider": "sandbase",
                 "source": "proxy",
                 "model": "acme/fallback-or",
-                "model_display_name": "Acme Alpha (OpenRouter)",
+                "model_display_name": "Acme Alpha (SandBase)",
                 "requests": 1,
                 "input_tokens": 100,
                 "cached_tokens": 0,
@@ -2801,9 +2801,9 @@ class TestUiSmoke(E2ETestCase):
                 },
                 {
                     "key": "deepseek/deepseek-v4.1-flash-1214",
-                    "provider": "openrouter",
+                    "provider": "sandbase",
                     "source": "proxy",
-                    "model_display_name": "DeepSeek V4.1 Flash (OpenRouter)",
+                    "model_display_name": "DeepSeek V4.1 Flash (SandBase)",
                     "model_count": None,
                     "requests": 1,
                     "input_tokens": 1_200,
@@ -2814,9 +2814,9 @@ class TestUiSmoke(E2ETestCase):
                 },
                 {
                     "key": "deepseek/deepseek-v4.1-flash-1017",
-                    "provider": "openrouter",
+                    "provider": "sandbase",
                     "source": "proxy",
-                    "model_display_name": "deepseek/deepseek-v4.1-flash-1017 (OpenRouter)",
+                    "model_display_name": "deepseek/deepseek-v4.1-flash-1017 (SandBase)",
                     "model_count": None,
                     "requests": 1,
                     "input_tokens": 700,
@@ -2827,9 +2827,9 @@ class TestUiSmoke(E2ETestCase):
                 },
                 {
                     "key": "deepseek/deepseek-v4.1-flash",
-                    "provider": "openrouter",
+                    "provider": "sandbase",
                     "source": "proxy",
-                    "model_display_name": "deepseek/deepseek-v4.1-flash (OpenRouter)",
+                    "model_display_name": "deepseek/deepseek-v4.1-flash (SandBase)",
                     "model_count": None,
                     "requests": 1,
                     "input_tokens": 800,
@@ -2853,7 +2853,7 @@ class TestUiSmoke(E2ETestCase):
                 },
                 {
                     "key": "deepseek/deepseek-v4.1-flash:tee",
-                    "provider": "openrouter",
+                    "provider": "sandbase",
                     "source": "proxy",
                     "model_display_name": "DeepSeek: V4.1 Flash (TEE)",
                     "model_count": None,
@@ -2910,7 +2910,7 @@ class TestUiSmoke(E2ETestCase):
             ):
                 self.assertIn(expected, mon_text, f"Missing {expected!r} in Monitor: {mon_text}")
             for forbidden in (
-                "(OpenRouter)",
+                "(SandBase)",
                 "(Ollama)",
                 "(AI Studio)",
                 "(Codex)",
@@ -2975,7 +2975,7 @@ class TestUiSmoke(E2ETestCase):
             )
             for label in usage_names:
                 for forbidden in (
-                    "(OpenRouter)",
+                    "(SandBase)",
                     "(Ollama)",
                     "(AI Studio)",
                     "(Codex)",
@@ -2990,12 +2990,12 @@ class TestUiSmoke(E2ETestCase):
                 if not label.endswith("DeepSeek V4.1 Flash"):
                     self.assertTrue("tee" in label.lower(), f"Unexpected non-canonical label in Usage: {usage_names}")
 
-            # 3. Settings tab shows suffix-free 'DeepSeek V4.1 Flash' chips on both Ollama & OpenRouter, keeping :tee separate.
+            # 3. Settings tab shows suffix-free 'DeepSeek V4.1 Flash' chips on both Ollama & SandBase, keeping :tee separate.
             session.eval_app("document.getElementById('tab-settings').click();")
             session.wait_for(
                 """(() => {
                   const ol = document.querySelector('[data-provider="ollama"] button.m-chip[data-model-id="deepseek-v4.1-flash"]');
-                  const orChip = document.querySelector('[data-provider="openrouter"] button.m-chip[data-model-id="deepseek-v4.1-flash"]');
+                  const orChip = document.querySelector('[data-provider="sandbase"] button.m-chip[data-model-id="deepseek-v4.1-flash"]');
                   return Boolean(ol && orChip);
                 })()""",
                 timeout=5.0,
@@ -3003,8 +3003,8 @@ class TestUiSmoke(E2ETestCase):
             settings_chips = session.eval_app(
                 """(() => {
                   const ol = document.querySelector('[data-provider="ollama"] button.m-chip[data-model-id="deepseek-v4.1-flash"]');
-                  const orChip = document.querySelector('[data-provider="openrouter"] button.m-chip[data-model-id="deepseek-v4.1-flash"]');
-                  const orTee = document.querySelector('[data-provider="openrouter"] button.m-chip[data-model-id="deepseek/deepseek-v4.1-flash:tee"]');
+                  const orChip = document.querySelector('[data-provider="sandbase"] button.m-chip[data-model-id="deepseek-v4.1-flash"]');
+                  const orTee = document.querySelector('[data-provider="sandbase"] button.m-chip[data-model-id="deepseek/deepseek-v4.1-flash:tee"]');
                   const docEl = document.documentElement;
                   return {
                     olText: ol ? (ol.textContent || '').trim() : '',
@@ -3017,7 +3017,7 @@ class TestUiSmoke(E2ETestCase):
             self.assertLessEqual(settings_chips["overflow"], 1)
             self.assertEqual(settings_chips["olText"], "DeepSeek V4.1 Flash")
             self.assertEqual(settings_chips["orText"], "DeepSeek V4.1 Flash")
-            self.assertTrue(settings_chips["orTeeText"], "Expected separate :tee chip in OpenRouter settings")
+            self.assertTrue(settings_chips["orTeeText"], "Expected separate :tee chip in SandBase settings")
             self.assertIn("tee", settings_chips["orTeeText"].lower())
 
             session.assert_no_console_errors()

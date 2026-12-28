@@ -5,11 +5,11 @@ use std::time::Duration;
 use chrono::{SecondsFormat, Utc};
 use companion_core::fs_safe::{FileStamp, append_os_suffix, inspect_file_stamp};
 use companion_core::{
-    OPENROUTER_QUOTA_DB_FILENAME, OpenRouterCallCostRecord, OpenRouterModelPriceRecord,
-    OpenRouterQuotaStore, sanitize_model_id,
+    SANDBASE_QUOTA_DB_FILENAME, SandBaseCallCostRecord, SandBaseModelPriceRecord,
+    SandBaseQuotaStore, sanitize_model_id,
 };
-use companion_providers::{ObservedCallCost, OpenRouterCatalogPriceObserver, UsageCostObserver};
-use companion_proxy::{OpenRouterMetadataCache, OpenRouterMetadataLoader};
+use companion_providers::{ObservedCallCost, SandBaseCatalogPriceObserver, UsageCostObserver};
+use companion_proxy::{SandBaseMetadataCache, SandBaseMetadataLoader};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
@@ -17,43 +17,43 @@ pub(super) const QUEUE_CAPACITY: usize = 64;
 pub(super) const DRAIN_TIMEOUT: Duration = Duration::from_millis(250);
 
 #[derive(Debug)]
-pub(super) enum OpenRouterQuotaEvent {
-    CallCost(OpenRouterCallCostRecord),
-    CatalogPrices(Vec<OpenRouterModelPriceRecord>),
+pub(super) enum SandBaseQuotaEvent {
+    CallCost(SandBaseCallCostRecord),
+    CatalogPrices(Vec<SandBaseModelPriceRecord>),
 }
 
-/// Non-blocking observer bridging `companion-providers` OpenRouter call costs and catalog prices
+/// Non-blocking observer bridging `companion-providers` SandBase call costs and catalog prices
 /// onto a bounded `mpsc` queue drained by a lazy `spawn_blocking` SQLite writer, while updating
 /// the proxy's in-memory metadata cache synchronously before enqueueing disk writes.
 #[derive(Clone)]
-pub(super) struct OpenRouterQuotaPublisher {
-    tx: mpsc::Sender<OpenRouterQuotaEvent>,
-    metadata_cache: Option<OpenRouterMetadataCache>,
+pub(super) struct SandBaseQuotaPublisher {
+    tx: mpsc::Sender<SandBaseQuotaEvent>,
+    metadata_cache: Option<SandBaseMetadataCache>,
 }
 
-impl std::fmt::Debug for OpenRouterQuotaPublisher {
+impl std::fmt::Debug for SandBaseQuotaPublisher {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("OpenRouterQuotaPublisher")
+        f.debug_struct("SandBaseQuotaPublisher")
             .field("has_metadata_cache", &self.metadata_cache.is_some())
             .finish()
     }
 }
 
-impl OpenRouterQuotaPublisher {
-    pub(super) fn new(tx: mpsc::Sender<OpenRouterQuotaEvent>) -> Self {
+impl SandBaseQuotaPublisher {
+    pub(super) fn new(tx: mpsc::Sender<SandBaseQuotaEvent>) -> Self {
         Self {
             tx,
             metadata_cache: None,
         }
     }
 
-    pub(super) fn with_metadata_cache(mut self, cache: OpenRouterMetadataCache) -> Self {
+    pub(super) fn with_metadata_cache(mut self, cache: SandBaseMetadataCache) -> Self {
         self.metadata_cache = Some(cache);
         self
     }
 }
 
-impl UsageCostObserver for OpenRouterQuotaPublisher {
+impl UsageCostObserver for SandBaseQuotaPublisher {
     fn on_call_usage(&self, observed: ObservedCallCost) {
         let Some(response_id) = observed
             .response_id
@@ -61,7 +61,7 @@ impl UsageCostObserver for OpenRouterQuotaPublisher {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         else {
-            tracing::debug!("skipping OpenRouter call cost record without response_id");
+            tracing::debug!("skipping SandBase call cost record without response_id");
             return;
         };
 
@@ -70,7 +70,7 @@ impl UsageCostObserver for OpenRouterQuotaPublisher {
         } else {
             observed.upstream_model.as_str()
         };
-        let record = OpenRouterCallCostRecord {
+        let record = SandBaseCallCostRecord {
             response_id: response_id.to_string(),
             timestamp_utc: Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
             model: sanitize_model_id(raw_model),
@@ -84,14 +84,14 @@ impl UsageCostObserver for OpenRouterQuotaPublisher {
             is_byok: observed.is_byok,
         };
 
-        if let Err(err) = self.tx.try_send(OpenRouterQuotaEvent::CallCost(record)) {
-            tracing::debug!(error = %err, "OpenRouter call cost queue full or closed; dropping observation");
+        if let Err(err) = self.tx.try_send(SandBaseQuotaEvent::CallCost(record)) {
+            tracing::debug!(error = %err, "SandBase call cost queue full or closed; dropping observation");
         }
     }
 }
 
-impl OpenRouterCatalogPriceObserver for OpenRouterQuotaPublisher {
-    fn on_catalog_prices(&self, prices: Vec<OpenRouterModelPriceRecord>) {
+impl SandBaseCatalogPriceObserver for SandBaseQuotaPublisher {
+    fn on_catalog_prices(&self, prices: Vec<SandBaseModelPriceRecord>) {
         if prices.is_empty() {
             return;
         }
@@ -103,27 +103,27 @@ impl OpenRouterCatalogPriceObserver for OpenRouterQuotaPublisher {
         }
         if let Err(err) = self
             .tx
-            .try_send(OpenRouterQuotaEvent::CatalogPrices(prices))
+            .try_send(SandBaseQuotaEvent::CatalogPrices(prices))
         {
-            tracing::debug!(error = %err, "OpenRouter catalog price queue full or closed; dropping batch");
+            tracing::debug!(error = %err, "SandBase catalog price queue full or closed; dropping batch");
         }
     }
 }
 
-/// Seeds `cache` at proxy startup ONLY when `openrouter-quota.db` already exists on disk.
+/// Seeds `cache` at proxy startup ONLY when `sandbase-quota.db` already exists on disk.
 ///
 /// Strictly preserves the S6 dormant-DB invariant: never creates `usage_dir` or
-/// `openrouter-quota.db` when OpenRouter is unconfigured.
+/// `sandbase-quota.db` when SandBase is unconfigured.
 pub(super) async fn seed_metadata_cache_if_db_exists(
     usage_dir: PathBuf,
-    cache: OpenRouterMetadataCache,
+    cache: SandBaseMetadataCache,
 ) {
-    let db_path = usage_dir.join(OPENROUTER_QUOTA_DB_FILENAME);
+    let db_path = usage_dir.join(SANDBASE_QUOTA_DB_FILENAME);
     if !db_path.exists() {
         return;
     }
     let loaded = tokio::task::spawn_blocking(move || {
-        let store = OpenRouterQuotaStore::new(usage_dir)?;
+        let store = SandBaseQuotaStore::new(usage_dir)?;
         store.load_all_model_prices()
     })
     .await;
@@ -138,25 +138,25 @@ pub(super) async fn seed_metadata_cache_if_db_exists(
         Ok(Err(err)) => {
             tracing::debug!(
                 error = %err,
-                "failed to seed OpenRouter metadata cache from openrouter-quota.db; continuing"
+                "failed to seed SandBase metadata cache from sandbase-quota.db; continuing"
             );
         }
         Err(err) => {
             tracing::debug!(
                 error = %err,
-                "OpenRouter metadata cache startup seed task failed; continuing"
+                "SandBase metadata cache startup seed task failed; continuing"
             );
         }
     }
 }
 
-/// Builds an mtime-gated cross-process [`OpenRouterMetadataLoader`] backed by
-/// [`OpenRouterQuotaStore::load_all_model_prices`] (`open_ro_if_exists`).
+/// Builds an mtime-gated cross-process [`SandBaseMetadataLoader`] backed by
+/// [`SandBaseQuotaStore::load_all_model_prices`] (`open_ro_if_exists`).
 ///
 /// Used by `bootstrap` proxy daemons when a separate `--adopt-running` sidecar UI process
-/// refreshes `/api/v1/models` into `openrouter-quota.db`. Never creates `openrouter-quota.db`.
-pub(super) fn build_mtime_gated_metadata_loader(usage_dir: PathBuf) -> OpenRouterMetadataLoader {
-    let db_path = usage_dir.join(OPENROUTER_QUOTA_DB_FILENAME);
+/// refreshes `/api/v1/models` into `sandbase-quota.db`. Never creates `sandbase-quota.db`.
+pub(super) fn build_mtime_gated_metadata_loader(usage_dir: PathBuf) -> SandBaseMetadataLoader {
+    let db_path = usage_dir.join(SANDBASE_QUOTA_DB_FILENAME);
     let wal_path = append_os_suffix(&db_path, "-wal");
     let last_stamps: Arc<Mutex<Option<(FileStamp, FileStamp)>>> = Arc::new(Mutex::new(None));
 
@@ -173,7 +173,7 @@ pub(super) fn build_mtime_gated_metadata_loader(usage_dir: PathBuf) -> OpenRoute
                 return None;
             }
         }
-        match OpenRouterQuotaStore::new(&usage_dir).and_then(|store| store.load_all_model_prices())
+        match SandBaseQuotaStore::new(&usage_dir).and_then(|store| store.load_all_model_prices())
         {
             Ok(records) => {
                 let mut guard = last_stamps.lock().unwrap_or_else(|e| e.into_inner());
@@ -183,7 +183,7 @@ pub(super) fn build_mtime_gated_metadata_loader(usage_dir: PathBuf) -> OpenRoute
             Err(err) => {
                 tracing::debug!(
                     error = %err,
-                    "cross-process OpenRouter metadata reload failed; retaining existing cache"
+                    "cross-process SandBase metadata reload failed; retaining existing cache"
                 );
                 None
             }
@@ -191,23 +191,23 @@ pub(super) fn build_mtime_gated_metadata_loader(usage_dir: PathBuf) -> OpenRoute
     })
 }
 
-/// Spawns a lazy background writer for `openrouter-quota.db`.
+/// Spawns a lazy background writer for `sandbase-quota.db`.
 ///
-/// Crucially, this does NOT touch disk or create `openrouter-quota.db` on startup: if OpenRouter
+/// Crucially, this does NOT touch disk or create `sandbase-quota.db` on startup: if SandBase
 /// is unconfigured and zero events ever arrive, the task simply waits until the sender drops and
 /// exits cleanly without creating any database file.
 pub(super) fn start_writer(
     usage_dir: PathBuf,
-    mut events: mpsc::Receiver<OpenRouterQuotaEvent>,
+    mut events: mpsc::Receiver<SandBaseQuotaEvent>,
 ) -> JoinHandle<()> {
     tokio::spawn(async move {
-        let mut store: Option<OpenRouterQuotaStore> = None;
+        let mut store: Option<SandBaseQuotaStore> = None;
         while let Some(event) = events.recv().await {
             let active_store = match store.as_ref() {
                 Some(existing) => existing.clone(),
                 None => {
                     let dir = usage_dir.clone();
-                    match tokio::task::spawn_blocking(move || OpenRouterQuotaStore::new(dir)).await
+                    match tokio::task::spawn_blocking(move || SandBaseQuotaStore::new(dir)).await
                     {
                         Ok(Ok(opened)) => {
                             store = Some(opened.clone());
@@ -216,14 +216,14 @@ pub(super) fn start_writer(
                         Ok(Err(err)) => {
                             tracing::warn!(
                                 error = %err,
-                                "OpenRouter quota cache unavailable; continuing without it"
+                                "SandBase quota cache unavailable; continuing without it"
                             );
                             return;
                         }
                         Err(err) => {
                             tracing::warn!(
                                 error = %err,
-                                "OpenRouter quota cache initialization task failed"
+                                "SandBase quota cache initialization task failed"
                             );
                             return;
                         }
@@ -232,8 +232,8 @@ pub(super) fn start_writer(
             };
 
             let write_result = tokio::task::spawn_blocking(move || match event {
-                OpenRouterQuotaEvent::CallCost(record) => active_store.insert_call_cost(&record),
-                OpenRouterQuotaEvent::CatalogPrices(prices) => {
+                SandBaseQuotaEvent::CallCost(record) => active_store.insert_call_cost(&record),
+                SandBaseQuotaEvent::CatalogPrices(prices) => {
                     active_store.upsert_model_prices(&prices)
                 }
             })
@@ -242,10 +242,10 @@ pub(super) fn start_writer(
             match write_result {
                 Ok(Ok(())) => {}
                 Ok(Err(err)) => {
-                    tracing::debug!(error = %err, "OpenRouter quota event not cached");
+                    tracing::debug!(error = %err, "SandBase quota event not cached");
                 }
                 Err(err) => {
-                    tracing::warn!(error = %err, "OpenRouter quota writer task failed");
+                    tracing::warn!(error = %err, "SandBase quota writer task failed");
                     return;
                 }
             }
@@ -255,7 +255,7 @@ pub(super) fn start_writer(
 
 #[cfg(test)]
 mod tests {
-    use companion_core::OPENROUTER_QUOTA_DB_FILENAME;
+    use companion_core::SANDBASE_QUOTA_DB_FILENAME;
     use tempfile::TempDir;
 
     use super::*;
@@ -265,7 +265,7 @@ mod tests {
         let temp = TempDir::new().expect("tempdir");
         let usage_dir = temp.path().join("usage");
         let (tx, rx) = mpsc::channel(QUEUE_CAPACITY);
-        let publisher = OpenRouterQuotaPublisher::new(tx);
+        let publisher = SandBaseQuotaPublisher::new(tx);
         let writer = start_writer(usage_dir.clone(), rx);
 
         // Missing response_id is ignored and must not create the DB either.
@@ -288,8 +288,8 @@ mod tests {
         writer.await.expect("writer join");
 
         assert!(
-            !usage_dir.join(OPENROUTER_QUOTA_DB_FILENAME).exists(),
-            "openrouter-quota.db must stay dormant when no valid OpenRouter events arrive"
+            !usage_dir.join(SANDBASE_QUOTA_DB_FILENAME).exists(),
+            "sandbase-quota.db must stay dormant when no valid SandBase events arrive"
         );
     }
 
@@ -298,7 +298,7 @@ mod tests {
         let temp = TempDir::new().expect("tempdir");
         let usage_dir = temp.path().join("usage");
         let (tx, rx) = mpsc::channel(QUEUE_CAPACITY);
-        let publisher = OpenRouterQuotaPublisher::new(tx);
+        let publisher = SandBaseQuotaPublisher::new(tx);
         let writer = start_writer(usage_dir.clone(), rx);
 
         publisher.on_call_usage(ObservedCallCost {
@@ -327,7 +327,7 @@ mod tests {
             upstream_inference_cost_usd: Some(0.0025),
             is_byok: true,
         });
-        publisher.on_catalog_prices(vec![OpenRouterModelPriceRecord {
+        publisher.on_catalog_prices(vec![SandBaseModelPriceRecord {
             model_id: "anthropic/claude-sonnet-4.6".to_string(),
             display_name: "Claude Sonnet 4.6".to_string(),
             context_length: Some(200_000),
@@ -347,7 +347,7 @@ mod tests {
         drop(publisher);
         writer.await.expect("writer join");
 
-        let store = OpenRouterQuotaStore::new(usage_dir).expect("store");
+        let store = SandBaseQuotaStore::new(usage_dir).expect("store");
         let direct = store
             .load_call_cost_by_response_id("gen-or-direct-1")
             .expect("load direct")
@@ -385,7 +385,7 @@ mod tests {
         let usage_dir = temp.path().join("not-a-directory");
         std::fs::write(&usage_dir, "sentinel").expect("write sentinel");
         let (tx, rx) = mpsc::channel(1);
-        let publisher = OpenRouterQuotaPublisher::new(tx);
+        let publisher = SandBaseQuotaPublisher::new(tx);
         let writer = start_writer(usage_dir, rx);
 
         publisher.on_call_usage(ObservedCallCost {
@@ -414,10 +414,10 @@ mod tests {
         let (tx, rx) = mpsc::channel(1);
         // Drop receiver so try_send fails — in-memory cache must STILL be updated before send.
         drop(rx);
-        let cache: OpenRouterMetadataCache = Arc::new(RwLock::new(HashMap::new()));
-        let publisher = OpenRouterQuotaPublisher::new(tx).with_metadata_cache(Arc::clone(&cache));
+        let cache: SandBaseMetadataCache = Arc::new(RwLock::new(HashMap::new()));
+        let publisher = SandBaseQuotaPublisher::new(tx).with_metadata_cache(Arc::clone(&cache));
 
-        publisher.on_catalog_prices(vec![OpenRouterModelPriceRecord {
+        publisher.on_catalog_prices(vec![SandBaseModelPriceRecord {
             model_id: "x-ai/grok-4-vision".to_string(),
             display_name: "Grok 4 Vision".to_string(),
             context_length: Some(262_144),
@@ -450,7 +450,7 @@ mod tests {
 
         let temp = TempDir::new().expect("tempdir");
         let usage_dir = temp.path().join("usage");
-        let cache: OpenRouterMetadataCache = Arc::new(RwLock::new(HashMap::new()));
+        let cache: SandBaseMetadataCache = Arc::new(RwLock::new(HashMap::new()));
         let loader = build_mtime_gated_metadata_loader(usage_dir.clone());
 
         // 1. Dormant when DB absent: neither seed nor loader creates usage_dir or DB.
@@ -459,12 +459,12 @@ mod tests {
         assert!(loader().is_none());
         assert!(
             !usage_dir.exists(),
-            "startup seed and cross-process loader must never create usage_dir or openrouter-quota.db"
+            "startup seed and cross-process loader must never create usage_dir or sandbase-quota.db"
         );
 
-        // 2. Write a record via OpenRouterQuotaStore (simulating separate --adopt-running UI process).
-        let store = OpenRouterQuotaStore::new(&usage_dir).expect("store");
-        let rec1 = OpenRouterModelPriceRecord {
+        // 2. Write a record via SandBaseQuotaStore (simulating separate --adopt-running UI process).
+        let store = SandBaseQuotaStore::new(&usage_dir).expect("store");
+        let rec1 = SandBaseModelPriceRecord {
             model_id: "meta-llama/llama-4-vision".to_string(),
             display_name: "Llama 4 Vision".to_string(),
             context_length: Some(131_072),
@@ -501,7 +501,7 @@ mod tests {
         );
 
         // 3. Subsequent write updates WAL/DB -> loader detects stamp change and reloads.
-        let rec2 = OpenRouterModelPriceRecord {
+        let rec2 = SandBaseModelPriceRecord {
             model_id: "xiaomi/mimo-v2.6-pro".to_string(),
             display_name: "MiMo V2.6 Pro".to_string(),
             context_length: Some(262_144),

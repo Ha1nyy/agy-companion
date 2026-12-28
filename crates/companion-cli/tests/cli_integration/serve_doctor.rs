@@ -1177,22 +1177,22 @@ fn models_json_appends_ollama_models_only_when_auth_ollama_exists() {
 
 #[test]
 fn models_json_emits_canonical_or_and_ocgo_routing_slugs_with_bare_labels() {
-    use companion_core::{OpenCodeGoCredentials, OpenRouterCredentials, SecretString};
+    use companion_core::{OpenCodeGoCredentials, SandBaseCredentials, SecretString};
 
     let temp = TempDir::new().expect("tempdir");
     let cfg_path = temp.path().join("config.json");
     let mut cfg = Config::default();
-    cfg.providers.openrouter.enabled_models = vec!["anthropic/claude-sonnet-5.5".to_string()];
+    cfg.providers.sandbase.enabled_models = vec!["anthropic/claude-sonnet-5.5".to_string()];
     cfg.providers.opencode_go.enabled_models =
         vec!["deepseek-v4.1-flash".to_string(), "qwen4-max".to_string()];
     cfg.save_secure(&cfg_path).expect("save_secure");
 
     let store = FileAuthStore::for_config_path(&cfg_path).expect("auth store");
     store
-        .save_openrouter(&OpenRouterCredentials::new(SecretString::new(
+        .save_sandbase(&SandBaseCredentials::new(SecretString::new(
             "sk-or-v1-cli-models-secret",
         )))
-        .expect("save openrouter auth");
+        .expect("save sandbase auth");
     store
         .save_opencode_go(&OpenCodeGoCredentials::parse("sk-ocgo-cli-models-secret").unwrap())
         .expect("save opencode_go auth");
@@ -1234,7 +1234,7 @@ fn models_json_emits_canonical_or_and_ocgo_routing_slugs_with_bare_labels() {
         "Antigravity Companion (gemini-4-hydrogen)",
     )));
     assert!(pairs.contains(&(
-        "gemini-api://http://127.0.0.1:5252/models/or--anthropic~sclaude-sonnet-5.5",
+        "gemini-api://http://127.0.0.1:5252/models/sb--anthropic~sclaude-sonnet-5.5",
         "Antigravity Companion (anthropic/claude-sonnet-5.5)",
     )));
     assert!(pairs.contains(&(

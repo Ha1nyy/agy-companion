@@ -1,12 +1,12 @@
 // Inline model-family SVG icons encoded as self-contained `data:image/svg+xml;utf8,...` URIs.
 // Vector paths originate from `@lobehub/icons-static-svg` (MIT: Gemini, OpenAI, DeepSeek, Gemma,
-// Z.ai, Hunyuan, Kimi, MiniMax, Mistral, Meta, Qwen, Nvidia, Ollama, Claude, OpenRouter,
+// Z.ai, Hunyuan, Kimi, MiniMax, Mistral, Meta, Qwen, Nvidia, Ollama, Claude, SandBase,
 // OpenCode, xAI/Grok, StepFun, LongCat, Reflection) and Simple Icons (CC0-1.0: Xiaomi). Brand marks
 // and names remain trademarks of their respective owners.
 
 use std::sync::OnceLock;
 
-use companion_core::openrouter_family_hint;
+use companion_core::sandbase_family_hint;
 use serde_json::{Value, json};
 use url::Url;
 
@@ -35,7 +35,7 @@ pub(crate) enum ModelIconFamily {
     Nvidia,
     Ollama,
     Claude,
-    OpenRouter,
+    SandBase,
     OpenCode,
     Xai,
     StepFun,
@@ -60,7 +60,7 @@ impl ModelIconFamily {
         Self::Nvidia,
         Self::Ollama,
         Self::Claude,
-        Self::OpenRouter,
+        Self::SandBase,
         Self::OpenCode,
         Self::Xai,
         Self::StepFun,
@@ -85,7 +85,7 @@ impl ModelIconFamily {
             Self::Nvidia => 12,
             Self::Ollama => 13,
             Self::Claude => 14,
-            Self::OpenRouter => 15,
+            Self::SandBase => 15,
             Self::OpenCode => 16,
             Self::Xai => 17,
             Self::StepFun => 18,
@@ -103,7 +103,7 @@ pub(crate) const fn dual_theme_inks(
         | ModelIconFamily::Zai
         | ModelIconFamily::Kimi
         | ModelIconFamily::Ollama
-        | ModelIconFamily::OpenRouter
+        | ModelIconFamily::SandBase
         | ModelIconFamily::OpenCode
         | ModelIconFamily::Xai
         | ModelIconFamily::LongCat => Some(("#18181B", "#F4F4F5")),
@@ -170,7 +170,7 @@ const fn family_svg_template(family: ModelIconFamily) -> &'static str {
         ModelIconFamily::Claude => {
             "<svg height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z' fill='#D97757'/></svg>"
         }
-        ModelIconFamily::OpenRouter => {
+        ModelIconFamily::SandBase => {
             "<svg fill='__INK__' height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M16.8 2.5L23 6.1l-6.2 3.6V7.3h-2.1c-1.8 0-3.1.9-4.1 2.6l-.8 1.4c1 .4 1.9 1.1 2.5 2.1l.4.7c.7 1.2 1.6 1.8 2.8 1.8h1.3v-2.4l6.2 3.6-6.2 3.6v-2.4h-1.3c-2.2 0-3.8-1-5-3l-.7-1.2c-.8-1.3-1.7-1.9-3-1.9H1v-2.4h5.8c1.3 0 2.2-.6 3-1.9l.7-1.2c1.2-2 2.8-3 5-3h1.3V2.5z'/></svg>"
         }
         ModelIconFamily::OpenCode => {
@@ -468,9 +468,9 @@ pub(crate) fn opencode_go_icon_family_with_lookup(
     }
 }
 
-/// Maps a canonical OpenRouter model ID (`<provider>/<model>`) to its [`ModelIconFamily`].
-pub(crate) fn openrouter_icon_family(canonical_id: &str) -> ModelIconFamily {
-    match openrouter_family_hint(canonical_id) {
+/// Maps a canonical SandBase model ID (`<provider>/<model>`) to its [`ModelIconFamily`].
+pub(crate) fn sandbase_icon_family(canonical_id: &str) -> ModelIconFamily {
+    match sandbase_family_hint(canonical_id) {
         "claude" => ModelIconFamily::Claude,
         "openai" => ModelIconFamily::OpenAi,
         "gemini" => ModelIconFamily::Gemini,
@@ -489,7 +489,7 @@ pub(crate) fn openrouter_icon_family(canonical_id: &str) -> ModelIconFamily {
         "stepfun" => ModelIconFamily::StepFun,
         "reflection" => ModelIconFamily::Reflection,
         "longcat" => ModelIconFamily::LongCat,
-        _ => ModelIconFamily::OpenRouter,
+        _ => ModelIconFamily::SandBase,
     }
 }
 

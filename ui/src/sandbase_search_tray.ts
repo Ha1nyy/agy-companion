@@ -1,4 +1,4 @@
-import { DEFAULT_ENABLED_OPENROUTER_MODELS } from "./catalogs.ts";
+import { DEFAULT_ENABLED_SANDBASE_MODELS } from "./catalogs.ts";
 import {
   attachFloatingPopoverEvents,
   hideQuotaPopover,
@@ -7,37 +7,37 @@ import {
 import { el, svgEl } from "./dom.ts";
 import {
   buildPopoverNodes,
-  filterOpenRouterCatalog,
+  filterSandBaseCatalog,
   findCatalogModel,
   formatCtx,
   formatModelPriceSummary,
-  formatOpenRouterCodingReason,
+  formatSandBaseCodingReason,
   getZdrStarPopoverLines,
   hasCacheReadDiscount,
   hasColonModifier,
-  isFreeOpenRouterModel,
-  isValidOpenRouterSlug,
-  toOpenRouterConfigModelId,
-  type OpenRouterCatalogScopeUi,
-} from "./openrouter_catalog.ts";
-import type { OpenRouterModelInfo } from "./types.ts";
+  isFreeSandBaseModel,
+  isValidSandBaseSlug,
+  toSandBaseConfigModelId,
+  type SandBaseCatalogScopeUi,
+} from "./sandbase_catalog.ts";
+import type { SandBaseModelInfo } from "./types.ts";
 
 const MAX_TRAY_RESULTS = 40;
 
-export interface OpenRouterSearchTrayDeps {
+export interface SandBaseSearchTrayDeps {
   scrollRoot: HTMLElement;
   onToggleModel: (modelId: string) => void;
   onEnableZdr: () => void;
   onRefreshCatalog: () => void;
 }
 
-export interface OpenRouterSearchTrayUpdateInput {
+export interface SandBaseSearchTrayUpdateInput {
   canCall: boolean;
   writeBusy: boolean;
   zdrOnly: boolean;
   zdrFetched: boolean;
   zdrError: string | null;
-  catalog: ReadonlyArray<OpenRouterModelInfo> | null;
+  catalog: ReadonlyArray<SandBaseModelInfo> | null;
   catalogLoading: boolean;
   catalogError: string | null;
   totalCount: number;
@@ -47,9 +47,9 @@ export interface OpenRouterSearchTrayUpdateInput {
   catalogSig: string;
 }
 
-export interface OpenRouterSearchTrayController {
+export interface SandBaseSearchTrayController {
   root: HTMLElement;
-  update: (input: OpenRouterSearchTrayUpdateInput) => void;
+  update: (input: SandBaseSearchTrayUpdateInput) => void;
   close: () => void;
   isOpen: () => boolean;
   resetFreeFilter: () => void;
@@ -65,9 +65,9 @@ function createSearchSvg(): SVGElement {
   return s;
 }
 
-export function createOpenRouterSearchTray(
-  deps: OpenRouterSearchTrayDeps,
-): OpenRouterSearchTrayController {
+export function createSandBaseSearchTray(
+  deps: SandBaseSearchTrayDeps,
+): SandBaseSearchTrayController {
   const searchWrap = el("div", "or-search-wrap");
   const searchBox = el("div", "or-search-box");
   const searchIc = el("span", "or-search-ic");
@@ -79,7 +79,7 @@ export function createOpenRouterSearchTray(
   searchInp.autocomplete = "off";
   searchInp.spellcheck = false;
   searchInp.setAttribute("role", "combobox");
-  searchInp.setAttribute("aria-label", "Search OpenRouter models");
+  searchInp.setAttribute("aria-label", "Search SandBase models");
   searchInp.setAttribute("aria-autocomplete", "list");
   searchInp.setAttribute("aria-controls", "or-search-listbox");
   searchInp.setAttribute("aria-expanded", "false");
@@ -101,19 +101,19 @@ export function createOpenRouterSearchTray(
   let currentZdrFetched = false;
   let currentCanCall = false;
   let currentWriteBusy = false;
-  let currentCatalog: ReadonlyArray<OpenRouterModelInfo> | null = null;
+  let currentCatalog: ReadonlyArray<SandBaseModelInfo> | null = null;
   let currentCatalogLoading = false;
   let currentCatalogError: string | null = null;
   let currentZdrError: string | null = null;
   let currentTotalCount = 0;
   let currentCodingReadyCount = 0;
   let currentCatalogSig = "";
-  let currentEnabledIds: ReadonlySet<string> = new Set(DEFAULT_ENABLED_OPENROUTER_MODELS);
-  let currentEnabledList: ReadonlyArray<string> = DEFAULT_ENABLED_OPENROUTER_MODELS;
+  let currentEnabledIds: ReadonlySet<string> = new Set(DEFAULT_ENABLED_SANDBASE_MODELS);
+  let currentEnabledList: ReadonlyArray<string> = DEFAULT_ENABLED_SANDBASE_MODELS;
 
   let prevZdrOnly = false;
   let prevZdrFetched = false;
-  let scope: OpenRouterCatalogScopeUi = "coding";
+  let scope: SandBaseCatalogScopeUi = "coding";
   let query = "";
   let visionOnly = false;
   let zdrFilter = false;
@@ -121,7 +121,7 @@ export function createOpenRouterSearchTray(
   let trayOpen = false;
   let lastTrayAbove = false;
   let activeIdx = 0;
-  let currentSlice: OpenRouterModelInfo[] = [];
+  let currentSlice: SandBaseModelInfo[] = [];
   let lastTraySig = "";
 
   const hasActiveLocalFilters = (): boolean =>
@@ -148,8 +148,8 @@ export function createOpenRouterSearchTray(
     } else {
       searchInp.placeholder =
         totalCount > 0
-          ? `Search all ${totalCount} OpenRouter models or paste org/model\u2026`
-          : "Search OpenRouter models or paste org/model\u2026";
+          ? `Search all ${totalCount} SandBase models or paste org/model\u2026`
+          : "Search SandBase models or paste org/model\u2026";
     }
   };
 
@@ -222,10 +222,10 @@ export function createOpenRouterSearchTray(
   };
 
   const buildResultRow = (
-    m: OpenRouterModelInfo,
+    m: SandBaseModelInfo,
     isActive: boolean,
   ): HTMLElement => {
-    const canonicalId = toOpenRouterConfigModelId(m.id);
+    const canonicalId = toSandBaseConfigModelId(m.id);
     const enabled = currentEnabledIds.has(canonicalId);
     const row = el("div", isActive ? "or-row is-active" : "or-row");
     row.setAttribute("role", "option");
@@ -269,7 +269,7 @@ export function createOpenRouterSearchTray(
     );
 
     const badges = el("span", "or-row-badges");
-    if (isFreeOpenRouterModel(m)) {
+    if (isFreeSandBaseModel(m)) {
       badges.append(el("span", "or-mini-badge is-free", "Free"));
     }
     if (currentZdrFetched) {
@@ -302,7 +302,7 @@ export function createOpenRouterSearchTray(
     if (!m.coding_ready) {
       for (const reason of m.coding_filter_reasons) {
         badges.append(
-          el("span", "or-mini-badge is-warn", `\u26a0 ${formatOpenRouterCodingReason(reason)}`),
+          el("span", "or-mini-badge is-warn", `\u26a0 ${formatSandBaseCodingReason(reason)}`),
         );
       }
     }
@@ -333,18 +333,18 @@ export function createOpenRouterSearchTray(
     effectiveFree: boolean,
   ): HTMLElement | null => {
     const trimmed = rawQuery.trim();
-    if (!isValidOpenRouterSlug(trimmed)) return null;
+    if (!isValidSandBaseSlug(trimmed)) return null;
 
     const known = findCatalogModel(currentCatalog, trimmed);
     const displayId = known ? known.id : trimmed;
-    const canonicalId = toOpenRouterConfigModelId(displayId);
+    const canonicalId = toSandBaseConfigModelId(displayId);
     const enabled = currentEnabledIds.has(canonicalId);
 
     if (known) {
       const hiddenByCoding = scope === "coding" && !known.coding_ready;
       const hiddenByZdr = effectiveZdr && currentZdrFetched && !known.zdr_supported;
       const hiddenByVision = visionOnly && !known.supports_vision;
-      const hiddenByFree = effectiveFree && !isFreeOpenRouterModel(known);
+      const hiddenByFree = effectiveFree && !isFreeSandBaseModel(known);
       if (!hiddenByCoding && !hiddenByZdr && !hiddenByVision && !hiddenByFree) {
         return null;
       }
@@ -371,7 +371,7 @@ export function createOpenRouterSearchTray(
       );
 
       const badges = el("span", "or-row-badges");
-      if (isFreeOpenRouterModel(known)) {
+      if (isFreeSandBaseModel(known)) {
         badges.append(el("span", "or-mini-badge is-free", "Free"));
       }
       if (currentZdrFetched) {
@@ -384,7 +384,7 @@ export function createOpenRouterSearchTray(
       if (!known.coding_ready) {
         for (const r of known.coding_filter_reasons) {
           badges.append(
-            el("span", "or-mini-badge is-warn", `\u26a0 ${formatOpenRouterCodingReason(r)}`),
+            el("span", "or-mini-badge is-warn", `\u26a0 ${formatSandBaseCodingReason(r)}`),
           );
         }
       }
@@ -446,7 +446,7 @@ export function createOpenRouterSearchTray(
       meta.append(el("span", null, "Custom model ID \u00b7 not in cached catalog"));
     }
 
-    if (canonicalId.toLowerCase().startsWith("openrouter/")) {
+    if (canonicalId.toLowerCase().startsWith("sandbase/")) {
       badges.append(el("span", "or-mini-badge is-warn", "\u26a0 Meta-router"));
     }
     if (hasColonModifier(canonicalId, "online")) {
@@ -656,7 +656,7 @@ export function createOpenRouterSearchTray(
     if (currentCatalog === null) {
       currentSlice = [];
       if (currentCatalogLoading) {
-        list.append(el("div", "or-empty-msg", "Loading OpenRouter catalog\u2026"));
+        list.append(el("div", "or-empty-msg", "Loading SandBase catalog\u2026"));
       } else if (currentCatalogError) {
         const errMsg = el("div", "or-empty-msg", currentCatalogError);
         list.append(errMsg);
@@ -666,7 +666,7 @@ export function createOpenRouterSearchTray(
       const fallbackRow = buildCustomSlugFallbackRow(query, effectiveZdr, effectiveFree);
       if (fallbackRow) list.append(fallbackRow);
     } else {
-      const filtered = filterOpenRouterCatalog(currentCatalog, query, scope, {
+      const filtered = filterSandBaseCatalog(currentCatalog, query, scope, {
         vision: visionOnly,
         zdr: effectiveZdr,
         free: effectiveFree,
@@ -807,10 +807,10 @@ export function createOpenRouterSearchTray(
       }
       if (!currentCanCall || currentWriteBusy) return;
       if (currentSlice[activeIdx]) {
-        deps.onToggleModel(toOpenRouterConfigModelId(currentSlice[activeIdx].id));
-      } else if (isValidOpenRouterSlug(query)) {
+        deps.onToggleModel(toSandBaseConfigModelId(currentSlice[activeIdx].id));
+      } else if (isValidSandBaseSlug(query)) {
         const known = findCatalogModel(currentCatalog, query);
-        deps.onToggleModel(toOpenRouterConfigModelId(known ? known.id : query.trim()));
+        deps.onToggleModel(toSandBaseConfigModelId(known ? known.id : query.trim()));
       }
     } else if (event.key === "Escape") {
       if (trayOpen) {
@@ -861,7 +861,7 @@ export function createOpenRouterSearchTray(
     window.addEventListener("resize", onWindowResize);
   }
 
-  const update = (input: OpenRouterSearchTrayUpdateInput): void => {
+  const update = (input: SandBaseSearchTrayUpdateInput): void => {
     if ((input.zdrOnly && !prevZdrOnly) || (input.zdrOnly && input.zdrFetched && !prevZdrFetched)) {
       freeOnly = false;
     }

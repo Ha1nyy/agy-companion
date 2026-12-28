@@ -3,9 +3,9 @@ use std::path::PathBuf;
 
 use companion_core::{
     AuthStore, CURATED_GEMINI_MODELS, CanonicalModelRef, FileAuthStore, ProviderId,
-    encode_routing_slug, normalize_ollama_config_model_id, normalize_openrouter_config_model_id,
+    encode_routing_slug, normalize_ollama_config_model_id, normalize_sandbase_config_model_id,
     validate_ollama_local_model_id, validate_opencode_go_model,
-    validate_openrouter_config_model_id,
+    validate_sandbase_config_model_id,
 };
 use serde::{Deserialize, Serialize};
 
@@ -74,7 +74,7 @@ pub fn build_custom_models_config_with_all_providers(
     default_model: &str,
     ollama_enabled_models: &[String],
     ollama_default_model: &str,
-    openrouter_enabled_models: &[String],
+    sandbase_enabled_models: &[String],
     opencode_go_enabled_models: &[String],
 ) -> Result<ModelsConfigSnippet, CliError> {
     build_custom_models_config_with_all_providers_and_local(
@@ -83,7 +83,7 @@ pub fn build_custom_models_config_with_all_providers(
         ollama_enabled_models,
         ollama_default_model,
         &[],
-        openrouter_enabled_models,
+        sandbase_enabled_models,
         opencode_go_enabled_models,
     )
 }
@@ -94,7 +94,7 @@ pub fn build_custom_models_config_with_all_providers_and_local(
     ollama_enabled_models: &[String],
     ollama_default_model: &str,
     ollama_local_enabled_models: &[String],
-    openrouter_enabled_models: &[String],
+    sandbase_enabled_models: &[String],
     opencode_go_enabled_models: &[String],
 ) -> Result<ModelsConfigSnippet, CliError> {
     if port == 0 {
@@ -106,7 +106,7 @@ pub fn build_custom_models_config_with_all_providers_and_local(
             + 1
             + ollama_enabled_models.len()
             + ollama_local_enabled_models.len()
-            + openrouter_enabled_models.len()
+            + sandbase_enabled_models.len()
             + opencode_go_enabled_models.len(),
     );
     let trimmed_default = default_model.trim();
@@ -145,10 +145,10 @@ pub fn build_custom_models_config_with_all_providers_and_local(
         }
     }
 
-    for model in openrouter_enabled_models {
-        let norm = normalize_openrouter_config_model_id(model);
-        if !norm.is_empty() && validate_openrouter_config_model_id(norm.as_ref()).is_ok() {
-            push_unique_model(&mut ordered_models, ProviderId::OpenRouter, norm.as_ref());
+    for model in sandbase_enabled_models {
+        let norm = normalize_sandbase_config_model_id(model);
+        if !norm.is_empty() && validate_sandbase_config_model_id(norm.as_ref()).is_ok() {
+            push_unique_model(&mut ordered_models, ProviderId::SandBase, norm.as_ref());
         }
     }
 
@@ -226,9 +226,9 @@ pub fn run_models(
     } else {
         &[]
     };
-    let openrouter_authenticated = auth_store.load_openrouter()?.is_some();
-    let openrouter_enabled: &[String] = if openrouter_authenticated {
-        &config.providers.openrouter.enabled_models
+    let sandbase_authenticated = auth_store.load_sandbase()?.is_some();
+    let sandbase_enabled: &[String] = if sandbase_authenticated {
+        &config.providers.sandbase.enabled_models
     } else {
         &[]
     };
@@ -243,7 +243,7 @@ pub fn run_models(
         ollama_enabled,
         &config.providers.ollama.default_model,
         ollama_local_enabled,
-        openrouter_enabled,
+        sandbase_enabled,
         opencode_go_enabled,
     )?;
     let formatted = format_models_output(&snippet, port, json_only)?;
@@ -406,7 +406,7 @@ mod tests {
     }
 
     #[test]
-    fn models_appends_authenticated_openrouter_slugs_and_omits_when_paused() {
+    fn models_appends_authenticated_sandbase_slugs_and_omits_when_paused() {
         let snippet = build_custom_models_config_with_all_providers(
             4141,
             "gemini-helium",
@@ -419,12 +419,12 @@ mod tests {
             ],
             &[],
         )
-        .expect("build openrouter custom models");
+        .expect("build sandbase custom models");
         let entries = &snippet.custom_models_config.custom_models;
         assert_eq!(entries.len(), 8);
         assert_eq!(
             entries[6].model_name,
-            "gemini-api://http://127.0.0.1:4141/models/or--anthropic~sclaude-sonnet-4.6"
+            "gemini-api://http://127.0.0.1:4141/models/sb--anthropic~sclaude-sonnet-4.6"
         );
         assert_eq!(
             entries[6].label,
@@ -432,7 +432,7 @@ mod tests {
         );
         assert_eq!(
             entries[7].model_name,
-            "gemini-api://http://127.0.0.1:4141/models/or--meta-llama~sllama-4-maverick~cfree"
+            "gemini-api://http://127.0.0.1:4141/models/sb--meta-llama~sllama-4-maverick~cfree"
         );
         assert_eq!(
             entries[7].label,
@@ -441,7 +441,7 @@ mod tests {
 
         let unconfigured =
             build_custom_models_config_with_all_providers(4141, "gemini-helium", &[], "", &[], &[])
-                .expect("unconfigured openrouter omits openrouter entries");
+                .expect("unconfigured sandbase omits sandbase entries");
         assert_eq!(unconfigured.custom_models_config.custom_models.len(), 6);
     }
 
@@ -490,7 +490,7 @@ mod tests {
     }
 
     #[test]
-    fn models_emits_canonical_deepseek_v4_1_flash_for_ollama_and_openrouter_and_dedups_legacy() {
+    fn models_emits_canonical_deepseek_v4_1_flash_for_ollama_and_sandbase_and_dedups_legacy() {
         let snippet = build_custom_models_config_with_all_providers(
             4141,
             "gemini-helium",
@@ -520,7 +520,7 @@ mod tests {
         );
         assert_eq!(
             entries[7].model_name,
-            "gemini-api://http://127.0.0.1:4141/models/or--deepseek-v4.1-flash"
+            "gemini-api://http://127.0.0.1:4141/models/sb--deepseek-v4.1-flash"
         );
         assert_eq!(
             entries[7].label,
@@ -528,7 +528,7 @@ mod tests {
         );
         assert_eq!(
             entries[8].model_name,
-            "gemini-api://http://127.0.0.1:4141/models/or--deepseek~sdeepseek-v4.1-flash~ctee"
+            "gemini-api://http://127.0.0.1:4141/models/sb--deepseek~sdeepseek-v4.1-flash~ctee"
         );
     }
 

@@ -27,7 +27,7 @@ EXPECTED_SITE_HTML_FILES = (
     "guides/chatgpt-codex.html",
     "guides/ollama-cloud.html",
     "guides/opencode-go.html",
-    "guides/openrouter-zdr.html",
+    "guides/sandbase-zdr.html",
     "guides/usage-and-cost-tracking.html",
 )
 VALID_TOKEN = "0123456789abcdef0123456789abcdef"

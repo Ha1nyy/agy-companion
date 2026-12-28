@@ -5,11 +5,11 @@ use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use companion_core::{
     CanonicalModelRef, FALLBACK_OLLAMA_CONTEXT_WINDOW, FALLBACK_OLLAMA_MAX_OUTPUT_TOKENS,
-    FALLBACK_OPENROUTER_CONTEXT_WINDOW, FALLBACK_OPENROUTER_MAX_OUTPUT_TOKENS, HealthResponse,
+    FALLBACK_SANDBASE_CONTEXT_WINDOW, FALLBACK_SANDBASE_MAX_OUTPUT_TOKENS, HealthResponse,
     OllamaThinkingSupport, ProviderId, encode_routing_slug, find_curated_ollama_model,
-    find_curated_openrouter_model, is_ollama_model, normalize_ollama_config_model_id,
-    normalize_openrouter_config_model_id, ollama_local_display_name, openrouter_display_name,
-    openrouter_to_proxy_slug, validate_ollama_local_model_id, validate_openrouter_config_model_id,
+    find_curated_sandbase_model, is_ollama_model, normalize_ollama_config_model_id,
+    normalize_sandbase_config_model_id, ollama_local_display_name, sandbase_display_name,
+    sandbase_to_proxy_slug, validate_ollama_local_model_id, validate_sandbase_config_model_id,
 };
 use companion_providers::{GeminiModelInfo, curated_gemini_models, filter_and_order_models};
 use http::{HeaderMap, StatusCode};
@@ -167,19 +167,19 @@ pub(super) async fn list_models_handler(
         }
     }
 
-    if active.openrouter_authenticated && !active.openrouter_enabled_models.is_empty() {
+    if active.sandbase_authenticated && !active.sandbase_enabled_models.is_empty() {
         let mut seen: HashSet<String> = catalog.models.iter().map(|m| m.name.clone()).collect();
-        for raw_id in &active.openrouter_enabled_models {
-            let norm = normalize_openrouter_config_model_id(raw_id);
-            if validate_openrouter_config_model_id(&norm).is_err() {
+        for raw_id in &active.sandbase_enabled_models {
+            let norm = normalize_sandbase_config_model_id(raw_id);
+            if validate_sandbase_config_model_id(&norm).is_err() {
                 continue;
             }
-            let slug = openrouter_to_proxy_slug(&norm, None);
+            let slug = sandbase_to_proxy_slug(&norm, None);
             let name = format!("models/{slug}");
             if !seen.insert(name.clone()) {
                 continue;
             }
-            let info = if let Some(curated) = find_curated_openrouter_model(&norm) {
+            let info = if let Some(curated) = find_curated_sandbase_model(&norm) {
                 GeminiModelInfo {
                     name,
                     display_name: Some(curated.display_name.to_string()),
@@ -192,10 +192,10 @@ pub(super) async fn list_models_handler(
             } else {
                 GeminiModelInfo {
                     name,
-                    display_name: Some(openrouter_display_name(&norm)),
+                    display_name: Some(sandbase_display_name(&norm)),
                     description: None,
-                    input_token_limit: Some(FALLBACK_OPENROUTER_CONTEXT_WINDOW),
-                    output_token_limit: Some(FALLBACK_OPENROUTER_MAX_OUTPUT_TOKENS),
+                    input_token_limit: Some(FALLBACK_SANDBASE_CONTEXT_WINDOW),
+                    output_token_limit: Some(FALLBACK_SANDBASE_MAX_OUTPUT_TOKENS),
                     supported_generation_methods: vec!["generateContent".to_string()],
                     thinking: Some(false),
                 }

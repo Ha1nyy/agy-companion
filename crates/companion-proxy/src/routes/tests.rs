@@ -6016,9 +6016,9 @@ async fn redacted_single_owner_warn_logging_for_oauth_upstream_and_midstream_tee
 }
 
 #[tokio::test]
-async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
+async fn sandbase_route_streaming_canonical_usage_cost_observer_and_gating() {
     use companion_core::{
-        AuthStore, Config, MemoryAuthStore, OPENROUTER_PROXY_SLUG_PREFIX, OpenRouterCredentials,
+        AuthStore, Config, MemoryAuthStore, SANDBASE_PROXY_SLUG_PREFIX, SandBaseCredentials,
         SecretString,
     };
     use companion_providers::{ObservedCallCost, UsageCostObserver};
@@ -6030,11 +6030,11 @@ async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
         }
     }
 
-    // 1. Mock OpenRouter /chat/completions + mock CloudCode /v1internal:fetchAvailableModels.
+    // 1. Mock SandBase /chat/completions + mock CloudCode /v1internal:fetchAvailableModels.
     type CapturedHeaders = Arc<Mutex<Vec<(Option<String>, Option<String>)>>>;
     let captured_headers: CapturedHeaders = Arc::new(Mutex::new(Vec::new()));
     let captured_headers_srv = Arc::clone(&captured_headers);
-    let openrouter_app = axum::Router::new().route(
+    let sandbase_app = axum::Router::new().route(
         "/chat/completions",
         axum::routing::post(move |headers: HeaderMap| {
             let captured_headers_srv = Arc::clone(&captured_headers_srv);
@@ -6049,7 +6049,7 @@ async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
                     .map(str::to_string);
                 captured_headers_srv.lock().unwrap().push((auth, goog));
                 let sse = concat!(
-                    ": OPENROUTER PROCESSING\n\n",
+                    ": SANDBASE PROCESSING\n\n",
                     "data: {\"id\":\"gen-or-123\",\"model\":\"anthropic/claude-sonnet-4.6\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"hello\"}}]}\n\n",
                     "data: {\"id\":\"gen-or-123\",\"model\":\"anthropic/claude-sonnet-4.6\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
                     "data: {\"id\":\"gen-or-123\",\"model\":\"anthropic/claude-sonnet-4.6\",\"choices\":[],\"usage\":{\"prompt_tokens\":100,\"completion_tokens\":25,\"total_tokens\":125,\"cost\":0.00123}}\n\n",
@@ -6066,7 +6066,7 @@ async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
     let or_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let or_addr = or_listener.local_addr().unwrap();
     let or_handle = tokio::spawn(async move {
-        axum::serve(or_listener, openrouter_app).await.unwrap();
+        axum::serve(or_listener, sandbase_app).await.unwrap();
     });
 
     let cc_app = axum::Router::new().route(
@@ -6085,10 +6085,10 @@ async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
         axum::serve(cc_listener, cc_app).await.unwrap();
     });
 
-    // 2. Unauthenticated OpenRouter: 401 on /v1beta/models/or--*, dark on /v1beta/models and CloudCode.
+    // 2. Unauthenticated SandBase: 401 on /v1beta/models/or--*, dark on /v1beta/models and CloudCode.
     let mut cfg = Config::default();
     cfg.providers.gemini.enabled_models = Vec::new();
-    cfg.providers.openrouter.base_url = format!("http://{or_addr}");
+    cfg.providers.sandbase.base_url = format!("http://{or_addr}");
     cfg.cloudcode.upstream = companion_core::CloudCodeUpstream::Fixed(format!("http://{cc_addr}"));
     let unauth_store = Arc::new(MemoryAuthStore::new());
     let unauth_state = ProxyState::from_config_with_options(
@@ -6108,7 +6108,7 @@ async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/v1beta/models/or--anthropic~sclaude-sonnet-4.6~ehigh:streamGenerateContent?alt=sse")
+                .uri("/v1beta/models/sb--anthropic~sclaude-sonnet-4.6~ehigh:streamGenerateContent?alt=sse")
                 .body(Body::from(r#"{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}"#))
                 .unwrap(),
         )
@@ -6143,8 +6143,8 @@ async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
             .all(|m| !m["name"]
                 .as_str()
                 .unwrap_or("")
-                .contains(OPENROUTER_PROXY_SLUG_PREFIX)),
-        "unauthenticated /v1beta/models must not include OpenRouter slugs"
+                .contains(SANDBASE_PROXY_SLUG_PREFIX)),
+        "unauthenticated /v1beta/models must not include SandBase slugs"
     );
 
     let unauth_cc = unauth_app
@@ -6164,12 +6164,12 @@ async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
     // 3. Authenticated + paused (`enabled_models: []`): still dark on /v1beta/models & CloudCode.
     let auth_store = Arc::new(MemoryAuthStore::new());
     auth_store
-        .save_openrouter(&OpenRouterCredentials::new(SecretString::new(
+        .save_sandbase(&SandBaseCredentials::new(SecretString::new(
             "sk-or-v1-test-route-key",
         )))
         .unwrap();
     let mut paused_cfg = cfg.clone();
-    paused_cfg.providers.openrouter.enabled_models = Vec::new();
+    paused_cfg.providers.sandbase.enabled_models = Vec::new();
     let paused_state = ProxyState::from_config_with_options(
         paused_cfg,
         Arc::new(NoopUsageSink),
@@ -6197,10 +6197,10 @@ async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
     assert_eq!(
         paused_cc_json["models"].as_object().unwrap().len(),
         1,
-        "paused OpenRouter (enabled_models: []) must inject zero CloudCode models"
+        "paused SandBase (enabled_models: []) must inject zero CloudCode models"
     );
 
-    // 4. Authenticated + enabled models: routes OpenRouter, records canonical ID, fires observer,
+    // 4. Authenticated + enabled models: routes SandBase, records canonical ID, fires observer,
     //    never forwards x-goog-api-key, injects into /v1beta/models & CloudCode, leaves /health unchanged.
     let sink = Arc::new(RecordingSink::default());
     let cost_observer = Arc::new(RecordingCostObserver(Mutex::new(Vec::new())));
@@ -6210,7 +6210,7 @@ async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
         ProxyStateOptions {
             auth_store: Some(auth_store),
             env_fallback: false,
-            openrouter_cost_observer: Some(cost_observer.clone()),
+            sandbase_cost_observer: Some(cost_observer.clone()),
             ..Default::default()
         },
     )
@@ -6222,7 +6222,7 @@ async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/v1beta/models/or--anthropic~sclaude-sonnet-4.6~ehigh:streamGenerateContent?alt=sse")
+                .uri("/v1beta/models/sb--anthropic~sclaude-sonnet-4.6~ehigh:streamGenerateContent?alt=sse")
                 .header("x-goog-api-key", "AIzaIgnoredKey01")
                 .body(Body::from(r#"{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}"#))
                 .unwrap(),
@@ -6239,14 +6239,14 @@ async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
         assert_eq!(hdrs[0].0.as_deref(), Some("Bearer sk-or-v1-test-route-key"));
         assert_eq!(
             hdrs[0].1, None,
-            "x-goog-api-key must never leak to OpenRouter"
+            "x-goog-api-key must never leak to SandBase"
         );
     }
 
-    // Verify UsageTeeStream recorded canonical OpenRouter model ID + provider="openrouter".
+    // Verify UsageTeeStream recorded canonical SandBase model ID + provider="sandbase".
     let events = sink.snapshot();
     assert_eq!(events.len(), 1);
-    assert_eq!(events[0].provider, "openrouter");
+    assert_eq!(events[0].provider, "sandbase");
     assert_eq!(events[0].source, "proxy");
     assert_eq!(events[0].model, "anthropic/claude-sonnet-4.6");
     assert_eq!(events[0].input_tokens, 100);
@@ -6262,7 +6262,7 @@ async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
         assert!((costs[0].cost_usd.unwrap() - 0.00123).abs() < 1e-9);
     }
 
-    // Verify GET /v1beta/models appends enabled OpenRouter proxy slugs.
+    // Verify GET /v1beta/models appends enabled SandBase proxy slugs.
     let models_resp = app
         .clone()
         .oneshot(
@@ -6282,11 +6282,11 @@ async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|m| m["name"] == "models/or--anthropic~sclaude-sonnet-5.5"),
-        "authenticated /v1beta/models must include enabled OpenRouter proxy slugs"
+            .any(|m| m["name"] == "models/sb--anthropic~sclaude-sonnet-5.5"),
+        "authenticated /v1beta/models must include enabled SandBase proxy slugs"
     );
 
-    // Verify CloudCode injects OpenRouter models when authenticated & non-empty.
+    // Verify CloudCode injects SandBase models when authenticated & non-empty.
     let cc_resp = app
         .oneshot(
             Request::builder()
@@ -6303,7 +6303,7 @@ async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
         cc_json["models"]
             .as_object()
             .unwrap()
-            .contains_key("companion/or--anthropic~sclaude-sonnet-5.5-high")
+            .contains_key("companion/sb--anthropic~sclaude-sonnet-5.5-high")
     );
 
     or_handle.abort();
@@ -6311,11 +6311,11 @@ async fn openrouter_route_streaming_canonical_usage_cost_observer_and_gating() {
 }
 
 #[tokio::test]
-async fn fetch_available_models_hydrates_dynamic_openrouter_via_cache_and_cross_process_loader() {
+async fn fetch_available_models_hydrates_dynamic_sandbase_via_cache_and_cross_process_loader() {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use companion_core::{
-        AuthStore, Config, MemoryAuthStore, OpenRouterCredentials, OpenRouterModelPriceRecord,
+        AuthStore, Config, MemoryAuthStore, SandBaseCredentials, SandBaseModelPriceRecord,
         SecretString,
     };
 
@@ -6337,21 +6337,21 @@ async fn fetch_available_models_hydrates_dynamic_openrouter_via_cache_and_cross_
 
     let auth_store = Arc::new(MemoryAuthStore::new());
     auth_store
-        .save_openrouter(&OpenRouterCredentials::new(SecretString::new(
+        .save_sandbase(&SandBaseCredentials::new(SecretString::new(
             "sk-or-v1-loader-test",
         )))
         .unwrap();
 
     let mut cfg = Config::default();
     cfg.providers.gemini.enabled_models = Vec::new();
-    cfg.providers.openrouter.enabled_models = vec!["meta-llama/llama-4-vision".to_string()];
+    cfg.providers.sandbase.enabled_models = vec!["meta-llama/llama-4-vision".to_string()];
     cfg.cloudcode.upstream = companion_core::CloudCodeUpstream::Fixed(format!("http://{cc_addr}"));
 
     let loader_calls = Arc::new(AtomicUsize::new(0));
     let loader_calls_c = Arc::clone(&loader_calls);
-    let loader: crate::OpenRouterMetadataLoader = Arc::new(move || {
+    let loader: crate::SandBaseMetadataLoader = Arc::new(move || {
         loader_calls_c.fetch_add(1, Ordering::SeqCst);
-        Some(vec![OpenRouterModelPriceRecord {
+        Some(vec![SandBaseModelPriceRecord {
             model_id: "meta-llama/llama-4-vision".to_string(),
             display_name: "Meta: Llama 4 Vision".to_string(),
             context_length: Some(262_144),
@@ -6375,7 +6375,7 @@ async fn fetch_available_models_hydrates_dynamic_openrouter_via_cache_and_cross_
         ProxyStateOptions {
             auth_store: Some(auth_store),
             env_fallback: false,
-            openrouter_metadata_loader: Some(loader),
+            sandbase_metadata_loader: Some(loader),
             ..Default::default()
         },
     )
@@ -6397,7 +6397,7 @@ async fn fetch_available_models_hydrates_dynamic_openrouter_via_cache_and_cross_
     assert_eq!(resp1.status(), StatusCode::OK);
     let json1: serde_json::Value =
         serde_json::from_slice(&resp1.into_body().collect().await.unwrap().to_bytes()).unwrap();
-    let hydrated = &json1["models"]["companion/or--meta-llama~sllama-4-vision"];
+    let hydrated = &json1["models"]["companion/sb--meta-llama~sllama-4-vision"];
     assert_eq!(hydrated["supportsImages"], true);
     assert_eq!(hydrated["supportsThinking"], true);
     assert_eq!(hydrated["maxTokens"], 262_144);
@@ -6420,7 +6420,7 @@ async fn fetch_available_models_hydrates_dynamic_openrouter_via_cache_and_cross_
     assert_eq!(loader_calls.load(Ordering::SeqCst), 1);
     assert!(
         state
-            .openrouter_metadata_cache()
+            .sandbase_metadata_cache()
             .read()
             .unwrap()
             .contains_key("meta-llama/llama-4-vision")
@@ -6556,7 +6556,7 @@ async fn canonical_gemini_slug_rewrites_upstream_path_applies_effort_and_roundtr
 async fn canonical_routing_dispatches_all_five_providers_and_legacy_fallback() {
     use companion_core::{
         AuthStore, Config, MemoryAuthStore, OllamaCredentials, OpenCodeGoCredentials,
-        OpenRouterCredentials, SecretString,
+        SandBaseCredentials, SecretString,
     };
     use std::net::{Ipv4Addr, SocketAddr};
 
@@ -6565,7 +6565,7 @@ async fn canonical_routing_dispatches_all_five_providers_and_legacy_fallback() {
         gemini_paths: Vec<String>,
         codex_bodies: Vec<serde_json::Value>,
         ollama_bodies: Vec<serde_json::Value>,
-        openrouter_bodies: Vec<serde_json::Value>,
+        sandbase_bodies: Vec<serde_json::Value>,
         opencode_go_bodies: Vec<serde_json::Value>,
     }
 
@@ -6642,12 +6642,12 @@ async fn canonical_routing_dispatches_all_five_providers_and_legacy_fallback() {
             }),
         )
         .route(
-            "/openrouter/chat/completions",
+            "/sandbase/chat/completions",
             post(move |body: Bytes| {
                 let c = Arc::clone(&c_or);
                 async move {
                     let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
-                    c.lock().unwrap().openrouter_bodies.push(json);
+                    c.lock().unwrap().sandbase_bodies.push(json);
                     let sse = concat!(
                         "data: {\"id\":\"gen-or-m3\",\"model\":\"anthropic/claude-opus-5.5\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"or ok\"}}]}\n\n",
                         "data: {\"id\":\"gen-or-m3\",\"model\":\"anthropic/claude-opus-5.5\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
@@ -6703,7 +6703,7 @@ async fn canonical_routing_dispatches_all_five_providers_and_legacy_fallback() {
         .save_ollama(&OllamaCredentials::new(SecretString::new("ollama_m3_key")))
         .unwrap();
     auth_store
-        .save_openrouter(&OpenRouterCredentials::new(SecretString::new(
+        .save_sandbase(&SandBaseCredentials::new(SecretString::new(
             "sk-or-v1-m3-test",
         )))
         .unwrap();
@@ -6715,7 +6715,7 @@ async fn canonical_routing_dispatches_all_five_providers_and_legacy_fallback() {
     cfg.providers.gemini.base_url = format!("http://127.0.0.1:{port}");
     cfg.providers.codex.base_url = format!("http://127.0.0.1:{port}/backend-api/codex");
     cfg.providers.ollama.base_url = format!("http://127.0.0.1:{port}");
-    cfg.providers.openrouter.base_url = format!("http://127.0.0.1:{port}/openrouter");
+    cfg.providers.sandbase.base_url = format!("http://127.0.0.1:{port}/sandbase");
     cfg.providers.opencode_go.base_url = format!("http://127.0.0.1:{port}/go");
 
     let sink = Arc::new(RecordingSink::default());
@@ -6760,7 +6760,7 @@ async fn canonical_routing_dispatches_all_five_providers_and_legacy_fallback() {
     send("/v1beta/models/codex--gpt-6.2-sol~eoff:streamGenerateContent").await;
     send("/v1beta/models/ollama--gemma4~c31b~eon:generateContent").await;
     send("/v1beta/models/ollama--gpt-6.2-sol:generateContent").await;
-    send("/v1beta/models/or--anthropic~sclaude-opus-5.5~ehigh:streamGenerateContent").await;
+    send("/v1beta/models/sb--anthropic~sclaude-opus-5.5~ehigh:streamGenerateContent").await;
     send("/v1beta/models/ocgo--deepseek-v4.1-flash~emax:streamGenerateContent").await;
 
     // Legacy inbound slugs continue working unchanged.
@@ -6798,12 +6798,12 @@ async fn canonical_routing_dispatches_all_five_providers_and_legacy_fallback() {
         assert_eq!(guard.ollama_bodies[1]["model"], "gpt-6.2-sol");
         assert_eq!(guard.ollama_bodies[2]["model"], "gemma4:31b");
 
-        assert_eq!(guard.openrouter_bodies.len(), 1);
+        assert_eq!(guard.sandbase_bodies.len(), 1);
         assert_eq!(
-            guard.openrouter_bodies[0]["model"],
+            guard.sandbase_bodies[0]["model"],
             "anthropic/claude-opus-5.5"
         );
-        assert_eq!(guard.openrouter_bodies[0]["reasoning"]["effort"], "high");
+        assert_eq!(guard.sandbase_bodies[0]["reasoning"]["effort"], "high");
 
         assert_eq!(guard.opencode_go_bodies.len(), 2);
         assert_eq!(guard.opencode_go_bodies[0]["model"], "deepseek-v4.1-flash");
@@ -6825,7 +6825,7 @@ async fn canonical_routing_dispatches_all_five_providers_and_legacy_fallback() {
             ("ollama".to_string(), "gemma4:31b".to_string()),
             ("ollama".to_string(), "gpt-6.2-sol".to_string()),
             (
-                "openrouter".to_string(),
+                "sandbase".to_string(),
                 "anthropic/claude-opus-5.5".to_string()
             ),
             ("opencode-go".to_string(), "deepseek-v4.1-flash".to_string()),
@@ -6843,7 +6843,7 @@ async fn canonical_routing_dispatches_all_five_providers_and_legacy_fallback() {
 async fn malformed_canonical_prefix_rejects_with_400_and_never_falls_back() {
     use companion_core::{
         AuthStore, Config, MemoryAuthStore, OllamaCredentials, OpenCodeGoCredentials,
-        OpenRouterCredentials, SecretString,
+        SandBaseCredentials, SecretString,
     };
     use std::net::{Ipv4Addr, SocketAddr};
 
@@ -6875,7 +6875,7 @@ async fn malformed_canonical_prefix_rejects_with_400_and_never_falls_back() {
         .save_ollama(&OllamaCredentials::new(SecretString::new("ollama_reject")))
         .unwrap();
     auth_store
-        .save_openrouter(&OpenRouterCredentials::new(SecretString::new(
+        .save_sandbase(&SandBaseCredentials::new(SecretString::new(
             "sk-or-v1-reject",
         )))
         .unwrap();
@@ -6887,7 +6887,7 @@ async fn malformed_canonical_prefix_rejects_with_400_and_never_falls_back() {
     cfg.providers.gemini.base_url = format!("http://127.0.0.1:{port}");
     cfg.providers.codex.base_url = format!("http://127.0.0.1:{port}/backend-api/codex");
     cfg.providers.ollama.base_url = format!("http://127.0.0.1:{port}");
-    cfg.providers.openrouter.base_url = format!("http://127.0.0.1:{port}/openrouter");
+    cfg.providers.sandbase.base_url = format!("http://127.0.0.1:{port}/sandbase");
     cfg.providers.opencode_go.base_url = format!("http://127.0.0.1:{port}/go");
 
     let sink = Arc::new(RecordingSink::default());
@@ -6907,8 +6907,8 @@ async fn malformed_canonical_prefix_rejects_with_400_and_never_falls_back() {
     for bad_slug in [
         "ollama--bad~z",
         "codex--~ehigh",
-        "or--missing-slash",
-        "or--gemini-4-hydrogen",
+        "sb--missing-slash",
+        "sb--gemini-4-hydrogen",
         "gemini--bad~x",
         "ocgo--bad~sid",
     ] {
@@ -7030,7 +7030,7 @@ async fn usage_tee_stream_clamps_oversized_cache_write_tokens_to_prompt_minus_ca
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn canonical_deepseek_v4_1_flash_routes_to_concrete_upstreams_and_records_concrete_usage() {
     use companion_core::{
-        AuthStore, Config, MemoryAuthStore, OllamaCredentials, OpenRouterCredentials, SecretString,
+        AuthStore, Config, MemoryAuthStore, OllamaCredentials, SandBaseCredentials, SecretString,
     };
     use http_body_util::BodyExt;
 
@@ -7063,7 +7063,7 @@ async fn canonical_deepseek_v4_1_flash_routes_to_concrete_upstreams_and_records_
 
     let or_models_seen = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
     let or_models_seen_srv = Arc::clone(&or_models_seen);
-    let openrouter_app = axum::Router::new().route(
+    let sandbase_app = axum::Router::new().route(
         "/chat/completions",
         post(move |body: Bytes| {
             let seen = Arc::clone(&or_models_seen_srv);
@@ -7088,7 +7088,7 @@ async fn canonical_deepseek_v4_1_flash_routes_to_concrete_upstreams_and_records_
     let or_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let or_addr = or_listener.local_addr().unwrap();
     let or_handle = tokio::spawn(async move {
-        let _ = axum::serve(or_listener, openrouter_app).await;
+        let _ = axum::serve(or_listener, sandbase_app).await;
     });
 
     let auth_store = Arc::new(MemoryAuthStore::new());
@@ -7098,7 +7098,7 @@ async fn canonical_deepseek_v4_1_flash_routes_to_concrete_upstreams_and_records_
         )))
         .unwrap();
     auth_store
-        .save_openrouter(&OpenRouterCredentials::new(SecretString::new(
+        .save_sandbase(&SandBaseCredentials::new(SecretString::new(
             "sk-or-v1-ds-route-key",
         )))
         .unwrap();
@@ -7107,8 +7107,8 @@ async fn canonical_deepseek_v4_1_flash_routes_to_concrete_upstreams_and_records_
     cfg.providers.gemini.enabled_models = Vec::new();
     cfg.providers.ollama.base_url = format!("http://{ollama_addr}");
     cfg.providers.ollama.enabled_models = vec!["deepseek-v4.1-flash".to_string()];
-    cfg.providers.openrouter.base_url = format!("http://{or_addr}");
-    cfg.providers.openrouter.enabled_models = vec![
+    cfg.providers.sandbase.base_url = format!("http://{or_addr}");
+    cfg.providers.sandbase.enabled_models = vec![
         "deepseek-v4.1-flash".to_string(),
         "deepseek/deepseek-v4.1-flash:tee".to_string(),
     ];
@@ -7128,7 +7128,7 @@ async fn canonical_deepseek_v4_1_flash_routes_to_concrete_upstreams_and_records_
         ProxyStateOptions {
             auth_store: Some(auth_store),
             env_fallback: false,
-            openrouter_cost_observer: Some(cost_observer.clone()),
+            sandbase_cost_observer: Some(cost_observer.clone()),
             ..Default::default()
         },
     )
@@ -7157,16 +7157,16 @@ async fn canonical_deepseek_v4_1_flash_routes_to_concrete_upstreams_and_records_
         .filter_map(|m| m["name"].as_str())
         .collect();
     assert!(names.contains(&"models/deepseek-v4.1-flash"));
-    assert!(names.contains(&"models/or--deepseek-v4.1-flash"));
-    assert!(names.contains(&"models/or--deepseek~sdeepseek-v4.1-flash~ctee"));
+    assert!(names.contains(&"models/sb--deepseek-v4.1-flash"));
+    assert!(names.contains(&"models/sb--deepseek~sdeepseek-v4.1-flash~ctee"));
 
     let payload = r#"{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}"#;
     for path in [
         "/v1beta/models/ollama--deepseek-v4.1-flash~ehigh:streamGenerateContent?alt=sse",
         "/v1beta/models/ollama--deepseek-v4.1-flash~c1017~elow:streamGenerateContent?alt=sse",
-        "/v1beta/models/or--deepseek-v4.1-flash~ehigh:streamGenerateContent?alt=sse",
-        "/v1beta/models/or--deepseek~sdeepseek-v4.1-flash~emedium:streamGenerateContent?alt=sse",
-        "/v1beta/models/or--deepseek~sdeepseek-v4.1-flash~ctee~ehigh:streamGenerateContent?alt=sse",
+        "/v1beta/models/sb--deepseek-v4.1-flash~ehigh:streamGenerateContent?alt=sse",
+        "/v1beta/models/sb--deepseek~sdeepseek-v4.1-flash~emedium:streamGenerateContent?alt=sse",
+        "/v1beta/models/sb--deepseek~sdeepseek-v4.1-flash~ctee~ehigh:streamGenerateContent?alt=sse",
     ] {
         let resp = app
             .clone()
@@ -7210,9 +7210,9 @@ async fn canonical_deepseek_v4_1_flash_routes_to_concrete_upstreams_and_records_
         vec![
             ("ollama", "deepseek-v4.1-flash:1214"),
             ("ollama", "deepseek-v4.1-flash:1214"),
-            ("openrouter", "deepseek/deepseek-v4.1-flash-1214"),
-            ("openrouter", "deepseek/deepseek-v4.1-flash-1214"),
-            ("openrouter", "deepseek/deepseek-v4.1-flash:tee"),
+            ("sandbase", "deepseek/deepseek-v4.1-flash-1214"),
+            ("sandbase", "deepseek/deepseek-v4.1-flash-1214"),
+            ("sandbase", "deepseek/deepseek-v4.1-flash:tee"),
         ]
     );
 

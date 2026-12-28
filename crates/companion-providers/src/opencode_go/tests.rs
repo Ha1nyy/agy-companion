@@ -74,13 +74,13 @@ impl AuthStore for CountingStore {
     fn clear_ollama(&self) -> Result<(), CoreError> {
         Ok(())
     }
-    fn load_openrouter(&self) -> Result<Option<companion_core::OpenRouterCredentials>, CoreError> {
+    fn load_sandbase(&self) -> Result<Option<companion_core::SandBaseCredentials>, CoreError> {
         Ok(None)
     }
-    fn save_openrouter(&self, _: &companion_core::OpenRouterCredentials) -> Result<(), CoreError> {
+    fn save_sandbase(&self, _: &companion_core::SandBaseCredentials) -> Result<(), CoreError> {
         Ok(())
     }
-    fn clear_openrouter(&self) -> Result<(), CoreError> {
+    fn clear_sandbase(&self) -> Result<(), CoreError> {
         Ok(())
     }
     fn load_opencode_go(&self) -> Result<Option<OpenCodeGoCredentials>, CoreError> {
@@ -892,7 +892,7 @@ fn iceman_roundtrips_reasoning_details_in_streaming_and_unary_and_isolates_prefi
     );
     assert_eq!(replayed_sse["messages"][1]["tool_calls"][0]["id"], "call_2");
 
-    // 3. Isolation: glm-5.4 ignores agyc:ocgo:v1: signatures, and iceman ignores OpenRouter agyc:chat:v1:.
+    // 3. Isolation: glm-5.4 ignores agyc:ocgo:v1: signatures, and iceman ignores SandBase agyc:chat:v1:.
     let glm_resolved = dialect.resolve_model("ocgo-glm-5.4").unwrap();
     let glm_replayed = translate_gemini_to_chat_completions_request(
         &dialect,

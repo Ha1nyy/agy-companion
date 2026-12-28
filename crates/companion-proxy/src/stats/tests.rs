@@ -615,8 +615,8 @@ fn tracks_provider_429_5xx_cooldowns_and_clears_on_success() {
     assert_eq!(snap.last_error_status, Some(429));
 
     // 429 with huge Retry-After clamps to 300s (5m).
-    stats.record_provider_error_at(TelemetryProvider::OpenRouter, 429, Some(999_000), t0);
-    let or_snap = stats.provider_error_snapshot_at(TelemetryProvider::OpenRouter, t0 + 1_000);
+    stats.record_provider_error_at(TelemetryProvider::SandBase, 429, Some(999_000), t0);
+    let or_snap = stats.provider_error_snapshot_at(TelemetryProvider::SandBase, t0 + 1_000);
     assert_eq!(
         or_snap.cooldown_until_utc,
         Some((t0 + 300_000).div_ceil(1_000))

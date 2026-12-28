@@ -200,7 +200,7 @@ async fn sidecar_ui_macos_force_refreshes_ls_catalog_on_catalog_mutations_and_sk
     for (idx, payload) in [
         r#"{"providers":{"gemini":{"default_model":"gemini-4-neon"}}}"#,
         r#"{"account_plan":"personal"}"#,
-        r#"{"providers":{"openrouter":{"enabled_models":["anthropic/claude-sonnet-4.6"]}}}"#,
+        r#"{"providers":{"sandbase":{"enabled_models":["anthropic/claude-sonnet-4.6"]}}}"#,
     ]
     .into_iter()
     .enumerate()
@@ -226,8 +226,8 @@ async fn sidecar_ui_macos_force_refreshes_ls_catalog_on_catalog_mutations_and_sk
     // 3. Non-catalog saves skip LS refresh and omit ls_catalog_refreshed.
     for payload in [
         r#"{"check_for_updates":false}"#,
-        r#"{"providers":{"openrouter":{"zdr_only":true}}}"#,
-        r#"{"providers":{"openrouter":{"timeout_secs":90}}}"#,
+        r#"{"providers":{"sandbase":{"zdr_only":true}}}"#,
+        r#"{"providers":{"sandbase":{"timeout_secs":90}}}"#,
     ] {
         let resp = client
             .post(format!("http://{ui_addr}/_api/save_settings"))

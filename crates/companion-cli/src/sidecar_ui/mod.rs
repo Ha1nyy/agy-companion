@@ -11,8 +11,8 @@ use axum::routing::{get, post};
 use companion_core::{AuthStore, CheckTrigger, Config, HostPlatform, InstallChannel, UsageRange};
 use companion_providers::{CodexAuthManager, LocalOllamaCatalogCache};
 use companion_ui::types::{
-    GetOllamaLocalModelsArgs, GetOpenRouterKeyArgs, GetOpenRouterModelsArgs,
-    OpenRouterMetadataCache,
+    GetOllamaLocalModelsArgs, GetSandBaseKeyArgs, GetSandBaseModelsArgs,
+    SandBaseMetadataCache,
 };
 use companion_ui::{
     CompanionUiServer, GetUsageArgs, SaveSettingsArgs, SettingsSnapshot, TestConnectionArgs,
@@ -155,7 +155,7 @@ fn save_settings_affects_catalog(settings: &SaveSettingsArgs) -> bool {
                 || p.codex.is_some()
                 || p.ollama.is_some()
                 || p.ollama_local.is_some()
-                || p.openrouter.as_ref().is_some_and(|o| {
+                || p.sandbase.as_ref().is_some_and(|o| {
                     o.api_key.is_some() || o.base_url.is_some() || o.enabled_models.is_some()
                 })
         })
@@ -493,7 +493,7 @@ async fn save_settings_handler(
     }
 }
 
-async fn get_openrouter_models_handler(
+async fn get_sandbase_models_handler(
     State(state): State<SidecarUiState>,
     headers: HeaderMap,
     body: axum::body::Bytes,
@@ -501,8 +501,8 @@ async fn get_openrouter_models_handler(
     if let Some(resp) = reject_invalid_api_request(&state, &headers) {
         return resp;
     }
-    let args: GetOpenRouterModelsArgs = if body.is_empty() {
-        GetOpenRouterModelsArgs::default()
+    let args: GetSandBaseModelsArgs = if body.is_empty() {
+        GetSandBaseModelsArgs::default()
     } else {
         match serde_json::from_slice(&body) {
             Ok(parsed) => parsed,
@@ -511,13 +511,13 @@ async fn get_openrouter_models_handler(
             }
         }
     };
-    match state.ui.get_openrouter_models(args).await {
+    match state.ui.get_sandbase_models(args).await {
         Ok(result) => api_ok(&result),
         Err(msg) => api_error(StatusCode::BAD_REQUEST, msg),
     }
 }
 
-async fn get_openrouter_key_handler(
+async fn get_sandbase_key_handler(
     State(state): State<SidecarUiState>,
     headers: HeaderMap,
     body: axum::body::Bytes,
@@ -525,8 +525,8 @@ async fn get_openrouter_key_handler(
     if let Some(resp) = reject_invalid_api_request(&state, &headers) {
         return resp;
     }
-    let args: GetOpenRouterKeyArgs = if body.is_empty() {
-        GetOpenRouterKeyArgs::default()
+    let args: GetSandBaseKeyArgs = if body.is_empty() {
+        GetSandBaseKeyArgs::default()
     } else {
         match serde_json::from_slice(&body) {
             Ok(parsed) => parsed,
@@ -535,7 +535,7 @@ async fn get_openrouter_key_handler(
             }
         }
     };
-    match state.ui.get_openrouter_key(args).await {
+    match state.ui.get_sandbase_key(args).await {
         Ok(result) => api_ok(&result),
         Err(msg) => api_error(StatusCode::BAD_REQUEST, msg),
     }
@@ -1064,10 +1064,10 @@ fn build_sidecar_ui_router_inner(
             post(get_ollama_local_models_handler),
         )
         .route(
-            "/_api/get_openrouter_models",
-            post(get_openrouter_models_handler),
+            "/_api/get_sandbase_models",
+            post(get_sandbase_models_handler),
         )
-        .route("/_api/get_openrouter_key", post(get_openrouter_key_handler))
+        .route("/_api/get_sandbase_key", post(get_sandbase_key_handler))
         .route(
             "/_api/set_launcher_integration",
             post(set_launcher_integration_handler),
@@ -1151,7 +1151,7 @@ pub async fn bind_and_spawn_sidecar_ui_with_auth_and_ls<F>(
 where
     F: Future<Output = ()> + Send + 'static,
 {
-    bind_and_spawn_sidecar_ui_with_auth_ls_and_openrouter_cache(
+    bind_and_spawn_sidecar_ui_with_auth_ls_and_sandbase_cache(
         config_path,
         sidecar_cfg,
         auth_store,
@@ -1163,13 +1163,13 @@ where
     .await
 }
 
-pub async fn bind_and_spawn_sidecar_ui_with_auth_ls_and_openrouter_cache<F>(
+pub async fn bind_and_spawn_sidecar_ui_with_auth_ls_and_sandbase_cache<F>(
     config_path: PathBuf,
     sidecar_cfg: SidecarUiConfig,
     auth_store: Option<Arc<dyn AuthStore>>,
     codex_auth: Option<Arc<CodexAuthManager>>,
     ls_collector: Option<LsCollectorHandle>,
-    openrouter_metadata_cache: Option<OpenRouterMetadataCache>,
+    sandbase_metadata_cache: Option<SandBaseMetadataCache>,
     shutdown: F,
 ) -> Result<(SocketAddr, tokio::task::JoinHandle<()>), CliError>
 where
@@ -1181,7 +1181,7 @@ where
         auth_store,
         codex_auth,
         ls_collector,
-        openrouter_metadata_cache,
+        sandbase_metadata_cache,
         None,
         shutdown,
     )
@@ -1195,7 +1195,7 @@ pub async fn bind_and_spawn_sidecar_ui_with_caches<F>(
     auth_store: Option<Arc<dyn AuthStore>>,
     codex_auth: Option<Arc<CodexAuthManager>>,
     ls_collector: Option<LsCollectorHandle>,
-    openrouter_metadata_cache: Option<OpenRouterMetadataCache>,
+    sandbase_metadata_cache: Option<SandBaseMetadataCache>,
     local_ollama_catalog: Option<Arc<LocalOllamaCatalogCache>>,
     shutdown: F,
 ) -> Result<(SocketAddr, tokio::task::JoinHandle<()>), CliError>
@@ -1251,8 +1251,8 @@ where
     if let Some(agy_projects_dir) = companion_core::default_agy_projects_dir() {
         ui_options = ui_options.with_agy_projects_dir(agy_projects_dir);
     }
-    if let Some(cache) = openrouter_metadata_cache {
-        ui_options = ui_options.with_openrouter_metadata_cache(cache);
+    if let Some(cache) = sandbase_metadata_cache {
+        ui_options = ui_options.with_sandbase_metadata_cache(cache);
     }
     if let Some(cache) = local_ollama_catalog {
         ui_options = ui_options.with_local_ollama_catalog(cache);

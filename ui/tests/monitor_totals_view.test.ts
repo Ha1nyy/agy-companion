@@ -1149,7 +1149,7 @@ describe("Monitor conversation totals come from the usage log", () => {
     }
   });
 
-  it("renders Overall usage rows without picker provider suffixes even when model_display_name includes (OpenRouter)", () => {
+  it("renders Overall usage rows without picker provider suffixes even when model_display_name includes (SandBase)", () => {
     const base = loadActiveSnapshot();
     const host = render({
       ...base,
@@ -1157,36 +1157,36 @@ describe("Monitor conversation totals come from the usage log", () => {
         ...statsWithFold(3, 12_000),
         by_model: [
           modelRow({
-            provider: "openrouter",
+            provider: "sandbase",
             source: "proxy",
             model: "deepseek/deepseek-v4.1-flash",
-            model_display_name: "deepseek/deepseek-v4.1-flash (OpenRouter)",
+            model_display_name: "deepseek/deepseek-v4.1-flash (SandBase)",
           }),
         ],
       },
       session_usage: session({
         by_model: [
           modelRow({
-            provider: "openrouter",
+            provider: "sandbase",
             source: "proxy",
             model: "deepseek/deepseek-v4.1-flash",
-            model_display_name: "deepseek/deepseek-v4.1-flash (OpenRouter)",
+            model_display_name: "deepseek/deepseek-v4.1-flash (SandBase)",
           }),
         ],
       }),
     });
     const nameTexts = host.querySelectorAll(".bk-name-text").map((n) => n.textContent);
     assert.ok(nameTexts.includes("DeepSeek V4.1 Flash"));
-    assert.equal(host.textContent.includes("(OpenRouter)"), false);
+    assert.equal(host.textContent.includes("(SandBase)"), false);
   });
 
   it("merges rolling DeepSeek V4.1 Flash snapshot rows per provider in Monitor Overall usage and Usage breakdown", () => {
     const base = loadActiveSnapshot();
     const orOld = modelRow({
-      provider: "openrouter",
+      provider: "sandbase",
       source: "proxy",
       model: "deepseek/deepseek-v4.1-flash",
-      model_display_name: "deepseek/deepseek-v4.1-flash (OpenRouter)",
+      model_display_name: "deepseek/deepseek-v4.1-flash (SandBase)",
       requests: 2,
       input_tokens: 67_000,
       cached_tokens: 33_000,
@@ -1202,7 +1202,7 @@ describe("Monitor conversation totals come from the usage log", () => {
       },
     });
     const orNew = modelRow({
-      provider: "openrouter",
+      provider: "sandbase",
       source: "proxy",
       model: "deepseek/deepseek-v4.1-flash-1214",
       model_display_name: "DeepSeek V4.1 Flash",
@@ -1280,9 +1280,9 @@ describe("Monitor conversation totals come from the usage log", () => {
       [
         {
           key: "deepseek/deepseek-v4.1-flash",
-          provider: "openrouter",
+          provider: "sandbase",
           source: "proxy",
-          model_display_name: "deepseek/deepseek-v4.1-flash (OpenRouter)",
+          model_display_name: "deepseek/deepseek-v4.1-flash (SandBase)",
           model_count: null,
           requests: 2,
           input_tokens: 67_000,
@@ -1293,7 +1293,7 @@ describe("Monitor conversation totals come from the usage log", () => {
         },
         {
           key: "deepseek/deepseek-v4.1-flash-1214",
-          provider: "openrouter",
+          provider: "sandbase",
           source: "proxy",
           model_display_name: "DeepSeek V4.1 Flash",
           model_count: null,

@@ -11,7 +11,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::config::CoreError;
 
 mod ollama_local;
-mod openrouter;
+mod sandbase;
 mod routing;
 
 pub use ollama_local::{
@@ -22,17 +22,17 @@ pub use ollama_local::{
     validate_ollama_local_num_ctx,
 };
 
-pub use openrouter::{
-    CURATED_OPENROUTER_MODELS, CuratedOpenRouterModel, FALLBACK_OPENROUTER_CONTEXT_WINDOW,
-    FALLBACK_OPENROUTER_MAX_OUTPUT_TOKENS, MAX_INJECTED_OPENROUTER_OUTPUT_TOKENS,
-    MAX_OPENROUTER_ENABLED_MODELS, MAX_OPENROUTER_MODEL_LEN, MAX_OPENROUTER_SLUG_LEN,
-    OPENROUTER_BACKEND_LABEL, OPENROUTER_DEEPSEEK_V4_1_FLASH_UPSTREAM_ID,
-    OPENROUTER_PROXY_SLUG_PREFIX, OpenRouterReasoningEffort, curated_openrouter_model_presets,
-    default_enabled_openrouter_models, find_curated_openrouter_model, is_openrouter_proxy_slug,
-    normalize_enabled_openrouter_models, normalize_openrouter_config_model_id,
-    openrouter_display_name, openrouter_family_hint, openrouter_to_proxy_slug,
-    parse_openrouter_proxy_slug, resolve_openrouter_upstream_model,
-    validate_openrouter_config_model_id, validate_openrouter_model_id,
+pub use sandbase::{
+    CURATED_SANDBASE_MODELS, CuratedSandBaseModel, FALLBACK_SANDBASE_CONTEXT_WINDOW,
+    FALLBACK_SANDBASE_MAX_OUTPUT_TOKENS, MAX_INJECTED_SANDBASE_OUTPUT_TOKENS,
+    MAX_SANDBASE_ENABLED_MODELS, MAX_SANDBASE_MODEL_LEN, MAX_SANDBASE_SLUG_LEN,
+    SANDBASE_BACKEND_LABEL, SANDBASE_DEEPSEEK_V4_1_FLASH_UPSTREAM_ID,
+    SANDBASE_PROXY_SLUG_PREFIX, SandBaseReasoningEffort, curated_sandbase_model_presets,
+    default_enabled_sandbase_models, find_curated_sandbase_model, is_sandbase_proxy_slug,
+    normalize_enabled_sandbase_models, normalize_sandbase_config_model_id,
+    sandbase_display_name, sandbase_family_hint, sandbase_to_proxy_slug,
+    parse_sandbase_proxy_slug, resolve_sandbase_upstream_model,
+    validate_sandbase_config_model_id, validate_sandbase_model_id,
 };
 pub use routing::{
     CanonicalModelRef, MAX_ROUTING_SLUG_LEN, ProviderId, RoutedModel, RoutingEffort,
@@ -852,7 +852,7 @@ pub fn resolve_ollama_upstream_model(model_id: &str) -> Cow<'_, str> {
 pub fn resolve_upstream_model<'a>(provider: ProviderId, model_id: &'a str) -> Cow<'a, str> {
     match provider {
         ProviderId::Ollama => resolve_ollama_upstream_model(model_id),
-        ProviderId::OpenRouter => resolve_openrouter_upstream_model(model_id),
+        ProviderId::SandBase => resolve_sandbase_upstream_model(model_id),
         ProviderId::Gemini
         | ProviderId::OpenAiCodex
         | ProviderId::OllamaLocal
@@ -1341,7 +1341,7 @@ fn canonicalize_model_id_step(raw: &str) -> Option<String> {
         if prefix == "or"
             && had_companion_prefix
             && let Some(canonical) =
-                openrouter::canonicalize_companion_openrouter_effort_slug(&cleaned)
+                sandbase::canonicalize_companion_sandbase_effort_slug(&cleaned)
         {
             return Some(truncate_model_id(&canonical));
         }
@@ -1361,14 +1361,14 @@ fn canonicalize_model_id_step(raw: &str) -> Option<String> {
                 ProviderId::OpenAiCodex
                 | ProviderId::Ollama
                 | ProviderId::OllamaLocal
-                | ProviderId::OpenRouter
+                | ProviderId::SandBase
                 | ProviderId::OpenCodeGo => Some(truncate_model_id(&routed.target.upstream_model)),
             };
         }
         return Some(truncate_model_id(&cleaned));
     }
 
-    if cleaned.contains('/') && validate_openrouter_model_id(&cleaned).is_ok() {
+    if cleaned.contains('/') && validate_sandbase_model_id(&cleaned).is_ok() {
         return Some(truncate_model_id(&cleaned));
     }
 

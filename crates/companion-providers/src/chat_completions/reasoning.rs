@@ -68,7 +68,7 @@ pub(crate) fn reasoning_detail_dedup_key(item: &Value) -> u64 {
         .unwrap_or(0)
 }
 
-/// Polymorphic incremental accumulator & merger for OpenRouter / OpenAI-compatible
+/// Polymorphic incremental accumulator & merger for SandBase / OpenAI-compatible
 /// `reasoning_details[]` items across streaming deltas and unary responses.
 ///
 /// Merges items matching `(index, id, type)`:
@@ -353,10 +353,10 @@ pub(super) fn apply_reasoning_config<D: ChatCompletionDialect>(
                 Value::String(effort_str.to_string()),
             );
         }
-        ReasoningRequestFormat::OpenRouterObject => {
+        ReasoningRequestFormat::SandBaseObject => {
             let mut reasoning = Map::new();
             match intent {
-                // Omit `reasoning` when disabled: mandatory-reasoning OpenRouter endpoints
+                // Omit `reasoning` when disabled: mandatory-reasoning SandBase endpoints
                 // (e.g. `meta/muse-ember-1.1:free`, o-series) reject `effort: "none"` with 400.
                 ParsedReasoningIntent::Disabled => return,
                 ParsedReasoningIntent::Effort(eff) => {

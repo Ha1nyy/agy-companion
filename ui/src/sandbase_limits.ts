@@ -4,15 +4,15 @@ import {
   formatStaleDetail,
 } from "./codex_limits.ts";
 import { el } from "./dom.ts";
-import type { OpenRouterKeyStatusSnapshot } from "./types.ts";
+import type { SandBaseKeyStatusSnapshot } from "./types.ts";
 
 type SpendToneClass = "" | "is-warn" | "is-danger" | "is-disabled" | "is-stale";
 
-export interface OpenRouterLimitsView {
+export interface SandBaseLimitsView {
   root: HTMLElement;
   update: (
     visible: boolean,
-    status: OpenRouterKeyStatusSnapshot | null | undefined,
+    status: SandBaseKeyStatusSnapshot | null | undefined,
     staleError?: string | null,
     nowMs?: number,
   ) => void;
@@ -190,8 +190,8 @@ function buildMonitorSpendCell(spec: {
   return cell;
 }
 
-export function buildOpenRouterMonitorTiles(
-  status: OpenRouterKeyStatusSnapshot,
+export function buildSandBaseMonitorTiles(
+  status: SandBaseKeyStatusSnapshot,
   staleError?: string | null,
   nowMs = Date.now(),
 ): HTMLElement[] {
@@ -236,7 +236,7 @@ export function buildOpenRouterMonitorTiles(
       buildMonitorSpendCell({
         label: "1d",
         value: formatExactUsd(status.usage_daily_usd),
-        ariaLabel: `Today's OpenRouter spend ${formatExactUsd(status.usage_daily_usd)}`,
+        ariaLabel: `Today's SandBase spend ${formatExactUsd(status.usage_daily_usd)}`,
         fillPct: null,
         tone: staleTone,
         stale: isStale,
@@ -245,15 +245,15 @@ export function buildOpenRouterMonitorTiles(
         popoverBadge: formatExactUsd(status.usage_daily_usd),
         popoverLines: [
           status.byok_usage_daily_usd > 0
-            ? `OpenRouter credits: ${formatExactUsd(status.usage_daily_usd)} \u00b7 BYOK: ${formatExactUsd(status.byok_usage_daily_usd)}`
-            : "Direct OpenRouter credit spend since 00:00 UTC.",
+            ? `SandBase credits: ${formatExactUsd(status.usage_daily_usd)} \u00b7 BYOK: ${formatExactUsd(status.byok_usage_daily_usd)}`
+            : "Direct SandBase credit spend since 00:00 UTC.",
           byokPolicyLine,
         ],
       }),
       buildMonitorSpendCell({
         label: "Cap",
         value: `${rounded}%`,
-        ariaLabel: "OpenRouter key credit limit remaining",
+        ariaLabel: "SandBase key credit limit remaining",
         fillPct: remainingPct,
         tone: limitTone,
         stale: isStale,
@@ -272,7 +272,7 @@ export function buildOpenRouterMonitorTiles(
     buildMonitorSpendCell({
       label: "1d",
       value: formatExactUsd(status.usage_daily_usd),
-      ariaLabel: `Today's OpenRouter spend ${formatExactUsd(status.usage_daily_usd)}`,
+      ariaLabel: `Today's SandBase spend ${formatExactUsd(status.usage_daily_usd)}`,
       fillPct: null,
       tone: staleTone,
       stale: isStale,
@@ -287,19 +287,19 @@ export function buildOpenRouterMonitorTiles(
     buildMonitorSpendCell({
       label: "7d",
       value: formatExactUsd(status.usage_weekly_usd),
-      ariaLabel: `7-day OpenRouter spend ${formatExactUsd(status.usage_weekly_usd)}`,
+      ariaLabel: `7-day SandBase spend ${formatExactUsd(status.usage_weekly_usd)}`,
       fillPct: null,
       tone: staleTone,
       stale: isStale,
       staleDetail,
       popoverTitle: "7-day spend",
       popoverBadge: formatExactUsd(status.usage_weekly_usd),
-      popoverLines: ["OpenRouter weekly spend window (Mon 00:00 UTC)."],
+      popoverLines: ["SandBase weekly spend window (Mon 00:00 UTC)."],
     }),
     buildMonitorSpendCell({
       label: "30d",
       value: formatExactUsd(status.usage_monthly_usd),
-      ariaLabel: `30-day OpenRouter spend ${formatExactUsd(status.usage_monthly_usd)}`,
+      ariaLabel: `30-day SandBase spend ${formatExactUsd(status.usage_monthly_usd)}`,
       fillPct: null,
       tone: staleTone,
       stale: isStale,
@@ -307,18 +307,18 @@ export function buildOpenRouterMonitorTiles(
       popoverTitle: "30-day spend",
       popoverBadge: formatExactUsd(status.usage_monthly_usd),
       popoverLines: [
-        "OpenRouter monthly spend window (1st of month UTC).",
+        "SandBase monthly spend window (1st of month UTC).",
         "No progress bar shown when limit == null.",
       ],
     }),
   ];
 }
 
-export function createOpenRouterLimitsView(): OpenRouterLimitsView {
+export function createSandBaseLimitsView(): SandBaseLimitsView {
   const root = el("section", "divider codex-limits");
   const hdr = el("div", "sec-h");
   const heading = el("h4", "sec-t", "Spend & credit limit");
-  heading.id = "openrouter-limits-title";
+  heading.id = "sandbase-limits-title";
   const cadenceEl = el("span", "sec-right sec-count", "");
   hdr.append(heading, cadenceEl);
   root.setAttribute("aria-labelledby", heading.id);
@@ -329,7 +329,7 @@ export function createOpenRouterLimitsView(): OpenRouterLimitsView {
   root.append(body);
 
   const renderer = createDeferredQuotaRenderer<{
-    status: OpenRouterKeyStatusSnapshot | null | undefined;
+    status: SandBaseKeyStatusSnapshot | null | undefined;
     effectiveError: string | null;
     cachedAge: string | null;
   }>({
@@ -407,8 +407,8 @@ export function createOpenRouterLimitsView(): OpenRouterLimitsView {
             popoverBadge: formatExactUsd(status.usage_daily_usd),
             popoverLines: [
               status.byok_usage_daily_usd > 0
-                ? `OpenRouter credits: ${formatExactUsd(status.usage_daily_usd)} \u00b7 BYOK: ${formatExactUsd(status.byok_usage_daily_usd)}`
-                : "Direct OpenRouter credit spend since 00:00 UTC.",
+                ? `SandBase credits: ${formatExactUsd(status.usage_daily_usd)} \u00b7 BYOK: ${formatExactUsd(status.byok_usage_daily_usd)}`
+                : "Direct SandBase credit spend since 00:00 UTC.",
               byokPolicyLine,
             ],
           }),
@@ -422,7 +422,7 @@ export function createOpenRouterLimitsView(): OpenRouterLimitsView {
             popoverBadge: formatExactUsd(status.usage_monthly_usd),
             popoverLines: [
               status.byok_usage_monthly_usd > 0
-                ? `OpenRouter credits: ${formatExactUsd(status.usage_monthly_usd)} \u00b7 BYOK: ${formatExactUsd(status.byok_usage_monthly_usd)}`
+                ? `SandBase credits: ${formatExactUsd(status.usage_monthly_usd)} \u00b7 BYOK: ${formatExactUsd(status.byok_usage_monthly_usd)}`
                 : `7-day rolling spend: ${formatExactUsd(status.usage_weekly_usd)}.`,
               byokPolicyLine,
             ],
@@ -478,7 +478,7 @@ export function createOpenRouterLimitsView(): OpenRouterLimitsView {
             tone: staleTone,
             popoverTitle: "7-day spend",
             popoverBadge: formatExactUsd(status.usage_weekly_usd),
-            popoverLines: ["OpenRouter weekly spend window (Mon 00:00 UTC)."],
+            popoverLines: ["SandBase weekly spend window (Mon 00:00 UTC)."],
           }),
           buildSpendTile({
             label: "30 Days",
@@ -489,7 +489,7 @@ export function createOpenRouterLimitsView(): OpenRouterLimitsView {
             popoverTitle: "30-day spend",
             popoverBadge: formatExactUsd(status.usage_monthly_usd),
             popoverLines: [
-              "OpenRouter monthly spend window (1st of month UTC).",
+              "SandBase monthly spend window (1st of month UTC).",
               "No progress bar shown when limit == null.",
             ],
           }),
@@ -509,7 +509,7 @@ export function createOpenRouterLimitsView(): OpenRouterLimitsView {
 
   const update = (
     visible: boolean,
-    status: OpenRouterKeyStatusSnapshot | null | undefined,
+    status: SandBaseKeyStatusSnapshot | null | undefined,
     staleError?: string | null,
     nowMs = Date.now(),
   ): void => {

@@ -4540,7 +4540,7 @@ fn model_icon_families_enforce_svg_allowlist_encoding_caps_and_wcag_contrast() {
         (ModelIconFamily::Qwen, ("#082DFF", "#7C78FF")),
         (ModelIconFamily::Nvidia, ("#5A9312", "#74B71B")),
         (ModelIconFamily::Ollama, ("#18181B", "#F4F4F5")),
-        (ModelIconFamily::OpenRouter, ("#18181B", "#F4F4F5")),
+        (ModelIconFamily::SandBase, ("#18181B", "#F4F4F5")),
         (ModelIconFamily::OpenCode, ("#18181B", "#F4F4F5")),
         (ModelIconFamily::Xai, ("#18181B", "#F4F4F5")),
         (ModelIconFamily::LongCat, ("#18181B", "#F4F4F5")),
@@ -5338,8 +5338,8 @@ async fn forward_raw_remains_strictly_single_attempt_on_connect_refusal() {
 }
 
 #[test]
-fn openrouter_icon_family_maps_provider_prefixes_and_fallback_deterministically() {
-    use super::icons::{ModelIconFamily, openrouter_icon_family};
+fn sandbase_icon_family_maps_provider_prefixes_and_fallback_deterministically() {
+    use super::icons::{ModelIconFamily, sandbase_icon_family};
 
     let cases = [
         ("anthropic/claude-opus-5.5", ModelIconFamily::Claude),
@@ -5370,19 +5370,19 @@ fn openrouter_icon_family_maps_provider_prefixes_and_fallback_deterministically(
         ("stepfun/step-5", ModelIconFamily::StepFun),
         ("reflection/beam-1", ModelIconFamily::Reflection),
         ("meituan/longcat-flash", ModelIconFamily::LongCat),
-        ("openrouter/auto", ModelIconFamily::OpenRouter),
+        ("sandbase/auto", ModelIconFamily::SandBase),
     ];
     for (id, expected) in cases {
         assert_eq!(
-            openrouter_icon_family(id),
+            sandbase_icon_family(id),
             expected,
-            "wrong icon family for OpenRouter model {id:?}"
+            "wrong icon family for SandBase model {id:?}"
         );
     }
 }
 
 #[test]
-fn merge_available_models_with_openrouter_uses_disjoint_m700_band_decoupled_keys_and_zero_shift() {
+fn merge_available_models_with_sandbase_uses_disjoint_m700_band_decoupled_keys_and_zero_shift() {
     use super::icons::{ModelIconFamily, model_icon_details_json};
 
     let upstream = json!({
@@ -5406,8 +5406,8 @@ fn merge_available_models_with_openrouter_uses_disjoint_m700_band_decoupled_keys
         "groupedModels": {}
     });
 
-    // 1. Empty openrouter_models with empty other providers leaves upstream untouched.
-    let empty_bytes = merge_available_models_with_openrouter(
+    // 1. Empty sandbase_models with empty other providers leaves upstream untouched.
+    let empty_bytes = merge_available_models_with_sandbase(
         &serde_json::to_vec(&upstream).unwrap(),
         &[],
         "",
@@ -5421,7 +5421,7 @@ fn merge_available_models_with_openrouter_uses_disjoint_m700_band_decoupled_keys
     let empty_val: Value = serde_json::from_slice(&empty_bytes).unwrap();
     assert_eq!(empty_val["models"].as_object().unwrap().len(), 2);
 
-    // 2. Full Gemini/Codex/Ollama (M334..=M395) + all 8 curated OpenRouter + 2 dynamic OpenRouter.
+    // 2. Full Gemini/Codex/Ollama (M334..=M395) + all 8 curated SandBase + 2 dynamic SandBase.
     let all_gemini: Vec<String> = companion_core::CURATED_GEMINI_MODELS
         .iter()
         .map(|m| m.id.to_string())
@@ -5434,14 +5434,14 @@ fn merge_available_models_with_openrouter_uses_disjoint_m700_band_decoupled_keys
         .iter()
         .map(|m| m.id.to_string())
         .collect();
-    let mut openrouter_models: Vec<String> = companion_core::CURATED_OPENROUTER_MODELS
+    let mut sandbase_models: Vec<String> = companion_core::CURATED_SANDBASE_MODELS
         .iter()
         .map(|m| m.id.to_string())
         .collect();
-    openrouter_models.push("mistralai/mistral-large:free".to_string());
-    openrouter_models.push("openai/o3-mini-high".to_string());
+    sandbase_models.push("mistralai/mistral-large:free".to_string());
+    sandbase_models.push("openai/o3-mini-high".to_string());
 
-    let merged_bytes = merge_available_models_with_openrouter(
+    let merged_bytes = merge_available_models_with_sandbase(
         &serde_json::to_vec(&upstream).unwrap(),
         &all_gemini,
         "gemini-helium",
@@ -5449,9 +5449,9 @@ fn merge_available_models_with_openrouter_uses_disjoint_m700_band_decoupled_keys
         "gpt-6.3-astra",
         &all_ollama,
         "kimi-k3.1-pro",
-        &openrouter_models,
+        &sandbase_models,
     )
-    .expect("merge with openrouter");
+    .expect("merge with sandbase");
     let merged: Value = serde_json::from_slice(&merged_bytes).unwrap();
     let models = merged["models"].as_object().unwrap();
     let grouped = merged["groupedModels"].as_object().unwrap();
@@ -5484,66 +5484,66 @@ fn merge_available_models_with_openrouter_uses_disjoint_m700_band_decoupled_keys
         "MODEL_PLACEHOLDER_M395"
     );
 
-    // Upstream M700 collision is preserved untouched; revised curated OpenRouter models are
+    // Upstream M700 collision is preserved untouched; revised curated SandBase models are
     // pinned at M719..=M740 leaving legacy M700..=M718 reserved untouched.
     assert_eq!(
         models["future-builtin-collision"]["model"],
         "MODEL_PLACEHOLDER_M700"
     );
     assert_eq!(
-        models["companion/or--anthropic~sclaude-opus-5.5-low"]["model"],
+        models["companion/sb--anthropic~sclaude-opus-5.5-low"]["model"],
         "MODEL_PLACEHOLDER_M719"
     );
     assert_eq!(
-        models["companion/or--anthropic~sclaude-opus-5.5-xhigh"]["model"],
+        models["companion/sb--anthropic~sclaude-opus-5.5-xhigh"]["model"],
         "MODEL_PLACEHOLDER_M722"
     );
     assert_eq!(
-        models["companion/or--anthropic~sclaude-sonnet-5.5-low"]["model"],
+        models["companion/sb--anthropic~sclaude-sonnet-5.5-low"]["model"],
         "MODEL_PLACEHOLDER_M723"
     );
     assert_eq!(
-        models["companion/or--openai~sgpt-6.3-astra-low"]["model"],
+        models["companion/sb--openai~sgpt-6.3-astra-low"]["model"],
         "MODEL_PLACEHOLDER_M741"
     );
     assert_eq!(
-        models["companion/or--google~sgemini-4-neon-low"]["model"],
+        models["companion/sb--google~sgemini-4-neon-low"]["model"],
         "MODEL_PLACEHOLDER_M730"
     );
     assert_eq!(
-        models["companion/or--moonshotai~skimi-k3.1-pro-medium"]["model"],
+        models["companion/sb--moonshotai~skimi-k3.1-pro-medium"]["model"],
         "MODEL_PLACEHOLDER_M733"
     );
     assert_eq!(
-        models["companion/or--deepseek-v4.1-flash-medium"]["model"],
+        models["companion/sb--deepseek-v4.1-flash-medium"]["model"],
         "MODEL_PLACEHOLDER_M747"
     );
     assert_eq!(
-        models["companion/or--deepseek-v4.1-flash-high"]["model"],
+        models["companion/sb--deepseek-v4.1-flash-high"]["model"],
         "MODEL_PLACEHOLDER_M748"
     );
     assert_eq!(
-        grouped["companion/or--deepseek-v4.1-flash"]["displayName"],
-        "DeepSeek V4.1 Flash (OpenRouter)"
+        grouped["companion/sb--deepseek-v4.1-flash"]["displayName"],
+        "DeepSeek V4.1 Flash (SandBase)"
     );
     assert_eq!(
-        models["companion/or--deepseek-v4.1-flash-high"]["modelUrl"],
-        "gemini-api://or--deepseek-v4.1-flash~ehigh"
+        models["companion/sb--deepseek-v4.1-flash-high"]["modelUrl"],
+        "gemini-api://sb--deepseek-v4.1-flash~ehigh"
     );
     assert_eq!(
-        models["companion/or--deepseek-v4.1-flash-high"]["maxTokens"],
+        models["companion/sb--deepseek-v4.1-flash-high"]["maxTokens"],
         1_048_576
     );
     assert_eq!(
-        models["companion/or--z-ai~sglm-5.4-medium"]["model"],
+        models["companion/sb--z-ai~sglm-5.4-medium"]["model"],
         "MODEL_PLACEHOLDER_M737"
     );
     assert_eq!(
-        models["companion/or--qwen~sqwen4-max-medium"]["model"],
+        models["companion/sb--qwen~sqwen4-max-medium"]["model"],
         "MODEL_PLACEHOLDER_M739"
     );
     assert_eq!(
-        models["companion/or--qwen~sqwen4-max-high"]["model"],
+        models["companion/sb--qwen~sqwen4-max-high"]["model"],
         "MODEL_PLACEHOLDER_M740"
     );
 
@@ -5551,21 +5551,21 @@ fn merge_available_models_with_openrouter_uses_disjoint_m700_band_decoupled_keys
     // - groupedModels key = companion/<base_slug>
     // - models{} & agentModelSorts key = companion/<base_slug>-<effort>
     // - modelUrl = gemini-api://<base_slug>~e<effort>
-    let sonnet_base = "companion/or--anthropic~sclaude-sonnet-5.5";
-    let sonnet_high = "companion/or--anthropic~sclaude-sonnet-5.5-high";
+    let sonnet_base = "companion/sb--anthropic~sclaude-sonnet-5.5";
+    let sonnet_high = "companion/sb--anthropic~sclaude-sonnet-5.5-high";
     assert!(grouped.contains_key(sonnet_base));
     assert_eq!(
         grouped[sonnet_base]["displayName"],
-        "Claude Sonnet 5.5 (OpenRouter)"
+        "Claude Sonnet 5.5 (SandBase)"
     );
     assert_eq!(grouped[sonnet_base]["defaultThinkingSuffix"], "medium");
     assert_eq!(
         models[sonnet_high]["modelUrl"],
-        "gemini-api://or--anthropic~sclaude-sonnet-5.5~ehigh"
+        "gemini-api://sb--anthropic~sclaude-sonnet-5.5~ehigh"
     );
     assert_eq!(
         models[sonnet_high]["displayName"],
-        "Claude Sonnet 5.5 (OpenRouter) (High)"
+        "Claude Sonnet 5.5 (SandBase) (High)"
     );
     assert_eq!(
         models[sonnet_high]["iconDetails"],
@@ -5574,7 +5574,7 @@ fn merge_available_models_with_openrouter_uses_disjoint_m700_band_decoupled_keys
     assert!(sort_ids.contains(&sonnet_high));
 
     // Curated Kimi icon mapping:
-    let kimi_high = "companion/or--moonshotai~skimi-k3.1-pro-high";
+    let kimi_high = "companion/sb--moonshotai~skimi-k3.1-pro-high";
     assert_eq!(
         models[kimi_high]["iconDetails"],
         model_icon_details_json(ModelIconFamily::Kimi)
@@ -5582,10 +5582,10 @@ fn merge_available_models_with_openrouter_uses_disjoint_m700_band_decoupled_keys
 
     // Dynamic models (including :free and -high):
 
-    let mistral_free = "companion/or--mistralai~smistral-large~cfree";
+    let mistral_free = "companion/sb--mistralai~smistral-large~cfree";
     assert_eq!(
         models[mistral_free]["modelUrl"],
-        "gemini-api://or--mistralai~smistral-large~cfree"
+        "gemini-api://sb--mistralai~smistral-large~cfree"
     );
     assert_eq!(
         models[mistral_free]["iconDetails"],
@@ -5599,13 +5599,13 @@ fn merge_available_models_with_openrouter_uses_disjoint_m700_band_decoupled_keys
         .unwrap();
     assert!(
         (760..=799).contains(&mistral_num),
-        "dynamic OpenRouter model must land in M760..=M799, got {mistral_enum}"
+        "dynamic SandBase model must land in M760..=M799, got {mistral_enum}"
     );
 
-    let o3_high = "companion/or--openai~so3-mini-high";
+    let o3_high = "companion/sb--openai~so3-mini-high";
     assert_eq!(
         models[o3_high]["modelUrl"],
-        "gemini-api://or--openai~so3-mini-high"
+        "gemini-api://sb--openai~so3-mini-high"
     );
     assert_eq!(
         models[o3_high]["iconDetails"],
@@ -5621,9 +5621,9 @@ fn merge_available_models_with_openrouter_uses_disjoint_m700_band_decoupled_keys
 }
 
 #[test]
-fn openrouter_slot_band_spills_dynamic_into_curated_and_skips_safely_when_all_100_occupied() {
+fn sandbase_slot_band_spills_dynamic_into_curated_and_skips_safely_when_all_100_occupied() {
     use super::slots::{
-        OPENROUTER_ENUM_END, OPENROUTER_ENUM_START, assign_openrouter_placeholder_enums,
+        SANDBASE_ENUM_END, SANDBASE_ENUM_START, assign_sandbase_placeholder_enums,
     };
 
     // 1. Occupy all 40 dynamic slots (M760..=M799) via upstream -> dynamic model spills to M700..=M759.
@@ -5631,7 +5631,7 @@ fn openrouter_slot_band_spills_dynamic_into_curated_and_skips_safely_when_all_10
         .map(|n| format!("MODEL_PLACEHOLDER_M{n}"))
         .collect();
     let dynamic_only = vec!["x-ai/grok-4".to_string()];
-    let spilled = assign_openrouter_placeholder_enums(&dynamic_only, &used_dynamic);
+    let spilled = assign_sandbase_placeholder_enums(&dynamic_only, &used_dynamic);
     let spilled_enum = spilled
         .get("x-ai/grok-4")
         .expect("must spill into M700..=M759");
@@ -5643,22 +5643,22 @@ fn openrouter_slot_band_spills_dynamic_into_curated_and_skips_safely_when_all_10
     assert!((700..=759).contains(&num), "got {spilled_enum}");
 
     // 2. Occupy ALL 100 slots (M700..=M799) -> fails safely without panicking or overwriting.
-    for n in OPENROUTER_ENUM_START..=OPENROUTER_ENUM_END {
+    for n in SANDBASE_ENUM_START..=SANDBASE_ENUM_END {
         used_dynamic.insert(format!("MODEL_PLACEHOLDER_M{n}"));
     }
     let full_models = vec![
         "anthropic/claude-opus-4.6".to_string(),
         "x-ai/grok-4".to_string(),
     ];
-    let assigned_when_full = assign_openrouter_placeholder_enums(&full_models, &used_dynamic);
+    let assigned_when_full = assign_sandbase_placeholder_enums(&full_models, &used_dynamic);
     assert!(
         assigned_when_full.is_empty(),
-        "must skip all OpenRouter slots when M700..=M799 are already occupied"
+        "must skip all SandBase slots when M700..=M799 are already occupied"
     );
 }
 
 #[test]
-fn openrouter_multi_variant_model_skips_atomically_under_slot_pressure_without_dangling_default_suffix()
+fn sandbase_multi_variant_model_skips_atomically_under_slot_pressure_without_dangling_default_suffix()
  {
     // Occupy M700..=M797 (leaving only 2 free slots: M798 and M799).
     // `anthropic/claude-opus-4.6` requires 4 slots (low, medium, high, xhigh) with default "high",
@@ -5685,7 +5685,7 @@ fn openrouter_multi_variant_model_skips_atomically_under_slot_pressure_without_d
     });
 
     // 1. Only claude-opus-5.5 enabled with 2 slots free -> skipped atomically, zero dangling entries.
-    let opus_only_bytes = merge_available_models_with_openrouter(
+    let opus_only_bytes = merge_available_models_with_sandbase(
         &serde_json::to_vec(&upstream).unwrap(),
         &[],
         "",
@@ -5701,20 +5701,20 @@ fn openrouter_multi_variant_model_skips_atomically_under_slot_pressure_without_d
     assert!(
         !opus_models
             .keys()
-            .any(|k| k.starts_with("companion/or--anthropic~sclaude-opus-5.5")),
+            .any(|k| k.starts_with("companion/sb--anthropic~sclaude-opus-5.5")),
         "claude-opus-5.5 must be skipped atomically when fewer than 4 slots remain"
     );
     assert!(
         !opus_only["groupedModels"]
             .as_object()
             .unwrap()
-            .contains_key("companion/or--anthropic~sclaude-opus-5.5"),
+            .contains_key("companion/sb--anthropic~sclaude-opus-5.5"),
         "skipped multi-variant model must not emit a groupedModels entry"
     );
 
     // 2. claude-opus-5.5 (needs 4) + deepseek-v4.1-flash (needs 2) with 2 slots free -> opus skipped,
     //    deepseek-v4.1-flash admitted cleanly into M798..=M799 with non-dangling defaultThinkingSuffix.
-    let mixed_bytes = merge_available_models_with_openrouter(
+    let mixed_bytes = merge_available_models_with_sandbase(
         &serde_json::to_vec(&upstream).unwrap(),
         &[],
         "",
@@ -5734,9 +5734,9 @@ fn openrouter_multi_variant_model_skips_atomically_under_slot_pressure_without_d
     assert!(
         !mixed_models
             .keys()
-            .any(|k| k.starts_with("companion/or--anthropic~sclaude-opus-5.5"))
+            .any(|k| k.starts_with("companion/sb--anthropic~sclaude-opus-5.5"))
     );
-    let ds_base = "companion/or--deepseek-v4.1-flash";
+    let ds_base = "companion/sb--deepseek-v4.1-flash";
     let ds_group = mixed_groups
         .get(ds_base)
         .expect("deepseek-v4.1-flash must fit cleanly in remaining 2 slots");
@@ -5760,10 +5760,10 @@ fn openrouter_multi_variant_model_skips_atomically_under_slot_pressure_without_d
 }
 
 #[test]
-fn merge_available_models_with_openrouter_hydrates_dynamic_metadata_and_caps_output_tokens() {
+fn merge_available_models_with_sandbase_hydrates_dynamic_metadata_and_caps_output_tokens() {
     use companion_core::{
-        FALLBACK_OPENROUTER_CONTEXT_WINDOW, FALLBACK_OPENROUTER_MAX_OUTPUT_TOKENS,
-        MAX_INJECTED_OPENROUTER_OUTPUT_TOKENS, OpenRouterModelPriceRecord,
+        FALLBACK_SANDBASE_CONTEXT_WINDOW, FALLBACK_SANDBASE_MAX_OUTPUT_TOKENS,
+        MAX_INJECTED_SANDBASE_OUTPUT_TOKENS, SandBaseModelPriceRecord,
         compute_compaction_window,
     };
 
@@ -5785,7 +5785,7 @@ fn merge_available_models_with_openrouter_hydrates_dynamic_metadata_and_caps_out
     // 1. Dynamic vision + reasoning model advertising a huge 944k max_output_tokens -> capped at 128k.
     metadata.insert(
         "x-ai/grok-4-vision".to_string(),
-        OpenRouterModelPriceRecord {
+        SandBaseModelPriceRecord {
             model_id: "x-ai/grok-4-vision".to_string(),
             display_name: "xAI: Grok 4 Vision".to_string(),
             context_length: Some(1_000_000),
@@ -5806,7 +5806,7 @@ fn merge_available_models_with_openrouter_hydrates_dynamic_metadata_and_caps_out
     //    clamped to max_tokens / 2 (65,536) so compaction window does not collapse to ~2,611.
     metadata.insert(
         "qwen/qwen4-coder:free".to_string(),
-        OpenRouterModelPriceRecord {
+        SandBaseModelPriceRecord {
             model_id: "qwen/qwen4-coder:free".to_string(),
             display_name: "Qwen4 Coder Free".to_string(),
             context_length: Some(131_072),
@@ -5826,7 +5826,7 @@ fn merge_available_models_with_openrouter_hydrates_dynamic_metadata_and_caps_out
     // 3. Metadata entry for a curated model must NOT override curated constants.
     metadata.insert(
         "anthropic/claude-sonnet-5.5".to_string(),
-        OpenRouterModelPriceRecord {
+        SandBaseModelPriceRecord {
             model_id: "anthropic/claude-sonnet-5.5".to_string(),
             display_name: "Stale Override".to_string(),
             context_length: Some(64_000),
@@ -5844,7 +5844,7 @@ fn merge_available_models_with_openrouter_hydrates_dynamic_metadata_and_caps_out
         },
     );
 
-    let merged_bytes = merge_available_models_with_openrouter_and_metadata(
+    let merged_bytes = merge_available_models_with_sandbase_and_metadata(
         &serde_json::to_vec(&upstream).unwrap(),
         &[],
         "",
@@ -5865,11 +5865,11 @@ fn merge_available_models_with_openrouter_hydrates_dynamic_metadata_and_caps_out
     let models = merged["models"].as_object().unwrap();
 
     // Dynamic vision + huge max_output_tokens model:
-    let grok = &models["companion/or--x-ai~sgrok-4-vision"];
+    let grok = &models["companion/sb--x-ai~sgrok-4-vision"];
     assert_eq!(grok["maxTokens"], 1_000_000);
     assert_eq!(
         grok["maxOutputTokens"],
-        MAX_INJECTED_OPENROUTER_OUTPUT_TOKENS
+        MAX_INJECTED_SANDBASE_OUTPUT_TOKENS
     );
     assert_eq!(grok["supportsImages"], true);
     assert_eq!(grok["supportsVideo"], false);
@@ -5880,7 +5880,7 @@ fn merge_available_models_with_openrouter_hydrates_dynamic_metadata_and_caps_out
     assert_eq!(grok["supportsThoughtCirculation"], true);
 
     // 131,072-context model with 128,000 raw max_out -> clamped to 65,536 (half of context):
-    let qwen_free = &models["companion/or--qwen~sqwen4-coder~cfree"];
+    let qwen_free = &models["companion/sb--qwen~sqwen4-coder~cfree"];
     assert_eq!(qwen_free["maxTokens"], 131_072);
     assert_eq!(qwen_free["maxOutputTokens"], 65_536);
     assert_eq!(qwen_free["supportsImages"], false);
@@ -5901,17 +5901,17 @@ fn merge_available_models_with_openrouter_hydrates_dynamic_metadata_and_caps_out
     );
 
     // Uncached dynamic slug uses safe fallback constants:
-    let uncached = &models["companion/or--mistralai~suncached-dynamic"];
-    assert_eq!(uncached["maxTokens"], FALLBACK_OPENROUTER_CONTEXT_WINDOW);
+    let uncached = &models["companion/sb--mistralai~suncached-dynamic"];
+    assert_eq!(uncached["maxTokens"], FALLBACK_SANDBASE_CONTEXT_WINDOW);
     assert_eq!(
         uncached["maxOutputTokens"],
-        FALLBACK_OPENROUTER_MAX_OUTPUT_TOKENS
+        FALLBACK_SANDBASE_MAX_OUTPUT_TOKENS
     );
     assert_eq!(uncached["supportsImages"], false);
     assert_eq!(uncached["supportsThinking"], false);
 
     // Curated model wins over metadata map:
-    let sonnet = &models["companion/or--anthropic~sclaude-sonnet-5.5-high"];
+    let sonnet = &models["companion/sb--anthropic~sclaude-sonnet-5.5-high"];
     assert_eq!(sonnet["maxTokens"], 1_000_000);
     assert_eq!(sonnet["maxOutputTokens"], 128_000);
     assert_eq!(sonnet["supportsImages"], true);

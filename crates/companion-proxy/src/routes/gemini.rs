@@ -91,7 +91,7 @@ pub(super) async fn proxy_gemini_handler(
             | RoutingSlugError::EmptyUpstreamModel
             | RoutingSlugError::InvalidUpstreamModel(_),
         ) => {
-            let msg = "unsupported model: only Gemini 3.8+ and Gemini 4+, supported OpenAI Codex, Ollama, Ollama Local, OpenRouter, or OpenCode Go models are supported (unset GOOGLE_GEMINI_BASE_URL to reach Gemini API directly)";
+            let msg = "unsupported model: only Gemini 3.8+ and Gemini 4+, supported OpenAI Codex, Ollama, Ollama Local, SandBase, or OpenCode Go models are supported (unset GOOGLE_GEMINI_BASE_URL to reach Gemini API directly)";
             #[cfg(feature = "dev-debug")]
             if let Some(session) = debug_session {
                 session.emit_early_json_error(StatusCode::BAD_REQUEST, msg, msg);
@@ -197,14 +197,14 @@ pub(super) async fn proxy_gemini_handler(
                 path_and_query.to_string(),
             )
         }
-        ProviderId::OpenRouter => {
-            let Some(openrouter) = active.openrouter_provider.as_ref() else {
-                let msg = "OpenRouter API key is not configured — add it in Antigravity Companion settings";
+        ProviderId::SandBase => {
+            let Some(sandbase) = active.sandbase_provider.as_ref() else {
+                let msg = "SandBase API key is not configured — add it in Antigravity Companion settings";
                 #[cfg(feature = "dev-debug")]
                 if let Some(mut session) = debug_session {
-                    session.set_provider(UsageOrigin::OpenRouterProxy.provider());
+                    session.set_provider(UsageOrigin::SandBaseProxy.provider());
                     let resolved = companion_core::resolve_upstream_model(
-                        ProviderId::OpenRouter,
+                        ProviderId::SandBase,
                         &routed.target.upstream_model,
                     );
                     session.set_model(Some(resolved.into_owned()));
@@ -213,8 +213,8 @@ pub(super) async fn proxy_gemini_handler(
                 return json_error_response(StatusCode::UNAUTHORIZED, msg);
             };
             (
-                Arc::clone(openrouter),
-                UsageOrigin::OpenRouterProxy,
+                Arc::clone(sandbase),
+                UsageOrigin::SandBaseProxy,
                 None,
                 path_and_query.to_string(),
             )
@@ -249,7 +249,7 @@ pub(super) async fn proxy_gemini_handler(
         ProviderId::OpenAiCodex => TelemetryProvider::OpenAiCodex,
         ProviderId::Ollama => TelemetryProvider::Ollama,
         ProviderId::OllamaLocal => TelemetryProvider::OllamaLocal,
-        ProviderId::OpenRouter => TelemetryProvider::OpenRouter,
+        ProviderId::SandBase => TelemetryProvider::SandBase,
         ProviderId::OpenCodeGo => TelemetryProvider::OpenCodeGo,
     };
 
@@ -261,7 +261,7 @@ pub(super) async fn proxy_gemini_handler(
         ProviderId::Gemini | ProviderId::OpenAiCodex | ProviderId::Ollama => {
             companion_core::canonicalize_model_id(&concrete_upstream)
         }
-        ProviderId::OllamaLocal | ProviderId::OpenRouter | ProviderId::OpenCodeGo => {
+        ProviderId::OllamaLocal | ProviderId::SandBase | ProviderId::OpenCodeGo => {
             concrete_upstream.into_owned()
         }
     };

@@ -1,6 +1,6 @@
 import {
-  CURATED_OPENROUTER_MODEL_CATALOG,
-  DEFAULT_ENABLED_OPENROUTER_MODELS,
+  CURATED_SANDBASE_MODEL_CATALOG,
+  DEFAULT_ENABLED_SANDBASE_MODELS,
 } from "./catalogs.ts";
 import {
   attachFloatingPopoverEvents,
@@ -9,19 +9,19 @@ import {
 } from "./codex_limits.ts";
 import { el, type TooltipController } from "./dom.ts";
 import {
-  buildOpenRouterChipTooltip,
+  buildSandBaseChipTooltip,
   buildPopoverNodes,
   computeCatalogSig,
   findCatalogModel,
   getZdrPolicyPopoverLines,
   hasColonModifier,
   shortLabelFromSlug,
-} from "./openrouter_catalog.ts";
-import { createOpenRouterLimitsView } from "./openrouter_limits.ts";
-import { createOpenRouterSearchTray } from "./openrouter_search_tray.ts";
+} from "./sandbase_catalog.ts";
+import { createSandBaseLimitsView } from "./sandbase_limits.ts";
+import { createSandBaseSearchTray } from "./sandbase_search_tray.ts";
 import {
   dedupeNormalizedModelIds,
-  normalizeOpenRouterConfigModelId,
+  normalizeSandBaseConfigModelId,
 } from "./placeholder_models.ts";
 import {
   createApiKeySection,
@@ -29,20 +29,20 @@ import {
   type ApiKeyProviderActions,
   type ModelChipItem,
 } from "./provider_card.ts";
-import type { AppState, OpenRouterModelInfo } from "./types.ts";
+import type { AppState, SandBaseModelInfo } from "./types.ts";
 
-export const OPENROUTER_KEY_PORTAL_URL = "https://openrouter.ai/keys";
-export const OPENROUTER_KEY_PORTAL_DISPLAY = "openrouter.ai/keys";
+export const SANDBASE_KEY_PORTAL_URL = "https://www.sandbase.ai/docs/getting-started/api-keys";
+export const SANDBASE_KEY_PORTAL_DISPLAY = "sandbase.ai/keys";
 
 export const ZDR_SUBTITLE_OFF = "Standard & ZDR endpoints";
 export const ZDR_SUBTITLE_ON = "Enforces ZDR on requests \u00b7 blocks non-ZDR models";
 
-export interface OpenRouterSettingsActions extends ApiKeyProviderActions {
+export interface SandBaseSettingsActions extends ApiKeyProviderActions {
   onToggleZdr: (enabled: boolean) => void;
   onRefreshCatalog: () => void;
 }
 
-export interface OpenRouterSettingsController {
+export interface SandBaseSettingsController {
   root: HTMLElement;
   update: (state: AppState, writeBusy: boolean) => void;
   clearKeyInputDom: () => void;
@@ -51,24 +51,24 @@ export interface OpenRouterSettingsController {
   destroy: () => void;
 }
 
-export function createOpenRouterSettingsCard(
-  actions: OpenRouterSettingsActions,
+export function createSandBaseSettingsCard(
+  actions: SandBaseSettingsActions,
   tooltip: TooltipController,
-): OpenRouterSettingsController {
+): SandBaseSettingsController {
   const freeTierTag = el("span", "tag tag-brand tag-xs");
   freeTierTag.hidden = true;
 
   const keySection = createApiKeySection({
-    provider: "openrouter",
-    title: "OpenRouter",
-    inputId: "openrouter-api-key",
-    inputLabel: "OpenRouter API key",
-    unconfiguredPlaceholder: "Paste OpenRouter API key (sk-or-v1-\u2026)",
-    replacePlaceholder: "Paste new OpenRouter API key",
-    confirmClearPrompt: "Remove stored OpenRouter API key?",
+    provider: "sandbase",
+    title: "SandBase",
+    inputId: "sandbase-api-key",
+    inputLabel: "SandBase API key",
+    unconfiguredPlaceholder: "Paste SandBase API key (sk-or-v1-\u2026)",
+    replacePlaceholder: "Paste new SandBase API key",
+    confirmClearPrompt: "Remove stored SandBase API key?",
     configuredFallbackText: "Key saved",
-    keyPortalUrl: OPENROUTER_KEY_PORTAL_URL,
-    keyPortalDisplay: OPENROUTER_KEY_PORTAL_DISPLAY,
+    keyPortalUrl: SANDBASE_KEY_PORTAL_URL,
+    keyPortalDisplay: SANDBASE_KEY_PORTAL_DISPLAY,
     getKeyVisibility: "when-editing",
     feedbackTarget: "split-inline-and-line",
     headerExtras: [freeTierTag],
@@ -88,12 +88,12 @@ export function createOpenRouterSettingsCard(
   const unconfiguredNoteEl = el(
     "div",
     "status-line",
-    "Save an OpenRouter API key to activate 6 curated frontier coding models and browse coding-ready models.",
+    "Save an SandBase API key to activate 6 curated frontier coding models and browse coding-ready models.",
   );
   card.append(unconfiguredNoteEl);
 
   // 6-State Spend & Credit Limit Strip
-  const limitsView = createOpenRouterLimitsView();
+  const limitsView = createSandBaseLimitsView();
   card.append(limitsView.root);
 
   // Tier 3 Zero Data Retention (ZDR) Switch Section
@@ -152,8 +152,8 @@ export function createOpenRouterSettingsCard(
   // Enabled Models & Option A+ Inline Search Section
   const catalogSyncBtn = el("button", "or-refresh-btn", "\u21bb");
   catalogSyncBtn.type = "button";
-  catalogSyncBtn.title = "Refresh OpenRouter model catalog & ZDR endpoints";
-  catalogSyncBtn.setAttribute("aria-label", "Refresh OpenRouter model catalog");
+  catalogSyncBtn.title = "Refresh SandBase model catalog & ZDR endpoints";
+  catalogSyncBtn.setAttribute("aria-label", "Refresh SandBase model catalog");
   catalogSyncBtn.addEventListener("click", () => {
     actions.onRefreshCatalog();
   });
@@ -166,7 +166,7 @@ export function createOpenRouterSettingsCard(
   catalogNoteEl.setAttribute("role", "status");
   catalogNoteEl.hidden = true;
 
-  const searchTray = createOpenRouterSearchTray({
+  const searchTray = createSandBaseSearchTray({
     scrollRoot: card,
     onToggleModel: (modelId) => actions.onToggleModel(modelId),
     onEnableZdr: () => actions.onToggleZdr(true),
@@ -174,10 +174,10 @@ export function createOpenRouterSettingsCard(
   });
 
   const chipStripCtrl = createModelChipStrip({
-    ariaLabel: "Enabled OpenRouter models",
+    ariaLabel: "Enabled SandBase models",
     tooltip,
     countClass: "sec-count num",
-    initialCountText: `${DEFAULT_ENABLED_OPENROUTER_MODELS.length} enabled`,
+    initialCountText: `${DEFAULT_ENABLED_SANDBASE_MODELS.length} enabled`,
     feedbackPlacement: "count",
     headerRightExtras: [catalogSyncBtn],
     belowChipsSlot: zdrChipWarnEl,
@@ -216,37 +216,37 @@ export function createOpenRouterSettingsCard(
     actions.onToggleZdr(nextZdr);
   });
 
-  const curatedCatalogIds = new Set(CURATED_OPENROUTER_MODEL_CATALOG.map((m) => m.id));
+  const curatedCatalogIds = new Set(CURATED_SANDBASE_MODEL_CATALOG.map((m) => m.id));
 
   const update = (state: AppState, writeBusy: boolean): void => {
     const snap = state.snapshot;
-    const orCfg = snap?.config.providers.openrouter;
+    const orCfg = snap?.config.providers.sandbase;
     const configured = orCfg?.api_key_configured === true;
     const apiKeyHint = orCfg?.api_key_hint ?? null;
     const zdrOnly = orCfg?.zdr_only === true;
     const enabledList = dedupeNormalizedModelIds(
-      orCfg?.enabled_models ?? DEFAULT_ENABLED_OPENROUTER_MODELS,
-      normalizeOpenRouterConfigModelId,
+      orCfg?.enabled_models ?? DEFAULT_ENABLED_SANDBASE_MODELS,
+      normalizeSandBaseConfigModelId,
     );
     const enabledSet = new Set(enabledList);
 
-    const draft = state.openrouterApiKeyDraft ?? "";
-    const keyEditOpen = state.openrouterKeyEditOpen === true;
-    const clearConfirmOpen = state.openrouterClearConfirmOpen === true;
-    const saving = state.openrouterSaving === true;
-    const testing = state.openrouterTesting === true;
-    const clearing = state.openrouterClearing === true;
-    const zdrSaving = state.openrouterZdrSaving === true;
-    const keyFeedback = state.openrouterKeyFeedback ?? null;
-    const modelFeedback = state.openrouterModelFeedback ?? null;
-    const keyStatus = snap?.openrouter_key_status ?? null;
+    const draft = state.sandbaseApiKeyDraft ?? "";
+    const keyEditOpen = state.sandbaseKeyEditOpen === true;
+    const clearConfirmOpen = state.sandbaseClearConfirmOpen === true;
+    const saving = state.sandbaseSaving === true;
+    const testing = state.sandbaseTesting === true;
+    const clearing = state.sandbaseClearing === true;
+    const zdrSaving = state.sandbaseZdrSaving === true;
+    const keyFeedback = state.sandbaseKeyFeedback ?? null;
+    const modelFeedback = state.sandbaseModelFeedback ?? null;
+    const keyStatus = snap?.sandbase_key_status ?? null;
     const keyStaleError = keyStatus?.last_error ?? null;
-    const catalog: ReadonlyArray<OpenRouterModelInfo> | null = state.openrouterCatalog ?? null;
-    const catalogLoading = state.openrouterCatalogLoading === true;
-    const catalogError = state.openrouterCatalogError ?? null;
-    const catalogNote = state.openrouterCatalogNote ?? null;
-    const zdrFetched = state.openrouterZdrFetched === true;
-    const zdrError = state.openrouterZdrError ?? null;
+    const catalog: ReadonlyArray<SandBaseModelInfo> | null = state.sandbaseCatalog ?? null;
+    const catalogLoading = state.sandbaseCatalogLoading === true;
+    const catalogError = state.sandbaseCatalogError ?? null;
+    const catalogNote = state.sandbaseCatalogNote ?? null;
+    const zdrFetched = state.sandbaseZdrFetched === true;
+    const zdrError = state.sandbaseZdrError ?? null;
 
     const canCall = state.connected && !state.standalone;
     currentZdrOnly = zdrOnly;
@@ -366,13 +366,13 @@ export function createOpenRouterSettingsCard(
         badge,
         tooltip: {
           kind: "info",
-          content: buildOpenRouterChipTooltip(id, label, catalogMatch, zdrFetched),
+          content: buildSandBaseChipTooltip(id, label, catalogMatch, zdrFetched),
         },
       };
     };
 
     const chipItems: ModelChipItem[] = [
-      ...CURATED_OPENROUTER_MODEL_CATALOG.map((c) => buildChipItem(c.id, c.label, false)),
+      ...CURATED_SANDBASE_MODEL_CATALOG.map((c) => buildChipItem(c.id, c.label, false)),
       ...extraPinnedIds.map((id) => {
         const match = findCatalogModel(catalog, id);
         return buildChipItem(
@@ -439,8 +439,8 @@ export function createOpenRouterSettingsCard(
       catalog,
       catalogLoading,
       catalogError,
-      totalCount: state.openrouterCatalogTotalCount ?? 0,
-      codingReadyCount: state.openrouterCatalogCodingReadyCount ?? 0,
+      totalCount: state.sandbaseCatalogTotalCount ?? 0,
+      codingReadyCount: state.sandbaseCatalogCodingReadyCount ?? 0,
       enabledIds: enabledSet,
       enabledList,
       catalogSig,

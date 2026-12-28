@@ -123,7 +123,7 @@ export function hasConfiguredByomProvider(
     snapshot.config.providers.codex.authenticated ||
     snapshot.config.providers.ollama.api_key_configured ||
     snapshot.config.providers.ollama_local?.enabled === true ||
-    snapshot.config.providers.openrouter.api_key_configured
+    snapshot.config.providers.sandbase.api_key_configured
   );
 }
 
@@ -177,9 +177,9 @@ export function isWriteInFlight(state: AppState, excludeOpenCodeGo = false): boo
     state.ollamaSaving ||
     state.ollamaClearing ||
     state.ollamaLocalBusy === true ||
-    state.openrouterSaving === true ||
-    state.openrouterClearing === true ||
-    state.openrouterZdrSaving === true ||
+    state.sandbaseSaving === true ||
+    state.sandbaseClearing === true ||
+    state.sandbaseZdrSaving === true ||
     (!excludeOpenCodeGo && state.opencodeGoBusy === true)
   );
 }
@@ -496,23 +496,23 @@ export function createInitialAppState(): AppState {
     ollamaKeyFeedback: null,
     ollamaModelFeedback: null,
 
-    openrouterApiKeyDraft: "",
-    openrouterKeyEditOpen: false,
-    openrouterClearConfirmOpen: false,
-    openrouterSaving: false,
-    openrouterTesting: false,
-    openrouterClearing: false,
-    openrouterKeyFeedback: null,
-    openrouterModelFeedback: null,
-    openrouterCatalog: null,
-    openrouterCatalogTotalCount: 0,
-    openrouterCatalogCodingReadyCount: 0,
-    openrouterCatalogLoading: false,
-    openrouterCatalogError: null,
-    openrouterCatalogNote: null,
-    openrouterZdrFetched: false,
-    openrouterZdrError: null,
-    openrouterZdrSaving: false,
+    sandbaseApiKeyDraft: "",
+    sandbaseKeyEditOpen: false,
+    sandbaseClearConfirmOpen: false,
+    sandbaseSaving: false,
+    sandbaseTesting: false,
+    sandbaseClearing: false,
+    sandbaseKeyFeedback: null,
+    sandbaseModelFeedback: null,
+    sandbaseCatalog: null,
+    sandbaseCatalogTotalCount: 0,
+    sandbaseCatalogCodingReadyCount: 0,
+    sandbaseCatalogLoading: false,
+    sandbaseCatalogError: null,
+    sandbaseCatalogNote: null,
+    sandbaseZdrFetched: false,
+    sandbaseZdrError: null,
+    sandbaseZdrSaving: false,
 
     opencodeGoBusy: false,
     openCodeGoConfigured: false,

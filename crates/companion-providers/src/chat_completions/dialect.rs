@@ -17,9 +17,9 @@ pub struct ObservedCallCost {
     pub cached_tokens: u64,
     pub cache_write_tokens: u64,
     pub reasoning_tokens: u64,
-    /// Exact USD billed by OpenRouter (`usage.cost`), if finite & >= 0.0.
+    /// Exact USD billed by SandBase (`usage.cost`), if finite & >= 0.0.
     /// Semantics: when `is_byok == false`, this is the TOTAL billed USD (do NOT add
-    /// `upstream_inference_cost_usd` on top); when `is_byok == true`, this is OpenRouter's
+    /// `upstream_inference_cost_usd` on top); when `is_byok == true`, this is SandBase's
     /// platform fee and `upstream_inference_cost_usd` is the separate upstream inference cost.
     pub cost_usd: Option<f64>,
     /// Upstream inference cost (`usage.cost_details.upstream_inference_cost`), finite & >= 0.0.
@@ -58,16 +58,16 @@ pub enum ReasoningRequestFormat {
     None,
     /// OpenAI standard: `"reasoning_effort": "low"|"medium"|"high"`.
     OpenAiEffort,
-    /// OpenRouter unified: `"reasoning": { "effort": ... }` or `"reasoning": { "max_tokens": ... }`.
-    OpenRouterObject,
+    /// SandBase unified: `"reasoning": { "effort": ... }` or `"reasoning": { "max_tokens": ... }`.
+    SandBaseObject,
 }
 
 /// Provider-specific dialect parameterizing [`super::ChatCompletionAdapter`].
 pub trait ChatCompletionDialect: Send + Sync {
-    /// Short provider identifier for logs/errors (e.g. `"openrouter"`).
+    /// Short provider identifier for logs/errors (e.g. `"sandbase"`).
     fn provider_name(&self) -> &'static str;
 
-    /// Human-readable label for sanitized Gemini error messages (e.g. `"OpenRouter"`).
+    /// Human-readable label for sanitized Gemini error messages (e.g. `"SandBase"`).
     fn provider_display_name(&self) -> &'static str;
 
     /// Relative path appended to `base_url` (e.g. `"/chat/completions"`).
@@ -75,7 +75,7 @@ pub trait ChatCompletionDialect: Send + Sync {
         "/chat/completions"
     }
 
-    /// Synthetic `responseId` prefix when upstream omits/invalidates `id` (e.g. `"agyc-or-"`).
+    /// Synthetic `responseId` prefix when upstream omits/invalidates `id` (e.g. `"agyc-sb-"`).
     fn synthetic_response_id_prefix(&self) -> &'static str {
         "agyc-cc-"
     }
@@ -100,7 +100,7 @@ pub trait ChatCompletionDialect: Send + Sync {
         Box::pin(async move { result })
     }
 
-    /// Static extra HTTP headers (e.g., `HTTP-Referer`, `X-Title` for OpenRouter).
+    /// Static extra HTTP headers (e.g., `HTTP-Referer`, `X-Title` for SandBase).
     fn extra_headers(&self) -> Vec<(HeaderName, HeaderValue)> {
         Vec::new()
     }
@@ -171,7 +171,7 @@ pub trait ChatCompletionDialect: Send + Sync {
     }
 
     /// Whether to unwrap stringified nested JSON tool-call arguments against the declared tool
-    /// schemas (default `false`, keeping OpenRouter and standard dialects untouched).
+    /// schemas (default `false`, keeping SandBase and standard dialects untouched).
     fn repair_stringified_tool_args(&self) -> bool {
         false
     }

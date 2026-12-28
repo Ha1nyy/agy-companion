@@ -56,7 +56,7 @@ pub(super) enum AuthSource {
 
 impl AuthSource {
     /// Current valid API key, or `NotAuthenticated`. Store lookups stat the auth file and
-    /// re-read it only when it changed (same blocking profile as the OpenRouter dialect).
+    /// re-read it only when it changed (same blocking profile as the SandBase dialect).
     pub(super) fn resolve_bearer_secret(&self) -> Result<SecretString, ProviderError> {
         let creds = match self {
             Self::Static(c) => c.clone(),

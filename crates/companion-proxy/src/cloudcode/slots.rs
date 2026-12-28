@@ -1,12 +1,12 @@
 use std::collections::{HashMap, HashSet};
 
 use companion_core::{
-    CURATED_CODEX_MODELS, CURATED_OLLAMA_MODELS, CURATED_OPENROUTER_MODELS, LocalOllamaModelInfo,
-    OllamaThinkingSupport, OpenRouterReasoningEffort, find_curated_ollama_model,
-    find_curated_openrouter_model, is_codex_model, is_ollama_model, is_opencode_go_model,
+    CURATED_CODEX_MODELS, CURATED_OLLAMA_MODELS, CURATED_SANDBASE_MODELS, LocalOllamaModelInfo,
+    OllamaThinkingSupport, SandBaseReasoningEffort, find_curated_ollama_model,
+    find_curated_sandbase_model, is_codex_model, is_ollama_model, is_opencode_go_model,
     is_supported_gemini_model, model_capability_sort_key, normalize_ollama_config_model_id,
-    normalize_openrouter_config_model_id, opencode_go_picker_efforts, opencode_go_upstream_model,
-    validate_ollama_local_model_id, validate_openrouter_config_model_id,
+    normalize_sandbase_config_model_id, opencode_go_picker_efforts, opencode_go_upstream_model,
+    validate_ollama_local_model_id, validate_sandbase_config_model_id,
 };
 use serde_json::{Map, Value};
 
@@ -15,20 +15,20 @@ const PLACEHOLDER_ENUM_START: u32 = 334;
 const PLACEHOLDER_ENUM_END: u32 = 399;
 const PLACEHOLDER_ENUM_COUNT: u32 = PLACEHOLDER_ENUM_END - PLACEHOLDER_ENUM_START + 1;
 
-// Disjoint OpenRouter placeholder enum band (MODEL_PLACEHOLDER_M700..=M799, 100 slots):
-// - M700..=M759 (60 slots): pinned curated OpenRouter models & effort variants.
-// - M760..=M799 (40 slots): deterministic FNV-1a hashed dynamic/user-added OpenRouter models.
+// Disjoint SandBase placeholder enum band (MODEL_PLACEHOLDER_M700..=M799, 100 slots):
+// - M700..=M759 (60 slots): pinned curated SandBase models & effort variants.
+// - M760..=M799 (40 slots): deterministic FNV-1a hashed dynamic/user-added SandBase models.
 // Leaves M334..=M399 completely untouched (zero shift to Gemini/Codex/Ollama) and preserves an
 // 18-slot safety buffer (M682..=M699) above known Antigravity built-ins.
-pub(super) const OPENROUTER_ENUM_START: u32 = 700;
-pub(super) const OPENROUTER_CURATED_END: u32 = 759;
-pub(super) const OPENROUTER_DYNAMIC_START: u32 = 760;
-pub(super) const OPENROUTER_ENUM_END: u32 = 799;
-const OPENROUTER_CURATED_SPAN: u32 = OPENROUTER_CURATED_END - OPENROUTER_ENUM_START + 1;
-const OPENROUTER_DYNAMIC_SPAN: u32 = OPENROUTER_ENUM_END - OPENROUTER_DYNAMIC_START + 1;
+pub(super) const SANDBASE_ENUM_START: u32 = 700;
+pub(super) const SANDBASE_CURATED_END: u32 = 759;
+pub(super) const SANDBASE_DYNAMIC_START: u32 = 760;
+pub(super) const SANDBASE_ENUM_END: u32 = 799;
+const SANDBASE_CURATED_SPAN: u32 = SANDBASE_CURATED_END - SANDBASE_ENUM_START + 1;
+const SANDBASE_DYNAMIC_SPAN: u32 = SANDBASE_ENUM_END - SANDBASE_DYNAMIC_START + 1;
 
 // Disjoint OpenCode Go placeholder enum band (MODEL_PLACEHOLDER_M800..=M899, 100 slots), right
-// after the OpenRouter band. OpenCode Go mirrors a live upstream catalog (dozens of models, each
+// after the SandBase band. OpenCode Go mirrors a live upstream catalog (dozens of models, each
 // effort variant taking one slot), so it gets its own band instead of competing with the
 // curated Gemini/Codex/Ollama slots in M334..=M399. Slots are FNV-1a hashed per variant key with
 // linear probing, so a model keeps its enum across catalog refreshes.
@@ -38,7 +38,7 @@ const OPENCODE_GO_ENUM_SPAN: u32 = OPENCODE_GO_ENUM_END - OPENCODE_GO_ENUM_START
 
 // Disjoint Local Ollama placeholder enum band (MODEL_PLACEHOLDER_M900..=M999, 100 slots),
 // immediately above OpenCode Go (`M800..=M899`). Keeps existing Gemini/Codex/Ollama Cloud
-// (`M334..=M399`), OpenRouter (`M700..=M799`), and OpenCode Go (`M800..=M899`) bindings immutable.
+// (`M334..=M399`), SandBase (`M700..=M799`), and OpenCode Go (`M800..=M899`) bindings immutable.
 pub(super) const OLLAMA_LOCAL_ENUM_START: u32 = 900;
 pub(super) const OLLAMA_LOCAL_ENUM_END: u32 = 999;
 const OLLAMA_LOCAL_ENUM_SPAN: u32 = OLLAMA_LOCAL_ENUM_END - OLLAMA_LOCAL_ENUM_START + 1;
@@ -194,13 +194,13 @@ const OLLAMA_OFF_STANDARD_GEMINI_LEVELS: &[ThinkingVariant] =
 
 const OLLAMA_OFF_ON_LEVELS: &[ThinkingVariant] = &[OFF_VARIANT, ON_VARIANT];
 
-const OPENROUTER_MED_HIGH_LEVELS: &[ThinkingVariant] = &[MEDIUM_VARIANT, HIGH_VARIANT];
+const SANDBASE_MED_HIGH_LEVELS: &[ThinkingVariant] = &[MEDIUM_VARIANT, HIGH_VARIANT];
 
-// Canonical collision-free preferred offsets inside M700..=M759 for curated OpenRouter models.
-// Offsets are relative to OPENROUTER_ENUM_START (700) so persisted bindings never shift:
-// - 0..=18  (M700..=M718): reserved legacy curated OpenRouter slots (kept untouched).
-// - 19..=46 (M719..=M746): current 8 curated OpenRouter models (plus reserved legacy gpt-6.2-astra at M726..=M729 and deepseek/deepseek-v4.1-flash at M735..=M736).
-const OPENROUTER_CURATED_SLOT_TABLE: &[(&str, u32)] = &[
+// Canonical collision-free preferred offsets inside M700..=M759 for curated SandBase models.
+// Offsets are relative to SANDBASE_ENUM_START (700) so persisted bindings never shift:
+// - 0..=18  (M700..=M718): reserved legacy curated SandBase slots (kept untouched).
+// - 19..=46 (M719..=M746): current 8 curated SandBase models (plus reserved legacy gpt-6.2-astra at M726..=M729 and deepseek/deepseek-v4.1-flash at M735..=M736).
+const SANDBASE_CURATED_SLOT_TABLE: &[(&str, u32)] = &[
     // Legacy anthropic/claude-opus-4.6 (M700..=M703, reserved)
     ("anthropic/claude-opus-4.6-low", 0),
     ("anthropic/claude-opus-4.6-medium", 1),
@@ -222,7 +222,7 @@ const OPENROUTER_CURATED_SLOT_TABLE: &[(&str, u32)] = &[
     // Legacy deepseek/deepseek-r1 (M714..=M715, reserved)
     ("deepseek/deepseek-r1-medium", 14),
     ("deepseek/deepseek-r1-high", 15),
-    // Legacy single-variant curated OpenRouter models (M716..=M718, reserved)
+    // Legacy single-variant curated SandBase models (M716..=M718, reserved)
     ("deepseek/deepseek-v3.2", 16),
     ("qwen/qwen3-coder", 17),
     ("meta-llama/llama-4-maverick", 18),
@@ -528,26 +528,26 @@ pub(super) fn ollama_model_sort_key(model_id: &str) -> (usize, &str) {
     (tier, model_id)
 }
 
-pub(super) fn openrouter_variants_for_model(canonical_id: &str) -> &'static [ThinkingVariant] {
-    let Some(curated) = find_curated_openrouter_model(canonical_id) else {
+pub(super) fn sandbase_variants_for_model(canonical_id: &str) -> &'static [ThinkingVariant] {
+    let Some(curated) = find_curated_sandbase_model(canonical_id) else {
         return &[];
     };
     match curated.effort_variants {
         [
-            OpenRouterReasoningEffort::Low,
-            OpenRouterReasoningEffort::Medium,
-            OpenRouterReasoningEffort::High,
-            OpenRouterReasoningEffort::XHigh,
+            SandBaseReasoningEffort::Low,
+            SandBaseReasoningEffort::Medium,
+            SandBaseReasoningEffort::High,
+            SandBaseReasoningEffort::XHigh,
         ] => XHIGH_GEMINI_LEVELS,
         [
-            OpenRouterReasoningEffort::Low,
-            OpenRouterReasoningEffort::Medium,
-            OpenRouterReasoningEffort::High,
+            SandBaseReasoningEffort::Low,
+            SandBaseReasoningEffort::Medium,
+            SandBaseReasoningEffort::High,
         ] => STANDARD_GEMINI_LEVELS,
         [
-            OpenRouterReasoningEffort::Medium,
-            OpenRouterReasoningEffort::High,
-        ] => OPENROUTER_MED_HIGH_LEVELS,
+            SandBaseReasoningEffort::Medium,
+            SandBaseReasoningEffort::High,
+        ] => SANDBASE_MED_HIGH_LEVELS,
         _ => &[],
     }
 }
@@ -644,37 +644,37 @@ pub(super) fn assign_opencode_go_placeholder_enums(
     assigned
 }
 
-pub(super) fn openrouter_default_thinking_suffix(canonical_id: &str) -> Option<&'static str> {
-    find_curated_openrouter_model(canonical_id)?
+pub(super) fn sandbase_default_thinking_suffix(canonical_id: &str) -> Option<&'static str> {
+    find_curated_sandbase_model(canonical_id)?
         .default_effort
-        .map(OpenRouterReasoningEffort::as_str)
+        .map(SandBaseReasoningEffort::as_str)
 }
 
-pub(super) fn openrouter_effort_for_suffix(suffix: &str) -> Option<OpenRouterReasoningEffort> {
-    suffix.parse::<OpenRouterReasoningEffort>().ok()
+pub(super) fn sandbase_effort_for_suffix(suffix: &str) -> Option<SandBaseReasoningEffort> {
+    suffix.parse::<SandBaseReasoningEffort>().ok()
 }
 
-pub(super) fn openrouter_model_sort_key(model_id: &str) -> (usize, &str) {
-    let tier = CURATED_OPENROUTER_MODELS
+pub(super) fn sandbase_model_sort_key(model_id: &str) -> (usize, &str) {
+    let tier = CURATED_SANDBASE_MODELS
         .iter()
         .position(|m| m.id == model_id)
-        .unwrap_or(CURATED_OPENROUTER_MODELS.len());
+        .unwrap_or(CURATED_SANDBASE_MODELS.len());
     (tier, model_id)
 }
 
-pub(super) fn select_openrouter_models(openrouter_models: &[String]) -> Vec<String> {
+pub(super) fn select_sandbase_models(sandbase_models: &[String]) -> Vec<String> {
     let mut seen: HashSet<String> = HashSet::new();
     let mut selected: Vec<String> = Vec::new();
-    for raw in openrouter_models {
-        let norm = normalize_openrouter_config_model_id(raw);
+    for raw in sandbase_models {
+        let norm = normalize_sandbase_config_model_id(raw);
         if !norm.is_empty()
-            && validate_openrouter_config_model_id(&norm).is_ok()
+            && validate_sandbase_config_model_id(&norm).is_ok()
             && seen.insert(norm.as_ref().to_string())
         {
             selected.push(norm.into_owned());
         }
     }
-    selected.sort_by(|a, b| openrouter_model_sort_key(a).cmp(&openrouter_model_sort_key(b)));
+    selected.sort_by(|a, b| sandbase_model_sort_key(a).cmp(&sandbase_model_sort_key(b)));
     selected
 }
 
@@ -1089,27 +1089,27 @@ fn claim_range_slot(
     None
 }
 
-/// Assigns deterministic placeholder enums inside the disjoint `M700..=M799` OpenRouter band:
+/// Assigns deterministic placeholder enums inside the disjoint `M700..=M799` SandBase band:
 /// - Atomically admits models whose full variant set fits in the remaining free slots of
 ///   `M700..=M799` (never partially allocating a subset of a multi-variant model's efforts).
-/// - Pass 1: curated OpenRouter models/variants in `M700..=M759` (spilling to `M760..=M799` only
+/// - Pass 1: curated SandBase models/variants in `M700..=M759` (spilling to `M760..=M799` only
 ///   if an upstream built-in occupies all curated slots).
-/// - Pass 2: dynamic/user-added OpenRouter models via `760 + (fnv1a_64(key) % 40)` with linear
+/// - Pass 2: dynamic/user-added SandBase models via `760 + (fnv1a_64(key) % 40)` with linear
 ///   probing over `M760..=M799`, spilling over into free `M700..=M759` if `M760..=M799` is full.
 /// - Never overwrites any enum already present in `used_enums`; logs a single warning and skips
 ///   excess models gracefully if `M700..=M799` lacks enough free slots.
-pub(super) fn assign_openrouter_placeholder_enums(
+pub(super) fn assign_sandbase_placeholder_enums(
     selected_models: &[String],
     used_enums: &HashSet<String>,
 ) -> HashMap<String, String> {
-    let mut remaining_slots = (OPENROUTER_ENUM_START..=OPENROUTER_ENUM_END)
+    let mut remaining_slots = (SANDBASE_ENUM_START..=SANDBASE_ENUM_END)
         .filter(|n| !used_enums.contains(&format!("MODEL_PLACEHOLDER_M{n}")))
         .count();
 
     let mut admitted_models: Vec<&String> = Vec::with_capacity(selected_models.len());
     let mut skipped_count: usize = 0;
     for canonical_id in selected_models {
-        let needed_for_model = openrouter_variants_for_model(canonical_id).len().max(1);
+        let needed_for_model = sandbase_variants_for_model(canonical_id).len().max(1);
         if remaining_slots >= needed_for_model {
             remaining_slots -= needed_for_model;
             admitted_models.push(canonical_id);
@@ -1121,7 +1121,7 @@ pub(super) fn assign_openrouter_placeholder_enums(
     let mut used = used_enums.clone();
     let mut needed: HashSet<String> = HashSet::new();
     for canonical_id in &admitted_models {
-        let variants = openrouter_variants_for_model(canonical_id);
+        let variants = sandbase_variants_for_model(canonical_id);
         if variants.is_empty() {
             needed.insert((*canonical_id).clone());
         } else {
@@ -1134,18 +1134,18 @@ pub(super) fn assign_openrouter_placeholder_enums(
     let mut assigned = HashMap::with_capacity(needed.len());
 
     // Pass 1: Curated variants in fixed canonical order inside M700..=M759.
-    for &(slot_key, preferred_offset) in OPENROUTER_CURATED_SLOT_TABLE {
+    for &(slot_key, preferred_offset) in SANDBASE_CURATED_SLOT_TABLE {
         if needed.remove(slot_key) {
             let slot = claim_range_slot(
-                OPENROUTER_ENUM_START,
-                OPENROUTER_CURATED_SPAN,
+                SANDBASE_ENUM_START,
+                SANDBASE_CURATED_SPAN,
                 preferred_offset,
                 &mut used,
             )
             .or_else(|| {
                 claim_range_slot(
-                    OPENROUTER_DYNAMIC_START,
-                    OPENROUTER_DYNAMIC_SPAN,
+                    SANDBASE_DYNAMIC_START,
+                    SANDBASE_DYNAMIC_SPAN,
                     0,
                     &mut used,
                 )
@@ -1162,7 +1162,7 @@ pub(super) fn assign_openrouter_placeholder_enums(
     let mut remaining_models: Vec<&String> = admitted_models;
     remaining_models.sort();
     for canonical_id in remaining_models {
-        let variants = openrouter_variants_for_model(canonical_id);
+        let variants = sandbase_variants_for_model(canonical_id);
         let keys: Vec<String> = if variants.is_empty() {
             vec![canonical_id.clone()]
         } else {
@@ -1174,15 +1174,15 @@ pub(super) fn assign_openrouter_placeholder_enums(
         for slot_key in keys {
             if needed.remove(&slot_key) {
                 let preferred_offset =
-                    (fnv1a_64(slot_key.as_bytes()) as u32) % OPENROUTER_DYNAMIC_SPAN;
+                    (fnv1a_64(slot_key.as_bytes()) as u32) % SANDBASE_DYNAMIC_SPAN;
                 let slot = claim_range_slot(
-                    OPENROUTER_DYNAMIC_START,
-                    OPENROUTER_DYNAMIC_SPAN,
+                    SANDBASE_DYNAMIC_START,
+                    SANDBASE_DYNAMIC_SPAN,
                     preferred_offset,
                     &mut used,
                 )
                 .or_else(|| {
-                    claim_range_slot(OPENROUTER_ENUM_START, OPENROUTER_CURATED_SPAN, 0, &mut used)
+                    claim_range_slot(SANDBASE_ENUM_START, SANDBASE_CURATED_SPAN, 0, &mut used)
                 });
                 if let Some(enum_name) = slot {
                     assigned.insert(slot_key, enum_name);
@@ -1196,7 +1196,7 @@ pub(super) fn assign_openrouter_placeholder_enums(
     if skipped_count > 0 {
         tracing::warn!(
             skipped = skipped_count,
-            "OpenRouter placeholder band M700..=M799 lacks free slots; skipped excess OpenRouter models"
+            "SandBase placeholder band M700..=M799 lacks free slots; skipped excess SandBase models"
         );
     }
 

@@ -82,7 +82,7 @@ class LiveGateUnitTests(unittest.TestCase):
 
     def test_select_provider_targets_covers_all_7_adapters(self) -> None:
         catalogs = {
-            "openrouter_models": [
+            "sandbase_models": [
                 {"id": "deepseek/deepseek-v4.1-flash-1214", "prompt_per_m": 0.1, "coding_ready": True, "supports_tools": True},
                 {"id": "google/gemma-4-31b-it:free", "is_free": True, "coding_ready": True, "supports_tools": True},
             ],
@@ -93,13 +93,13 @@ class LiveGateUnitTests(unittest.TestCase):
                 {"id": "claude-sonnet-4-6", "training": False, "cache_write_per_m": 3.75},
             ],
         }
-        all_provs = {"gemini", "openai-codex", "ollama", "openrouter", "opencode-go"}
+        all_provs = {"gemini", "openai-codex", "ollama", "sandbase", "opencode-go"}
         std = select_provider_targets("standard", catalogs, all_provs)
         adapters = {t.adapter for t in std}
         self.assertIn("GeminiProvider", adapters)
         self.assertIn("ResponsesAdapter<CodexDialect>", adapters)
         self.assertIn("OllamaProvider", adapters)
-        self.assertIn("ChatCompletionAdapter<OpenRouterDialect>", adapters)
+        self.assertIn("ChatCompletionAdapter<SandBaseDialect>", adapters)
         self.assertIn("ChatCompletionAdapter<OpenCodeGoDialect>", adapters)
         self.assertIn("ResponsesAdapter<OpenCodeGoResponsesDialect>", adapters)
         self.assertIn("AnthropicMessagesAdapter", adapters)

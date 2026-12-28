@@ -1,13 +1,13 @@
-//! Cached OpenRouter `/api/v1/key` spend/limit snapshots, `/api/v1/models` live pricing table,
+//! Cached SandBase `/api/v1/key` spend/limit snapshots, `/api/v1/models` live pricing table,
 //! and per-call exact USD cost records beside `usage.db` (`v4`).
 
 use serde::{Deserialize, Serialize};
 
-pub const OPENROUTER_QUOTA_DB_FILENAME: &str = "openrouter-quota.db";
-pub const OPENROUTER_QUOTA_DB_SCHEMA_VERSION: u32 = 1;
+pub const SANDBASE_QUOTA_DB_FILENAME: &str = "sandbase-quota.db";
+pub const SANDBASE_QUOTA_DB_SCHEMA_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct OpenRouterKeyStatusRecord {
+pub struct SandBaseKeyStatusRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -39,7 +39,7 @@ pub struct OpenRouterKeyStatusRecord {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct OpenRouterModelPriceRecord {
+pub struct SandBaseModelPriceRecord {
     pub model_id: String,
     pub display_name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -65,7 +65,7 @@ pub struct OpenRouterModelPriceRecord {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct OpenRouterCallCostRecord {
+pub struct SandBaseCallCostRecord {
     pub response_id: String,
     pub timestamp_utc: String,
     pub model: String,
@@ -81,14 +81,14 @@ pub struct OpenRouterCallCostRecord {
     pub is_byok: bool,
 }
 
-/// Aggregated spend across OpenRouter calls returned by [`OpenRouterQuotaStore::sum_call_costs_since`].
+/// Aggregated spend across SandBase calls returned by [`SandBaseQuotaStore::sum_call_costs_since`].
 ///
-/// Per OpenRouter billing semantics, `cost_usd` is the total USD billed by OpenRouter across all
-/// calls (full inference charge for non-BYOK calls; OpenRouter platform fee for BYOK calls), while
+/// Per SandBase billing semantics, `cost_usd` is the total USD billed by SandBase across all
+/// calls (full inference charge for non-BYOK calls; SandBase platform fee for BYOK calls), while
 /// `byok_upstream_inference_cost_usd` sums `upstream_inference_cost_usd` strictly over `is_byok = 1`
 /// rows. Total spend across direct + BYOK calls is `cost_usd + byok_upstream_inference_cost_usd`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-pub struct OpenRouterCallCostTotals {
+pub struct SandBaseCallCostTotals {
     pub calls: u64,
     pub cost_usd: f64,
     pub byok_upstream_inference_cost_usd: f64,
@@ -98,7 +98,7 @@ pub struct OpenRouterCallCostTotals {
 #[cfg(feature = "sqlite")]
 mod store;
 #[cfg(feature = "sqlite")]
-pub use store::OpenRouterQuotaStore;
+pub use store::SandBaseQuotaStore;
 
 #[cfg(all(test, feature = "sqlite"))]
 mod tests;

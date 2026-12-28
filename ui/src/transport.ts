@@ -17,8 +17,8 @@ export type AllowedSidecarTool =
   | "get_usage"
   | "save_settings"
   | "test_connection"
-  | "get_openrouter_models"
-  | "get_openrouter_key"
+  | "get_sandbase_models"
+  | "get_sandbase_key"
   | "get_ollama_local_models"
   | "set_launcher_integration"
   | "start_codex_login"
@@ -39,13 +39,13 @@ export interface SidecarToolArgsMap {
   get_usage: { range: UsageRange };
   save_settings: SaveSettingsArgs;
   test_connection: { provider?: TestConnectionProvider };
-  get_openrouter_models: {
+  get_sandbase_models: {
     query?: string;
     scope?: "all" | "coding";
     free_only?: boolean;
     force_refresh?: boolean;
   };
-  get_openrouter_key: { force_refresh?: boolean };
+  get_sandbase_key: { force_refresh?: boolean };
   get_ollama_local_models: { force_refresh?: boolean };
   set_launcher_integration: { enabled: boolean };
   start_codex_login: Record<string, never>;
@@ -67,8 +67,8 @@ const ALLOWED_SIDECAR_TOOLS: ReadonlySet<string> = new Set<string>([
   "get_usage",
   "save_settings",
   "test_connection",
-  "get_openrouter_models",
-  "get_openrouter_key",
+  "get_sandbase_models",
+  "get_sandbase_key",
   "get_ollama_local_models",
   "set_launcher_integration",
   "start_codex_login",

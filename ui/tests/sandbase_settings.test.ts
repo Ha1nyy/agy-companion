@@ -6,31 +6,31 @@ import { mountApp } from "../src/app.ts";
 import { destroyQuotaPopover } from "../src/codex_limits.ts";
 import { createTooltipController } from "../src/dom.ts";
 import { computeMonitorSignature } from "../src/monitor.ts";
-import { createOpenRouterLimitsView } from "../src/openrouter_limits.ts";
+import { createSandBaseLimitsView } from "../src/sandbase_limits.ts";
 import {
-  deriveOpenRouterPublisher,
-  filterOpenRouterCatalog,
+  deriveSandBasePublisher,
+  filterSandBaseCatalog,
   findCatalogModel,
-  formatOpenRouterCodingReason,
+  formatSandBaseCodingReason,
   hasColonModifier,
-  isValidOpenRouterSlug,
-  toOpenRouterCatalogUpstreamId,
-  toOpenRouterConfigModelId,
-} from "../src/openrouter_catalog.ts";
+  isValidSandBaseSlug,
+  toSandBaseCatalogUpstreamId,
+  toSandBaseConfigModelId,
+} from "../src/sandbase_catalog.ts";
 import {
   ZDR_SUBTITLE_OFF,
   ZDR_SUBTITLE_ON,
-  createOpenRouterSettingsCard,
-  type OpenRouterSettingsActions,
-} from "../src/openrouter_settings.ts";
-import { setLiveOpenRouterModelPrices } from "../src/pricing.ts";
+  createSandBaseSettingsCard,
+  type SandBaseSettingsActions,
+} from "../src/sandbase_settings.ts";
+import { setLiveSandBaseModelPrices } from "../src/pricing.ts";
 import { computeUsageSignature } from "../src/usage.ts";
-import { DEFAULT_ENABLED_OPENROUTER_MODELS } from "../src/catalogs.ts";
+import { DEFAULT_ENABLED_SANDBASE_MODELS } from "../src/catalogs.ts";
 import { parseSettingsSnapshot } from "../src/decoders.ts";
 import {
   type AppState,
-  type OpenRouterKeyStatusSnapshot,
-  type OpenRouterModelInfo,
+  type SandBaseKeyStatusSnapshot,
+  type SandBaseModelInfo,
   type SettingsSnapshot,
 } from "../src/types.ts";
 import { FakeElement, FakeEvent, installFakeDom, type FakeDomEnv } from "./fake_dom.ts";
@@ -42,7 +42,7 @@ function loadActiveSnapshot(): SettingsSnapshot {
   return parsed;
 }
 
-const SAMPLE_CATALOG: OpenRouterModelInfo[] = [
+const SAMPLE_CATALOG: SandBaseModelInfo[] = [
   {
     id: "anthropic/claude-opus-5.5",
     name: "Claude Opus 5.5",
@@ -222,8 +222,8 @@ const SAMPLE_CATALOG: OpenRouterModelInfo[] = [
 ];
 
 function makeKeyStatus(
-  overrides: Partial<OpenRouterKeyStatusSnapshot> = {},
-): OpenRouterKeyStatusSnapshot {
+  overrides: Partial<SandBaseKeyStatusSnapshot> = {},
+): SandBaseKeyStatusSnapshot {
   return {
     label: "dev-key",
     limit_usd: 50,
@@ -294,23 +294,23 @@ function makeState(overrides: Partial<AppState> = {}): AppState {
     ollamaClearing: false,
     ollamaKeyFeedback: null,
     ollamaModelFeedback: null,
-    openrouterApiKeyDraft: "",
-    openrouterKeyEditOpen: false,
-    openrouterClearConfirmOpen: false,
-    openrouterSaving: false,
-    openrouterTesting: false,
-    openrouterClearing: false,
-    openrouterKeyFeedback: null,
-    openrouterModelFeedback: null,
-    openrouterCatalog: SAMPLE_CATALOG,
-    openrouterCatalogTotalCount: SAMPLE_CATALOG.length,
-    openrouterCatalogCodingReadyCount: SAMPLE_CATALOG.filter((m) => m.coding_ready).length,
-    openrouterCatalogLoading: false,
-    openrouterCatalogError: null,
-    openrouterCatalogNote: null,
-    openrouterZdrFetched: true,
-    openrouterZdrError: null,
-    openrouterZdrSaving: false,
+    sandbaseApiKeyDraft: "",
+    sandbaseKeyEditOpen: false,
+    sandbaseClearConfirmOpen: false,
+    sandbaseSaving: false,
+    sandbaseTesting: false,
+    sandbaseClearing: false,
+    sandbaseKeyFeedback: null,
+    sandbaseModelFeedback: null,
+    sandbaseCatalog: SAMPLE_CATALOG,
+    sandbaseCatalogTotalCount: SAMPLE_CATALOG.length,
+    sandbaseCatalogCodingReadyCount: SAMPLE_CATALOG.filter((m) => m.coding_ready).length,
+    sandbaseCatalogLoading: false,
+    sandbaseCatalogError: null,
+    sandbaseCatalogNote: null,
+    sandbaseZdrFetched: true,
+    sandbaseZdrError: null,
+    sandbaseZdrSaving: false,
     usageRange: "7d",
     usageUnit: "usd",
     usageGroup: "model",
@@ -323,9 +323,9 @@ function makeState(overrides: Partial<AppState> = {}): AppState {
   };
 }
 
-function configuredOpenRouterSnapshot(
-  orOverrides: Partial<SettingsSnapshot["config"]["providers"]["openrouter"]> = {},
-  keyStatus: OpenRouterKeyStatusSnapshot | null = null,
+function configuredSandBaseSnapshot(
+  orOverrides: Partial<SettingsSnapshot["config"]["providers"]["sandbase"]> = {},
+  keyStatus: SandBaseKeyStatusSnapshot | null = null,
 ): SettingsSnapshot {
   const base = loadActiveSnapshot();
   return {
@@ -334,17 +334,17 @@ function configuredOpenRouterSnapshot(
       ...base.config,
       providers: {
         ...base.config.providers,
-        openrouter: {
-          ...base.config.providers.openrouter,
+        sandbase: {
+          ...base.config.providers.sandbase,
           api_key_configured: true,
           api_key_hint: "sk-o...abcd",
-          enabled_models: [...DEFAULT_ENABLED_OPENROUTER_MODELS],
+          enabled_models: [...DEFAULT_ENABLED_SANDBASE_MODELS],
           zdr_only: false,
           ...orOverrides,
         },
       },
     },
-    openrouter_key_status: keyStatus,
+    sandbase_key_status: keyStatus,
   };
 }
 
@@ -356,40 +356,40 @@ beforeEach(() => {
 
 afterEach(() => {
   destroyQuotaPopover();
-  setLiveOpenRouterModelPrices([]);
+  setLiveSandBaseModelPrices([]);
   env.teardown();
 });
 
-describe("OpenRouter pure helpers (slug validation, modifiers, filtering)", () => {
-  it("validates OpenRouter <org>/<model> slugs matching backend rules and colon modifiers", () => {
-    assert.equal(isValidOpenRouterSlug("deepseek-v4.1-flash"), true);
-    assert.equal(isValidOpenRouterSlug("anthropic/claude-opus-5.5"), true);
-    assert.equal(isValidOpenRouterSlug("google/gemma-4-31b-it:free"), true);
-    assert.equal(isValidOpenRouterSlug("deepseek/deepseek-v4.1-flash-1017:tee"), true);
-    assert.equal(isValidOpenRouterSlug("invalid-no-slash"), false);
-    assert.equal(isValidOpenRouterSlug("a/b/c"), false);
-    assert.equal(isValidOpenRouterSlug("org/model..bad"), false);
-    assert.equal(isValidOpenRouterSlug("org/model:"), false);
-    assert.equal(isValidOpenRouterSlug("org/model::free"), false);
-    assert.equal(isValidOpenRouterSlug("~anthropic/claude-latest"), false);
+describe("SandBase pure helpers (slug validation, modifiers, filtering)", () => {
+  it("validates SandBase <org>/<model> slugs matching backend rules and colon modifiers", () => {
+    assert.equal(isValidSandBaseSlug("deepseek-v4.1-flash"), true);
+    assert.equal(isValidSandBaseSlug("anthropic/claude-opus-5.5"), true);
+    assert.equal(isValidSandBaseSlug("google/gemma-4-31b-it:free"), true);
+    assert.equal(isValidSandBaseSlug("deepseek/deepseek-v4.1-flash-1017:tee"), true);
+    assert.equal(isValidSandBaseSlug("invalid-no-slash"), false);
+    assert.equal(isValidSandBaseSlug("a/b/c"), false);
+    assert.equal(isValidSandBaseSlug("org/model..bad"), false);
+    assert.equal(isValidSandBaseSlug("org/model:"), false);
+    assert.equal(isValidSandBaseSlug("org/model::free"), false);
+    assert.equal(isValidSandBaseSlug("~anthropic/claude-latest"), false);
 
-    assert.equal(toOpenRouterConfigModelId("deepseek/deepseek-v4.1-flash"), "deepseek-v4.1-flash");
-    assert.equal(toOpenRouterConfigModelId("deepseek/deepseek-v4.1-flash-1017"), "deepseek-v4.1-flash");
-    assert.equal(toOpenRouterConfigModelId("deepseek/deepseek-v4.1-flash-1214"), "deepseek-v4.1-flash");
-    assert.equal(toOpenRouterConfigModelId("deepseek/deepseek-v4.1-flash-1017:tee"), "deepseek/deepseek-v4.1-flash-1017:tee");
-    assert.equal(toOpenRouterCatalogUpstreamId("deepseek-v4.1-flash"), "deepseek/deepseek-v4.1-flash-1214");
+    assert.equal(toSandBaseConfigModelId("deepseek/deepseek-v4.1-flash"), "deepseek-v4.1-flash");
+    assert.equal(toSandBaseConfigModelId("deepseek/deepseek-v4.1-flash-1017"), "deepseek-v4.1-flash");
+    assert.equal(toSandBaseConfigModelId("deepseek/deepseek-v4.1-flash-1214"), "deepseek-v4.1-flash");
+    assert.equal(toSandBaseConfigModelId("deepseek/deepseek-v4.1-flash-1017:tee"), "deepseek/deepseek-v4.1-flash-1017:tee");
+    assert.equal(toSandBaseCatalogUpstreamId("deepseek-v4.1-flash"), "deepseek/deepseek-v4.1-flash-1214");
     assert.equal(findCatalogModel(SAMPLE_CATALOG, "deepseek-v4.1-flash")?.id, "deepseek/deepseek-v4.1-flash-1214");
 
     assert.equal(hasColonModifier("google/gemma-4-31b-it:free", "free"), true);
     assert.equal(hasColonModifier("org/model:BATCH:FREE", "batch"), true);
     assert.equal(hasColonModifier("org/model:tee", "free"), false);
 
-    assert.equal(formatOpenRouterCodingReason("no_tools"), "No tools");
-    assert.equal(formatOpenRouterCodingReason("web_search_surcharge"), "Web search $");
+    assert.equal(formatSandBaseCodingReason("no_tools"), "No tools");
+    assert.equal(formatSandBaseCodingReason("web_search_surcharge"), "Web search $");
   });
 
   it("filters catalog across coding/all scope, Vision, ZDR, :free, and cold-start zdrFetched=false", () => {
-    const codingAll = filterOpenRouterCatalog(SAMPLE_CATALOG, "", "coding", {
+    const codingAll = filterSandBaseCatalog(SAMPLE_CATALOG, "", "coding", {
       vision: false,
       zdr: false,
       free: false,
@@ -399,7 +399,7 @@ describe("OpenRouter pure helpers (slug validation, modifiers, filtering)", () =
     assert.equal(codingAll.hiddenCount, 1);
 
     // Vision filter hides text-only glm-5.3
-    const visionOnly = filterOpenRouterCatalog(SAMPLE_CATALOG, "", "coding", {
+    const visionOnly = filterSandBaseCatalog(SAMPLE_CATALOG, "", "coding", {
       vision: true,
       zdr: false,
       free: false,
@@ -408,7 +408,7 @@ describe("OpenRouter pure helpers (slug validation, modifiers, filtering)", () =
     assert.equal(visionOnly.visible.some((m) => m.id === "z-ai/glm-5.3"), false);
 
     // ZDR filter with zdrFetched=true excludes qwen4-max and :free
-    const zdrFiltered = filterOpenRouterCatalog(SAMPLE_CATALOG, "", "coding", {
+    const zdrFiltered = filterSandBaseCatalog(SAMPLE_CATALOG, "", "coding", {
       vision: false,
       zdr: true,
       free: false,
@@ -419,7 +419,7 @@ describe("OpenRouter pure helpers (slug validation, modifiers, filtering)", () =
     assert.equal(zdrFiltered.visible.some((m) => m.id === "google/gemini-4-neon"), true);
 
     // Cold-start zdrFetched=false MUST NEVER filter catalog to 0 rows even if zdr=true
-    const coldOutage = filterOpenRouterCatalog(SAMPLE_CATALOG, "", "coding", {
+    const coldOutage = filterSandBaseCatalog(SAMPLE_CATALOG, "", "coding", {
       vision: false,
       zdr: true,
       free: false,
@@ -429,9 +429,9 @@ describe("OpenRouter pure helpers (slug validation, modifiers, filtering)", () =
   });
 });
 
-describe("createOpenRouterLimitsView 6-state responsive spend strip", () => {
+describe("createSandBaseLimitsView 6-state responsive spend strip", () => {
   it("handles unconfigured, limited, zero-limit guard, null-remaining fallback, unlimited, BYOK, and stale error", () => {
-    const view = createOpenRouterLimitsView();
+    const view = createSandBaseLimitsView();
     const root = view.root as unknown as FakeElement;
     env.document.body.append(root);
 
@@ -535,7 +535,7 @@ describe("createOpenRouterLimitsView 6-state responsive spend strip", () => {
     view.update(
       true,
       makeKeyStatus({ limit_usd: 50, limit_remaining_usd: 40 }),
-      "OpenRouter rate limited (HTTP 429)",
+      "SandBase rate limited (HTTP 429)",
       nowMs,
     );
     const staleTiles = root.querySelectorAll(".codex-limit");
@@ -555,7 +555,7 @@ describe("createOpenRouterLimitsView 6-state responsive spend strip", () => {
   });
 
   it("preserves #quota-popover and focused tile across identical polls and defers changed updates until hide/blur", () => {
-    const view = createOpenRouterLimitsView();
+    const view = createSandBaseLimitsView();
     const root = view.root as unknown as FakeElement;
     env.document.body.append(root);
 
@@ -620,10 +620,10 @@ describe("createOpenRouterLimitsView 6-state responsive spend strip", () => {
   });
 });
 
-describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Option A+ tray", () => {
+describe("createSandBaseSettingsCard ZDR switch, non-destructive warnings & Option A+ tray", () => {
   const makeCardHarness = () => {
     const calls: string[] = [];
-    const actions: OpenRouterSettingsActions = {
+    const actions: SandBaseSettingsActions = {
       onOpenExternalUrl: (url) => calls.push(`open:${url}`),
       onDraftChange: (d) => calls.push(`draft:${d}`),
       onOpenKeyEdit: () => calls.push("openEdit"),
@@ -642,7 +642,7 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
     scroll.className = "pane-scroll";
     scroll.rect = { left: 0, top: 44, right: 460, bottom: 600, width: 460, height: 556 };
     const tooltip = createTooltipController(env.document.body as unknown as HTMLElement);
-    const cardCtrl = createOpenRouterSettingsCard(actions, tooltip);
+    const cardCtrl = createSandBaseSettingsCard(actions, tooltip);
     scroll.append(cardCtrl.root as unknown as FakeElement);
     env.document.body.append(scroll);
     return {
@@ -667,18 +667,18 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
       is_free_tier: true,
       free_model_daily_requests: 50,
     });
-    const snapOff = configuredOpenRouterSnapshot(
+    const snapOff = configuredSandBaseSnapshot(
       {
         zdr_only: false,
         enabled_models: [
-          ...DEFAULT_ENABLED_OPENROUTER_MODELS,
+          ...DEFAULT_ENABLED_SANDBASE_MODELS,
           "qwen/qwen4-max",
           "custom-org/custom-coder",
         ],
       },
       freeKeyStatus,
     );
-    ctrl.update(makeState({ snapshot: { ...snapOff, openrouter_key_status: freeKeyStatus } }), false);
+    ctrl.update(makeState({ snapshot: { ...snapOff, sandbase_key_status: freeKeyStatus } }), false);
 
     assert.ok(root.textContent.includes("sk-o...abcd"));
     assert.ok(root.textContent.includes("Free tier \u00b7 50/day"));
@@ -702,7 +702,7 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
     assert.ok(pop.textContent.includes("BYOK"));
 
     // Configured with ZDR ON -> exact user-refined copy + non-destructive chip warnings
-    const snapOn = configuredOpenRouterSnapshot({
+    const snapOn = configuredSandBaseSnapshot({
       zdr_only: true,
       enabled_models: [
         "anthropic/claude-opus-5.5",
@@ -729,13 +729,13 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
     const geminiChip = root.querySelector('.m-chip[data-model-id="google/gemini-4-neon"]')!;
     assert.ok(geminiChip.textContent.includes("ZDR*"));
 
-    // Cold-start /endpoints/zdr outage (openrouterZdrFetched = false)
+    // Cold-start /endpoints/zdr outage (sandbaseZdrFetched = false)
     // MUST show outage banner + Retry and MUST NOT show false "No ZDR" chip warnings!
     ctrl.update(
       makeState({
         snapshot: snapOn,
-        openrouterZdrFetched: false,
-        openrouterZdrError: "HTTP 503",
+        sandbaseZdrFetched: false,
+        sandbaseZdrError: "HTTP 503",
       }),
       false,
     );
@@ -755,7 +755,7 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
 
   it("drives Option A+ tray filters, prevents :free deadlock, auto-flips above, supports custom slug & keyboard nav", () => {
     const { ctrl, root, calls } = makeCardHarness();
-    const snapOff = configuredOpenRouterSnapshot({ zdr_only: false });
+    const snapOff = configuredSandBaseSnapshot({ zdr_only: false });
     ctrl.update(makeState({ snapshot: snapOff }), false);
 
     const searchBox = root.querySelector(".or-search-box")!;
@@ -791,13 +791,13 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
     // Activate [:free] again, then toggle Tier 3 zdr_only ON via state update -> clears freeOnly & locks [🔒 ZDR]
     tray.querySelector('[data-pill="free"]')!.click();
     assert.equal(tray.querySelectorAll(".or-row").length, 1);
-    ctrl.update(makeState({ snapshot: configuredOpenRouterSnapshot({ zdr_only: true }) }), false);
+    ctrl.update(makeState({ snapshot: configuredSandBaseSnapshot({ zdr_only: true }) }), false);
     const lockedZdr = tray.querySelector('[data-pill="zdr"]')!;
     assert.equal(lockedZdr.classList.contains("is-zdr-locked"), true);
     assert.ok(lockedZdr.textContent.includes("\ud83d\udd12 ZDR"));
     assert.equal(tray.querySelector('[data-pill="free"]')?.disabled, true);
     // Turning Tier 3 zdr_only back OFF confirms freeOnly stayed cleared
-    ctrl.update(makeState({ snapshot: configuredOpenRouterSnapshot({ zdr_only: false }) }), false);
+    ctrl.update(makeState({ snapshot: configuredSandBaseSnapshot({ zdr_only: false }) }), false);
     assert.equal(tray.querySelector('[data-pill="free"]')?.getAttribute("aria-pressed"), "false");
     assert.equal(tray.querySelectorAll(".or-row").length, 7);
 
@@ -836,7 +836,7 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
 
     // 0-models pause notice + Restore defaults
     ctrl.update(
-      makeState({ snapshot: configuredOpenRouterSnapshot({ enabled_models: [] }) }),
+      makeState({ snapshot: configuredSandBaseSnapshot({ enabled_models: [] }) }),
       false,
     );
     const zeroBox = root.querySelector(".zero-models-note")!;
@@ -851,40 +851,40 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
     const { ctrl, root, calls } = makeCardHarness();
 
     // Unconfigured: Get API key, draft input, Enter to save
-    ctrl.update(makeState({ openrouterApiKeyDraft: "" }), false);
+    ctrl.update(makeState({ sandbaseApiKeyDraft: "" }), false);
     const getBtn = root.querySelector(".prov-actions .lnk")!;
     getBtn.click();
-    assert.equal(calls.at(-1), "open:https://openrouter.ai/keys");
+    assert.equal(calls.at(-1), "open:https://www.sandbase.ai/docs/getting-started/api-keys");
 
-    const keyInp = root.querySelector("#openrouter-api-key")!;
+    const keyInp = root.querySelector("#sandbase-api-key")!;
     keyInp.value = "sk-or-v1-test-key-1234";
     keyInp.dispatchEvent(new FakeEvent("input"));
     assert.equal(calls.at(-1), "draft:sk-or-v1-test-key-1234");
 
-    ctrl.update(makeState({ openrouterApiKeyDraft: "sk-or-v1-test-key-1234" }), false);
+    ctrl.update(makeState({ sandbaseApiKeyDraft: "sk-or-v1-test-key-1234" }), false);
     keyInp.dispatchEvent(new FakeEvent("keydown", { key: "Enter" }));
     assert.equal(calls.at(-1), "saveKey");
 
     // Configured + Replace open: Escape cancels edit
-    const snap = configuredOpenRouterSnapshot();
-    ctrl.update(makeState({ snapshot: snap, openrouterKeyEditOpen: true }), false);
+    const snap = configuredSandBaseSnapshot();
+    ctrl.update(makeState({ snapshot: snap, sandbaseKeyEditOpen: true }), false);
     keyInp.dispatchEvent(new FakeEvent("keydown", { key: "Escape" }));
     assert.equal(calls.at(-1), "cancelEdit");
 
     // Configured + 2-click Clear confirm
-    ctrl.update(makeState({ snapshot: snap, openrouterClearConfirmOpen: true }), false);
+    ctrl.update(makeState({ snapshot: snap, sandbaseClearConfirmOpen: true }), false);
     const confirmRow = root.querySelector(".confirm-row")!;
     assert.equal(confirmRow.hidden, false);
     confirmRow.querySelector(".btn-danger-solid")!.click();
     assert.equal(calls.at(-1), "clearKey");
 
     // writeBusy disables ZDR switch & chips
-    ctrl.update(makeState({ snapshot: snap, openrouterZdrSaving: true }), true);
+    ctrl.update(makeState({ snapshot: snap, sandbaseZdrSaving: true }), true);
     assert.equal(root.querySelector("#or-zdr-switch")!.disabled, true);
     assert.equal(root.querySelector(".m-chip")!.disabled, true);
 
     // Filtered cached model exact slug -> [+ Add anyway]
-    ctrl.update(makeState({ snapshot: configuredOpenRouterSnapshot({ zdr_only: true }) }), false);
+    ctrl.update(makeState({ snapshot: configuredSandBaseSnapshot({ zdr_only: true }) }), false);
     const searchInp = root.querySelector("#or-inline-search")!;
     searchInp.focus();
     searchInp.value = "qwen/qwen4-max";
@@ -901,7 +901,7 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
 
   it("does not toggle models on Enter when tray is closed or card is busy/disconnected", () => {
     const { ctrl, root, calls } = makeCardHarness();
-    const snap = configuredOpenRouterSnapshot({ zdr_only: false });
+    const snap = configuredSandBaseSnapshot({ zdr_only: false });
     ctrl.update(makeState({ snapshot: snap }), false);
 
     const searchInp = root.querySelector("#or-inline-search")!;
@@ -921,8 +921,8 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
       "Enter while tray is closed must not toggle a hidden model",
     );
 
-    // With tray open and writeBusy === true, Enter must not call onToggleOpenRouterModel
-    ctrl.update(makeState({ snapshot: snap, openrouterSaving: true }), true);
+    // With tray open and writeBusy === true, Enter must not call onToggleSandBaseModel
+    ctrl.update(makeState({ snapshot: snap, sandbaseSaving: true }), true);
     const countBeforeBusyEnter = calls.length;
     searchInp.dispatchEvent(new FakeEvent("keydown", { key: "Enter" }));
     assert.equal(
@@ -931,7 +931,7 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
       "Enter while writeBusy is true must not toggle a model",
     );
 
-    // With tray open and canCall === false (disconnected), Enter must not call onToggleOpenRouterModel
+    // With tray open and canCall === false (disconnected), Enter must not call onToggleSandBaseModel
     ctrl.update(makeState({ snapshot: snap, connected: false }), false);
     const countBeforeDisconnectedEnter = calls.length;
     searchInp.dispatchEvent(new FakeEvent("keydown", { key: "Enter" }));
@@ -942,7 +942,7 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
     );
 
     // Also guard custom-slug Enter while writeBusy is true
-    ctrl.update(makeState({ snapshot: snap, openrouterSaving: true }), true);
+    ctrl.update(makeState({ snapshot: snap, sandbaseSaving: true }), true);
     searchInp.value = "acme/custom-busy-model";
     searchInp.dispatchEvent(new FakeEvent("input"));
     const countBeforeCustomBusyEnter = calls.length;
@@ -956,7 +956,7 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
     ctrl.destroy();
   });
 
-  it("clears prior key spend tiles when replacing an OpenRouter key and new key status returns null + error", async (t) => {
+  it("clears prior key spend tiles when replacing an SandBase key and new key status returns null + error", async (t) => {
     const hostEvents = env.document.createElement("div");
     Object.assign(env.window, {
       location: new URL("https://example.test/?token=fake-sidecar-token"),
@@ -980,13 +980,13 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
       const body = JSON.parse(String(init?.body ?? "{}"));
       if (path === "/_api/get_settings") {
         return Response.json(
-          configuredOpenRouterSnapshot(
+          configuredSandBaseSnapshot(
             { api_key_hint: replaced ? "sk-o...keyB" : "sk-o...keyA" },
             replaced ? null : keyAStatus,
           ),
         );
       }
-      if (path === "/_api/get_openrouter_models") {
+      if (path === "/_api/get_sandbase_models") {
         return Response.json({
           models: SAMPLE_CATALOG,
           total_count: SAMPLE_CATALOG.length,
@@ -995,10 +995,10 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
           zdr_error: null,
           cached: false,
           fetched_at_ms: 1_765_000_000_000,
-          curated_models: [...DEFAULT_ENABLED_OPENROUTER_MODELS],
+          curated_models: [...DEFAULT_ENABLED_SANDBASE_MODELS],
         });
       }
-      if (path === "/_api/get_openrouter_key") {
+      if (path === "/_api/get_sandbase_key") {
         keyCalls += 1;
         if (!replaced) {
           return Response.json({
@@ -1012,14 +1012,14 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
           configured: true,
           key_status: null,
           stale: false,
-          last_error: "OpenRouter rejected key (HTTP 401)",
+          last_error: "SandBase rejected key (HTTP 401)",
         });
       }
       if (path === "/_api/save_settings") {
-        assert.equal(body.providers?.openrouter?.api_key?.set, "sk-or-v1-replacement-key-b");
+        assert.equal(body.providers?.sandbase?.api_key?.set, "sk-or-v1-replacement-key-b");
         replaced = true;
         return Response.json(
-          configuredOpenRouterSnapshot({ api_key_hint: "sk-o...keyB" }, null),
+          configuredSandBaseSnapshot({ api_key_hint: "sk-o...keyB" }, null),
         );
       }
       throw new Error(`unexpected call ${path}`);
@@ -1032,8 +1032,8 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
       await setImmediate();
 
       appRoot.querySelector("#tab-settings")!.click();
-      const card = appRoot.querySelector('[data-provider="openrouter"]')!;
-      const limits = card.querySelector("section[aria-labelledby=openrouter-limits-title]")!;
+      const card = appRoot.querySelector('[data-provider="sandbase"]')!;
+      const limits = card.querySelector("section[aria-labelledby=sandbase-limits-title]")!;
 
       // Key A tiles are visible initially
       assert.equal(limits.hidden, false);
@@ -1046,7 +1046,7 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
         .find((node) => node.textContent === "Replace")!;
       replaceBtn.click();
 
-      const keyInp = card.querySelector("#openrouter-api-key")!;
+      const keyInp = card.querySelector("#sandbase-api-key")!;
       keyInp.value = "sk-or-v1-replacement-key-b";
       keyInp.dispatchEvent(new FakeEvent("input", { bubbles: true }));
 
@@ -1066,43 +1066,43 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
       assert.equal(limits.textContent.includes("$35.00"), false);
       assert.equal(
         limits.querySelector(".codex-limit-note")?.textContent,
-        "OpenRouter rejected key (HTTP 401)",
+        "SandBase rejected key (HTTP 401)",
       );
     } finally {
       mounted.destroy();
     }
   });
 
-  it("invalidates Monitor and Usage signatures when live OpenRouter prices update", () => {
+  it("invalidates Monitor and Usage signatures when live SandBase prices update", () => {
     const state = makeState();
     const monBefore = computeMonitorSignature(state, true);
     const useBefore = computeUsageSignature(state);
-    setLiveOpenRouterModelPrices(SAMPLE_CATALOG);
+    setLiveSandBaseModelPrices(SAMPLE_CATALOG);
     assert.notEqual(computeMonitorSignature(state, true), monBefore);
     assert.notEqual(computeUsageSignature(state), useBefore);
   });
 
-  it("derives publisher names from OpenRouter <org>/ prefixes with title-case fallback", () => {
-    assert.equal(deriveOpenRouterPublisher("anthropic/claude-opus-5.5"), "Anthropic");
-    assert.equal(deriveOpenRouterPublisher("openai/gpt-6.2-astra"), "OpenAI");
-    assert.equal(deriveOpenRouterPublisher("google/gemini-4-neon"), "Google");
-    assert.equal(deriveOpenRouterPublisher("deepseek/deepseek-v4.1-flash"), "DeepSeek");
-    assert.equal(deriveOpenRouterPublisher("moonshotai/kimi-k3.1-pro"), "Moonshot AI");
-    assert.equal(deriveOpenRouterPublisher("z-ai/glm-5.4"), "Z.ai");
-    assert.equal(deriveOpenRouterPublisher("qwen/qwen4-max"), "Qwen");
-    assert.equal(deriveOpenRouterPublisher("x-ai/grok-4"), "xAI");
-    assert.equal(deriveOpenRouterPublisher("meta-llama/llama-4-maverick"), "Meta");
-    assert.equal(deriveOpenRouterPublisher("mistralai/mistral-large-4"), "Mistral");
-    assert.equal(deriveOpenRouterPublisher("minimax/minimax-m4"), "MiniMax");
-    assert.equal(deriveOpenRouterPublisher("custom-org/custom-coder"), "Custom Org");
-    assert.equal(deriveOpenRouterPublisher("no-slash"), null);
+  it("derives publisher names from SandBase <org>/ prefixes with title-case fallback", () => {
+    assert.equal(deriveSandBasePublisher("anthropic/claude-opus-5.5"), "Anthropic");
+    assert.equal(deriveSandBasePublisher("openai/gpt-6.2-astra"), "OpenAI");
+    assert.equal(deriveSandBasePublisher("google/gemini-4-neon"), "Google");
+    assert.equal(deriveSandBasePublisher("deepseek/deepseek-v4.1-flash"), "DeepSeek");
+    assert.equal(deriveSandBasePublisher("moonshotai/kimi-k3.1-pro"), "Moonshot AI");
+    assert.equal(deriveSandBasePublisher("z-ai/glm-5.4"), "Z.ai");
+    assert.equal(deriveSandBasePublisher("qwen/qwen4-max"), "Qwen");
+    assert.equal(deriveSandBasePublisher("x-ai/grok-4"), "xAI");
+    assert.equal(deriveSandBasePublisher("meta-llama/llama-4-maverick"), "Meta");
+    assert.equal(deriveSandBasePublisher("mistralai/mistral-large-4"), "Mistral");
+    assert.equal(deriveSandBasePublisher("minimax/minimax-m4"), "MiniMax");
+    assert.equal(deriveSandBasePublisher("custom-org/custom-coder"), "Custom Org");
+    assert.equal(deriveSandBasePublisher("no-slash"), null);
   });
 
   it("renders unified model-chip tooltips on hover/focus and cleans up via hideIfInside on re-render/destroy", () => {
     const { ctrl, root, tooltip } = makeCardHarness();
-    const snap = configuredOpenRouterSnapshot({
+    const snap = configuredSandBaseSnapshot({
       enabled_models: [
-        ...DEFAULT_ENABLED_OPENROUTER_MODELS,
+        ...DEFAULT_ENABLED_SANDBASE_MODELS,
         "google/gemma-4-31b-it:free",
         "custom-org/custom-coder",
       ],
@@ -1126,7 +1126,7 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
     assert.ok(tipEl.querySelector(".tip-desc")?.textContent.includes("Flagship Anthropic"));
     assert.equal(
       tipEl.querySelector(".tip-meta")?.textContent,
-      "1M context \u00b7 Vision \u00b7 Thinking \u00b7 ZDR \u00b7 OpenRouter",
+      "1M context \u00b7 Vision \u00b7 Thinking \u00b7 ZDR \u00b7 SandBase",
     );
     assert.ok(tipEl.querySelector(".tip-price")?.textContent.includes("$4.00"));
     assert.ok(tipEl.querySelector(".tip-price")?.textContent.includes("$20.00"));
@@ -1140,10 +1140,10 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
     freeChip.dispatchEvent(new FakeEvent("focus"));
     assert.equal(tipEl.classList.contains("visible"), true);
     assert.equal(tipEl.querySelector(".tip-sub")?.textContent, "by Google");
-    assert.equal(tipEl.querySelector(".tip-desc")?.textContent, "Served via OpenRouter.");
+    assert.equal(tipEl.querySelector(".tip-desc")?.textContent, "Served via SandBase.");
     assert.equal(
       tipEl.querySelector(".tip-meta")?.textContent,
-      "262K context \u00b7 Vision \u00b7 Thinking \u00b7 Free \u00b7 OpenRouter",
+      "262K context \u00b7 Vision \u00b7 Thinking \u00b7 Free \u00b7 SandBase",
     );
     assert.ok(tipEl.querySelector(".tip-price")?.textContent.includes("$0.00"));
 
@@ -1155,15 +1155,15 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
     customChip.dispatchEvent(new FakeEvent("mouseenter"));
     assert.equal(tipEl.classList.contains("visible"), true);
     assert.equal(tipEl.querySelector(".tip-sub")?.textContent, "by Custom Org");
-    assert.equal(tipEl.querySelector(".tip-desc")?.textContent, "Served via OpenRouter.");
-    assert.equal(tipEl.querySelector(".tip-meta")?.textContent, "OpenRouter");
+    assert.equal(tipEl.querySelector(".tip-desc")?.textContent, "Served via SandBase.");
+    assert.equal(tipEl.querySelector(".tip-meta")?.textContent, "SandBase");
     assert.equal(tipEl.querySelector(".tip-price"), null);
 
     // Re-rendering chips hides open tooltip via hideIfInside(chipStrip)
     ctrl.update(
       makeState({
-        snapshot: configuredOpenRouterSnapshot({
-          enabled_models: [...DEFAULT_ENABLED_OPENROUTER_MODELS],
+        snapshot: configuredSandBaseSnapshot({
+          enabled_models: [...DEFAULT_ENABLED_SANDBASE_MODELS],
         }),
       }),
       false,
@@ -1179,7 +1179,7 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
     tooltip.destroy();
   });
 
-  it("ignores stale test_connection follow-up fetches and feedback when OpenRouter key is cleared mid-flight", async (t) => {
+  it("ignores stale test_connection follow-up fetches and feedback when SandBase key is cleared mid-flight", async (t) => {
     const hostEvents = env.document.createElement("div");
     Object.assign(env.window, {
       location: new URL("https://example.test/?token=fake-sidecar-token"),
@@ -1206,10 +1206,10 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
       }
       if (path === "/_api/get_settings") {
         return Response.json(
-          cleared ? loadActiveSnapshot() : configuredOpenRouterSnapshot(),
+          cleared ? loadActiveSnapshot() : configuredSandBaseSnapshot(),
         );
       }
-      if (path === "/_api/get_openrouter_models") {
+      if (path === "/_api/get_sandbase_models") {
         modelCalls += 1;
         return Response.json({
           models: SAMPLE_CATALOG,
@@ -1219,10 +1219,10 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
           zdr_error: null,
           cached: false,
           fetched_at_ms: 1_765_000_000_000,
-          curated_models: [...DEFAULT_ENABLED_OPENROUTER_MODELS],
+          curated_models: [...DEFAULT_ENABLED_SANDBASE_MODELS],
         });
       }
-      if (path === "/_api/get_openrouter_key") {
+      if (path === "/_api/get_sandbase_key") {
         keyCalls += 1;
         return Response.json({
           configured: !cleared,
@@ -1232,11 +1232,11 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
         });
       }
       if (path === "/_api/test_connection") {
-        assert.equal(body.provider, "openrouter");
+        assert.equal(body.provider, "sandbase");
         return testCall.promise;
       }
       if (path === "/_api/save_settings") {
-        assert.equal(body.providers?.openrouter?.api_key, "clear");
+        assert.equal(body.providers?.sandbase?.api_key, "clear");
         cleared = true;
         return Response.json(loadActiveSnapshot());
       }
@@ -1250,26 +1250,26 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
       await setImmediate();
 
       appRoot.querySelector("#tab-settings")!.click();
-      const card = appRoot.querySelector('[data-provider="openrouter"]')!;
+      const card = appRoot.querySelector('[data-provider="sandbase"]')!;
       const button = (label: string) =>
         card.querySelectorAll("button").find((node) => node.textContent === label)!;
 
       const keyCallsBeforeTest = keyCalls;
       const modelCallsBeforeTest = modelCalls;
 
-      // Start OpenRouter Test and leave it pending
+      // Start SandBase Test and leave it pending
       button("Test").click();
       assert.equal(card.querySelector(".prov-inline-status")?.textContent, "Testing connection\u2026");
 
-      // Clear OpenRouter key while test_connection is still in flight
+      // Clear SandBase key while test_connection is still in flight
       button("Clear").click();
       button("Confirm clear").click();
       await setImmediate();
       await setImmediate();
       assert.equal(card.querySelector(".prov-inline-status")?.textContent, "Key cleared");
 
-      // Stale test_connection resolves with ok:true afterwards -> must NOT overwrite feedback or call get_openrouter_key/get_openrouter_models
-      testCall.resolve(Response.json({ ok: true, message: "Connected to OpenRouter" }));
+      // Stale test_connection resolves with ok:true afterwards -> must NOT overwrite feedback or call get_sandbase_key/get_sandbase_models
+      testCall.resolve(Response.json({ ok: true, message: "Connected to SandBase" }));
       await setImmediate();
       await setImmediate();
 
@@ -1281,7 +1281,7 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
     }
   });
 
-  it("C3: clears unsubmitted OpenRouter draft on Clear after Replace, while preserving Day-0 unconfigured draft across 10s polls", async (t) => {
+  it("C3: clears unsubmitted SandBase draft on Clear after Replace, while preserving Day-0 unconfigured draft across 10s polls", async (t) => {
     const hostEvents = env.document.createElement("div");
     Object.assign(env.window, {
       location: new URL("https://example.test/?token=fake-sidecar-token"),
@@ -1306,10 +1306,10 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
       }
       if (path === "/_api/get_settings") {
         return Response.json(
-          configured ? configuredOpenRouterSnapshot() : loadActiveSnapshot(),
+          configured ? configuredSandBaseSnapshot() : loadActiveSnapshot(),
         );
       }
-      if (path === "/_api/get_openrouter_models") {
+      if (path === "/_api/get_sandbase_models") {
         return Response.json({
           models: SAMPLE_CATALOG,
           total_count: SAMPLE_CATALOG.length,
@@ -1318,10 +1318,10 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
           zdr_error: null,
           cached: false,
           fetched_at_ms: 1_765_000_000_000,
-          curated_models: [...DEFAULT_ENABLED_OPENROUTER_MODELS],
+          curated_models: [...DEFAULT_ENABLED_SANDBASE_MODELS],
         });
       }
-      if (path === "/_api/get_openrouter_key") {
+      if (path === "/_api/get_sandbase_key") {
         return Response.json({
           configured,
           key_status: null,
@@ -1331,7 +1331,7 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
       }
       if (path === "/_api/save_settings") {
         saveCalls += 1;
-        assert.equal(body.providers?.openrouter?.api_key, "clear");
+        assert.equal(body.providers?.sandbase?.api_key, "clear");
         configured = false;
         return Response.json(loadActiveSnapshot());
       }
@@ -1345,10 +1345,10 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
       await setImmediate();
 
       appRoot.querySelector("#tab-settings")!.click();
-      const card = appRoot.querySelector('[data-provider="openrouter"]')!;
+      const card = appRoot.querySelector('[data-provider="sandbase"]')!;
       const button = (label: string) =>
         card.querySelectorAll("button").find((node) => node.textContent === label)!;
-      const keyInp = () => card.querySelector("#openrouter-api-key")!;
+      const keyInp = () => card.querySelector("#sandbase-api-key")!;
 
       // 1. Open Replace and type an unsubmitted draft, then click Clear -> Confirm clear
       button("Replace").click();
@@ -1356,7 +1356,7 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
       keyInp().dispatchEvent(new FakeEvent("input", { bubbles: true }));
 
       button("Clear").click();
-      assert.equal(keyInp().value, "", "opening Clear confirmation must clear #openrouter-api-key DOM value");
+      assert.equal(keyInp().value, "", "opening Clear confirmation must clear #sandbase-api-key DOM value");
 
       button("Confirm clear").click();
       await setImmediate();
@@ -1366,9 +1366,9 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
       assert.equal(keyInp().value, "", "C3: unsubmitted draft must not reappear when unconfigured");
       button("Save").click();
       await setImmediate();
-      assert.equal(saveCalls, 1, "C3: openrouterApiKeyDraft must also be empty so Save cannot submit stale draft");
+      assert.equal(saveCalls, 1, "C3: sandbaseApiKeyDraft must also be empty so Save cannot submit stale draft");
 
-      // 2. Day-0 unconfigured user typing into #openrouter-api-key preserves draft across 10s polls
+      // 2. Day-0 unconfigured user typing into #sandbase-api-key preserves draft across 10s polls
       keyInp().value = "sk-or-v1-day0-typing";
       keyInp().dispatchEvent(new FakeEvent("input", { bubbles: true }));
       env.flushTimers();
@@ -1386,7 +1386,7 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
 
   it("updates chipStrip in-place without dropping focus on writeBusy/enabled flips and keeps openTray() stable across unchanged polls", () => {
     const { ctrl, root } = makeCardHarness();
-    const snap = configuredOpenRouterSnapshot();
+    const snap = configuredSandBaseSnapshot();
     ctrl.update(makeState({ snapshot: snap }), false);
 
     // 1) chipStrip: writeBusy flip & enabled_models toggle update existing <button> nodes in-place without dropping focus
@@ -1405,8 +1405,8 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
     assert.equal(opusChip.disabled, true);
     assert.equal(env.document.activeElement, opusChip);
 
-    const toggledSnap = configuredOpenRouterSnapshot({
-      enabled_models: DEFAULT_ENABLED_OPENROUTER_MODELS.filter((id) => id !== "google/gemini-4-neon"),
+    const toggledSnap = configuredSandBaseSnapshot({
+      enabled_models: DEFAULT_ENABLED_SANDBASE_MODELS.filter((id) => id !== "google/gemini-4-neon"),
     });
     ctrl.update(makeState({ snapshot: toggledSnap }), false);
     assert.equal(root.querySelector('.m-chip[data-model-id="anthropic/claude-opus-5.5"]'), opusChip);
@@ -1416,8 +1416,8 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
     assert.equal(env.document.activeElement, opusChip);
 
     // 1b) Structural renderChipStrip() rebuild (adding a custom slug) restores focus by modelId
-    const customChipSnap = configuredOpenRouterSnapshot({
-      enabled_models: [...toggledSnap.config.providers.openrouter.enabled_models, "custom-org/custom-model"],
+    const customChipSnap = configuredSandBaseSnapshot({
+      enabled_models: [...toggledSnap.config.providers.sandbase.enabled_models, "custom-org/custom-model"],
     });
     ctrl.update(makeState({ snapshot: customChipSnap }), false);
     const rebuiltOpusChip = root.querySelector('.m-chip[data-model-id="anthropic/claude-opus-5.5"]')!;
@@ -1477,10 +1477,10 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
 
   it("canonicalizes DeepSeek V4.1 Flash across chip ZDR/pricing tooltip, search tray click/Enter, and :tee custom independence", () => {
     const { ctrl, root, calls, tooltip } = makeCardHarness();
-    const snap = configuredOpenRouterSnapshot({ zdr_only: true });
+    const snap = configuredSandBaseSnapshot({ zdr_only: true });
     ctrl.update(makeState({ snapshot: snap }), false);
 
-    // Canonical chip matches live deepseek/deepseek-v4.1-flash-1214 for ZDR* badge, 1.05M ctx & OpenRouter tooltip pricing
+    // Canonical chip matches live deepseek/deepseek-v4.1-flash-1214 for ZDR* badge, 1.05M ctx & SandBase tooltip pricing
     const dsChip = root.querySelector('.m-chip[data-model-id="deepseek-v4.1-flash"]')!;
     assert.equal(dsChip.getAttribute("aria-checked"), "true");
     assert.ok(dsChip.textContent.includes("ZDR*"));

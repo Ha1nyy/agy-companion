@@ -78,7 +78,7 @@ flowchart LR
 
 ## Adding a Provider Adapter
 
-Want to add a new backend (OpenAI-compatible endpoints, OpenRouter, local Ollama, or Microsoft Copilot)?
+Want to add a new backend (OpenAI-compatible endpoints, SandBase, local Ollama, or Microsoft Copilot)?
 
 1. Open a [Provider Adapter proposal](https://github.com/Jacksunwei/agy-companion/issues/new?template=provider_adapter.yml) to align on config and streaming behavior.
 2. Implement [`ProviderAdapter`](crates/companion-providers/src/lib.rs) under `crates/companion-providers/src/`:

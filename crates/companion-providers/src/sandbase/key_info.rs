@@ -1,12 +1,11 @@
 use std::time::Duration;
 
-use companion_core::{OpenRouterKeyStatusRecord, SecretString};
+use companion_core::{SandBaseKeyStatusRecord, SecretString};
 use http::header::{self, HeaderValue};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use url::Url;
 
-use super::provider::{OPENROUTER_HTTP_REFERER, OPENROUTER_X_TITLE};
 use crate::ProviderError;
 use crate::chat_completions::{read_bounded_body_strict, sanitize_chat_reqwest_error};
 use crate::http_client::{
@@ -14,17 +13,17 @@ use crate::http_client::{
 };
 
 /// Maximum response body size accepted from `GET <base_url>/key` (128 KiB).
-pub const MAX_OPENROUTER_KEY_BODY_BYTES: usize = 128 * 1024;
-/// Default request timeout for OpenRouter metadata RPCs (`/key`, `/models`).
-pub const DEFAULT_OPENROUTER_METADATA_TIMEOUT: Duration = Duration::from_secs(15);
+pub const MAX_SANDBASE_KEY_BODY_BYTES: usize = 128 * 1024;
+/// Default request timeout for SandBase metadata RPCs (`/key`, `/models`).
+pub const DEFAULT_SANDBASE_METADATA_TIMEOUT: Duration = Duration::from_secs(15);
 
 const MAX_KEY_LABEL_LEN: usize = 128;
 const MAX_LIMIT_RESET_LEN: usize = 32;
 const MAX_RATE_LIMIT_INTERVAL_LEN: usize = 32;
 
-/// Parsed spend, credit limit, BYOK, and tier status returned by OpenRouter `GET /api/v1/key`.
+/// Parsed spend, credit limit, BYOK, and tier status returned by SandBase `GET /api/v1/key`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct OpenRouterKeyInfo {
+pub struct SandBaseKeyInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -53,11 +52,11 @@ pub struct OpenRouterKeyInfo {
     pub fetched_at_ms: u64,
 }
 
-impl OpenRouterKeyInfo {
+impl SandBaseKeyInfo {
     /// Converts this live `/api/v1/key` payload into the persistent pure DTO stored in
-    /// `openrouter-quota.db`.
-    pub fn to_status_record(&self, next_allowed_poll_at_ms: u64) -> OpenRouterKeyStatusRecord {
-        OpenRouterKeyStatusRecord {
+    /// `sandbase-quota.db`.
+    pub fn to_status_record(&self, next_allowed_poll_at_ms: u64) -> SandBaseKeyStatusRecord {
+        SandBaseKeyStatusRecord {
             label: self.label.clone(),
             limit_usd: self.limit,
             limit_remaining_usd: self.limit_remaining,
@@ -116,20 +115,20 @@ fn finite_non_negative_or_zero(val: Option<&Value>) -> f64 {
     finite_non_negative_opt(val).unwrap_or(0.0)
 }
 
-/// Defensively parses an OpenRouter `GET /api/v1/key` JSON response (`{ "data": { ... } }`),
+/// Defensively parses an SandBase `GET /api/v1/key` JSON response (`{ "data": { ... } }`),
 /// sanitizing all floats so `NaN`/infinite/negative values never poison SQLite or JSON.
-pub fn parse_openrouter_key_info(
+pub fn parse_sandbase_key_info(
     body: &[u8],
     fetched_at_ms: u64,
-) -> Result<OpenRouterKeyInfo, ProviderError> {
+) -> Result<SandBaseKeyInfo, ProviderError> {
     let parsed: Value = serde_json::from_slice(body).map_err(|_| {
-        ProviderError::Upstream("OpenRouter /key response contained invalid JSON".to_string())
+        ProviderError::Upstream("SandBase /key response contained invalid JSON".to_string())
     })?;
     let data = parsed
         .get("data")
         .and_then(Value::as_object)
         .ok_or_else(|| {
-            ProviderError::Upstream("OpenRouter /key response missing 'data' object".to_string())
+            ProviderError::Upstream("SandBase /key response missing 'data' object".to_string())
         })?;
 
     let is_free_tier = data
@@ -159,7 +158,7 @@ pub fn parse_openrouter_key_info(
         .and_then(Value::as_u64)
         .or(if is_free_tier { Some(50) } else { None });
 
-    Ok(OpenRouterKeyInfo {
+    Ok(SandBaseKeyInfo {
         label: sanitize_optional_text(data.get("label"), MAX_KEY_LABEL_LEN),
         limit: finite_non_negative_opt(data.get("limit")),
         limit_remaining: finite_non_negative_opt(data.get("limit_remaining")),
@@ -182,16 +181,16 @@ pub fn parse_openrouter_key_info(
     })
 }
 
-/// Fetches OpenRouter API key metadata, spend, and credit limits from `GET <base_url>/key`
+/// Fetches SandBase API key metadata, spend, and credit limits from `GET <base_url>/key`
 /// using header-only Bearer authentication, bounded `128 KiB` body read, and a single transient
 /// pre-commit connect retry (S3).
-pub async fn fetch_openrouter_key_info(
+pub async fn fetch_sandbase_key_info(
     client: &RotatingHttpClient,
     key_url: &Url,
     api_key: &SecretString,
     timeout: Duration,
-) -> Result<OpenRouterKeyInfo, ProviderError> {
-    fetch_openrouter_key_info_with_retry_delay(
+) -> Result<SandBaseKeyInfo, ProviderError> {
+    fetch_sandbase_key_info_with_retry_delay(
         client,
         key_url,
         api_key,
@@ -201,22 +200,22 @@ pub async fn fetch_openrouter_key_info(
     .await
 }
 
-pub(crate) async fn fetch_openrouter_key_info_with_retry_delay(
+pub(crate) async fn fetch_sandbase_key_info_with_retry_delay(
     client: &RotatingHttpClient,
     key_url: &Url,
     api_key: &SecretString,
     timeout: Duration,
     retry_delay: Duration,
-) -> Result<OpenRouterKeyInfo, ProviderError> {
+) -> Result<SandBaseKeyInfo, ProviderError> {
     let mut auth_header =
         HeaderValue::from_str(&format!("Bearer {}", api_key.expose())).map_err(|_| {
             ProviderError::InvalidConfig(
-                "OpenRouter API key contains invalid header chars".to_string(),
+                "SandBase API key contains invalid header chars".to_string(),
             )
         })?;
     auth_header.set_sensitive(true);
 
-    let effective_timeout = timeout.min(DEFAULT_OPENROUTER_METADATA_TIMEOUT);
+    let effective_timeout = timeout.min(DEFAULT_SANDBASE_METADATA_TIMEOUT);
     let wake_epoch = client.wake_detector().check_and_advance();
 
     let response = send_with_connect_retry(
@@ -227,42 +226,68 @@ pub(crate) async fn fetch_openrouter_key_info_with_retry_delay(
                 .timeout(effective_timeout)
                 .header(header::AUTHORIZATION, auth_header.clone())
                 .header(header::ACCEPT, "application/json")
-                .header("HTTP-Referer", OPENROUTER_HTTP_REFERER)
-                .header("X-Title", OPENROUTER_X_TITLE)
         },
-        "openrouter",
+        "sandbase",
         "key-info",
         wake_epoch,
         retry_delay,
         effective_timeout,
     )
     .await
-    .map_err(|err| sanitize_chat_reqwest_error(err.error, "OpenRouter"))?;
+    .map_err(|err| sanitize_chat_reqwest_error(err.error, "SandBase"))?;
 
     let status = response.status();
     if !status.is_success() {
         let code = status.as_u16();
         return match code {
             401 | 403 => Err(ProviderError::AuthExpired(
-                "OpenRouter API key was rejected — check your key in Antigravity Companion settings"
+                "SandBase API key was rejected — check your key in Antigravity Companion settings"
                     .to_string(),
             )),
             429 => Err(ProviderError::Upstream(
-                "OpenRouter rate limit exceeded while checking API key status".to_string(),
+                "SandBase rate limit exceeded while checking API key status".to_string(),
             )),
             _ => Err(ProviderError::Upstream(format!(
-                "OpenRouter /key request failed with HTTP {code}"
+                "SandBase key check request failed with HTTP {code}"
             ))),
         };
     }
 
     let body = read_bounded_body_strict(
         response,
-        MAX_OPENROUTER_KEY_BODY_BYTES,
-        "OpenRouter",
-        "/key response",
+        MAX_SANDBASE_KEY_BODY_BYTES,
+        "SandBase",
+        "key check response",
     )
     .await?;
 
-    parse_openrouter_key_info(&body, current_epoch_ms())
+    // SandBase verifies keys via `GET /v1/models?type=llm` (`{ "data": [...] }`), whereas
+    // OpenRouter-compatible `/key` responses return `{ "data": { ... } }`.
+    if let Ok(parsed) = serde_json::from_slice::<Value>(&body)
+        && parsed.get("data").is_some_and(Value::is_array)
+    {
+        return Ok(SandBaseKeyInfo {
+            label: Some("SandBase".to_string()),
+            limit: None,
+            limit_remaining: None,
+            limit_reset: None,
+            include_byok_in_limit: false,
+            usage: 0.0,
+            usage_daily: 0.0,
+            usage_weekly: 0.0,
+            usage_monthly: 0.0,
+            byok_usage: 0.0,
+            byok_usage_daily: 0.0,
+            byok_usage_weekly: 0.0,
+            byok_usage_monthly: 0.0,
+            is_free_tier: false,
+            is_provisioning_key: false,
+            rate_limit_requests: None,
+            rate_limit_interval: None,
+            free_model_daily_requests: None,
+            fetched_at_ms: current_epoch_ms(),
+        });
+    }
+
+    parse_sandbase_key_info(&body, current_epoch_ms())
 }

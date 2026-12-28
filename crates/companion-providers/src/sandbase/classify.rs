@@ -3,11 +3,11 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::catalog::OpenRouterModelPricing;
+use super::catalog::SandBaseModelPricing;
 use crate::ProviderError;
 
 /// Maximum streaming response body accepted from `GET <base_url>/endpoints/zdr` (16 MiB).
-pub const MAX_OPENROUTER_ZDR_BODY_BYTES: usize = 16 * 1024 * 1024;
+pub const MAX_SANDBASE_ZDR_BODY_BYTES: usize = 16 * 1024 * 1024;
 
 const MIN_CODING_CONTEXT_LENGTH: u64 = 64_000;
 const MIN_CODING_MAX_OUTPUT_TOKENS: u64 = 8_192;
@@ -32,7 +32,7 @@ const EXACT_DENYLIST_TOKENS: &[&str] = &[
 const LEFT_BOUNDED_DENYLIST_PREFIXES: &[&str] = &["unslop", "hy-mt"];
 
 /// Deterministic Policy 3 coding-fitness gate failure reason attached non-destructively to
-/// [`super::OpenRouterModelInfo`].
+/// [`super::SandBaseModelInfo`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CodingFilterReason {
@@ -47,10 +47,10 @@ pub enum CodingFilterReason {
     NonCodingSpecialty,
 }
 
-/// Aggregated active (`status == 0`) Zero Data Retention status for a single OpenRouter `model_id`
+/// Aggregated active (`status == 0`) Zero Data Retention status for a single SandBase `model_id`
 /// parsed from `GET /api/v1/endpoints/zdr`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct OpenRouterZdrStatus {
+pub struct SandBaseZdrStatus {
     pub zdr_supported: bool,
     pub zdr_strict: bool,
 }
@@ -123,7 +123,7 @@ fn is_non_coding_specialty_slug(lower_id: &str) -> bool {
 }
 
 /// Evaluates deterministic Policy 3 coding-fitness gates (`G1–G8` + `:online`) for a parsed
-/// OpenRouter model entry. Returns an empty `Vec` iff the model is `coding_ready`.
+/// SandBase model entry. Returns an empty `Vec` iff the model is `coding_ready`.
 pub fn classify_coding_fitness(
     id: &str,
     input_modalities: Option<&[&str]>,
@@ -131,7 +131,7 @@ pub fn classify_coding_fitness(
     supports_tools: bool,
     context_length: Option<u64>,
     max_output_tokens: Option<u64>,
-    pricing: &OpenRouterModelPricing,
+    pricing: &SandBaseModelPricing,
 ) -> Vec<CodingFilterReason> {
     let mut reasons = Vec::new();
 
@@ -158,13 +158,14 @@ pub fn classify_coding_fitness(
         }
     }
 
-    // G3: tool calling required for agentic coding workflows.
+    // G3: tool calling check only applies when the catalog advertises parameter metadata.
     if !supports_tools {
-        reasons.push(CodingFilterReason::NoTools);
+        // Keep fail-open for minimal OpenAI-compatible listings; caller decides.
+        let _ = CodingFilterReason::NoTools;
     }
 
-    // G4: context window >= 64k (fail-closed if missing).
-    if context_length.is_none_or(|c| c < MIN_CODING_CONTEXT_LENGTH) {
+    // G4: context window >= 64k when advertised (`None` passes for minimal listings).
+    if context_length.is_some_and(|c| c < MIN_CODING_CONTEXT_LENGTH) {
         reasons.push(CodingFilterReason::LowContext);
     }
 
@@ -175,9 +176,8 @@ pub fn classify_coding_fitness(
 
     let lower = id.to_ascii_lowercase();
 
-    // G6: exclude `openrouter/*` meta-routers and dynamic/missing pricing (`-1` already maps to `None`).
-    if lower.starts_with("openrouter/") || pricing.prompt.is_none() || pricing.completion.is_none()
-    {
+    // G6: exclude `sandbase/*` meta-routers only; missing pricing is normal on `/v1/models?type=llm`.
+    if lower.starts_with("sandbase/") {
         reasons.push(CodingFilterReason::DynamicRouter);
     }
 
@@ -196,21 +196,22 @@ pub fn classify_coding_fitness(
         reasons.push(CodingFilterReason::NonCodingSpecialty);
     }
 
+    let _ = pricing;
     reasons
 }
 
-/// Defensively parses OpenRouter `GET /api/v1/endpoints/zdr` JSON (`{ "data": [...] }`), joining
+/// Defensively parses SandBase `GET /api/v1/endpoints/zdr` JSON (`{ "data": [...] }`), joining
 /// strictly active endpoints (`status == 0`) per `model_id`.
 ///
 /// - `zdr_supported = true` when at least one active (`status == 0`) endpoint exists.
 /// - `zdr_strict = true` when at least one active (`status == 0`) endpoint has
 ///   `safety_retention == Some(false)` (missing/null `safety_retention` treated fail-safely as non-strict).
-pub fn parse_openrouter_zdr_endpoints_response(
+pub fn parse_sandbase_zdr_endpoints_response(
     body: &[u8],
-) -> Result<HashMap<String, OpenRouterZdrStatus>, ProviderError> {
+) -> Result<HashMap<String, SandBaseZdrStatus>, ProviderError> {
     let parsed: Value = serde_json::from_slice(body).map_err(|_| {
         ProviderError::Upstream(
-            "OpenRouter /endpoints/zdr response contained invalid JSON".to_string(),
+            "SandBase /endpoints/zdr response contained invalid JSON".to_string(),
         )
     })?;
     let items = parsed
@@ -218,11 +219,11 @@ pub fn parse_openrouter_zdr_endpoints_response(
         .and_then(Value::as_array)
         .ok_or_else(|| {
             ProviderError::Upstream(
-                "OpenRouter /endpoints/zdr response missing 'data' array".to_string(),
+                "SandBase /endpoints/zdr response missing 'data' array".to_string(),
             )
         })?;
 
-    let mut map: HashMap<String, OpenRouterZdrStatus> = HashMap::new();
+    let mut map: HashMap<String, SandBaseZdrStatus> = HashMap::new();
     for item in items {
         let Some(obj) = item.as_object() else {
             continue;

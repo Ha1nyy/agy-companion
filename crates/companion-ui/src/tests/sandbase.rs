@@ -1,56 +1,56 @@
 use super::*;
 
 #[test]
-fn openrouter_patch_and_query_dtos_enforce_deny_unknown_fields_and_serde_names() {
-    use crate::types::{GetOpenRouterKeyArgs, GetOpenRouterModelsArgs, OpenRouterSettingsPatch};
+fn sandbase_patch_and_query_dtos_enforce_deny_unknown_fields_and_serde_names() {
+    use crate::types::{GetSandBaseKeyArgs, GetSandBaseModelsArgs, SandBaseSettingsPatch};
 
-    // TestConnectionProvider::OpenRouter uses exact "openrouter" wire tag.
+    // TestConnectionProvider::SandBase uses exact "sandbase" wire tag.
     let tc_args: TestConnectionArgs =
-        serde_json::from_str(r#"{"provider":"openrouter"}"#).expect("parse openrouter provider");
-    assert_eq!(tc_args.provider, TestConnectionProvider::OpenRouter);
+        serde_json::from_str(r#"{"provider":"sandbase"}"#).expect("parse sandbase provider");
+    assert_eq!(tc_args.provider, TestConnectionProvider::SandBase);
     assert_eq!(
-        serde_json::to_string(&TestConnectionProvider::OpenRouter).expect("serialize"),
-        r#""openrouter""#
+        serde_json::to_string(&TestConnectionProvider::SandBase).expect("serialize"),
+        r#""sandbase""#
     );
 
-    // Valid OpenRouterSettingsPatch parses cleanly.
+    // Valid SandBaseSettingsPatch parses cleanly.
     let valid_patch: SaveSettingsArgs = serde_json::from_str(
-        r#"{"providers":{"openrouter":{"api_key":{"set":"sk-or-v1-test-123456"},"base_url":"https://openrouter.ai/api/v1","enabled_models":[],"timeout_secs":120}}}"#,
+        r#"{"providers":{"sandbase":{"api_key":{"set":"sk-or-v1-test-123456"},"base_url":"https://api.sandbase.ai/v1","enabled_models":[],"timeout_secs":120}}}"#,
     )
-    .expect("valid openrouter patch");
+    .expect("valid sandbase patch");
     let or_patch = valid_patch
         .providers
         .as_ref()
-        .and_then(|p| p.openrouter.as_ref())
-        .expect("openrouter patch");
+        .and_then(|p| p.sandbase.as_ref())
+        .expect("sandbase patch");
     assert_eq!(or_patch.enabled_models, Some(Vec::new()));
     assert_eq!(or_patch.timeout_secs, Some(120));
 
     // Unknown fields rejected (S2 deny_unknown_fields).
-    assert!(serde_json::from_str::<OpenRouterSettingsPatch>(r#"{"unknown":true}"#).is_err());
+    assert!(serde_json::from_str::<SandBaseSettingsPatch>(r#"{"unknown":true}"#).is_err());
     assert!(
         serde_json::from_str::<SaveSettingsArgs>(
-            r#"{"providers":{"openrouter":{"extra_field":1}}}"#
+            r#"{"providers":{"sandbase":{"extra_field":1}}}"#
         )
         .is_err()
     );
-    assert!(serde_json::from_str::<GetOpenRouterModelsArgs>(r#"{"unknown":"x"}"#).is_err());
-    assert!(serde_json::from_str::<GetOpenRouterKeyArgs>(r#"{"unknown":1}"#).is_err());
+    assert!(serde_json::from_str::<GetSandBaseModelsArgs>(r#"{"unknown":"x"}"#).is_err());
+    assert!(serde_json::from_str::<GetSandBaseKeyArgs>(r#"{"unknown":1}"#).is_err());
 
     // Empty objects deserialize to defaults cleanly.
     assert_eq!(
-        serde_json::from_str::<GetOpenRouterModelsArgs>("{}").unwrap(),
-        GetOpenRouterModelsArgs::default()
+        serde_json::from_str::<GetSandBaseModelsArgs>("{}").unwrap(),
+        GetSandBaseModelsArgs::default()
     );
     assert_eq!(
-        serde_json::from_str::<GetOpenRouterKeyArgs>("{}").unwrap(),
-        GetOpenRouterKeyArgs::default()
+        serde_json::from_str::<GetSandBaseKeyArgs>("{}").unwrap(),
+        GetSandBaseKeyArgs::default()
     );
 }
 
 #[tokio::test]
-async fn openrouter_save_settings_dark_when_unconfigured_validates_keys_and_pauses_models() {
-    use crate::types::OpenRouterSettingsPatch;
+async fn sandbase_save_settings_dark_when_unconfigured_validates_keys_and_pauses_models() {
+    use crate::types::SandBaseSettingsPatch;
     use companion_core::PROXY_PLACEHOLDER_API_KEY;
 
     let tmp = TempDir::new().expect("tmp");
@@ -63,18 +63,18 @@ async fn openrouter_save_settings_dark_when_unconfigured_validates_keys_and_paus
 
     let server = isolated_ui_server(&tmp, cfg_path.clone());
 
-    // 1. Unconfigured snapshot omits both `config.providers.openrouter` and `openrouter_key_status`.
+    // 1. Unconfigured snapshot omits both `config.providers.sandbase` and `sandbase_key_status`.
     let unconfigured = server.get_settings_snapshot(None).await.expect("snapshot");
     let unconfigured_val = serde_json::to_value(&unconfigured).expect("serialize unconfigured");
     assert!(
         unconfigured_val["config"]["providers"]
-            .get("openrouter")
+            .get("sandbase")
             .is_none(),
-        "unconfigured default must omit config.providers.openrouter: {unconfigured_val}"
+        "unconfigured default must omit config.providers.sandbase: {unconfigured_val}"
     );
     assert!(
-        unconfigured_val.get("openrouter_key_status").is_none(),
-        "unconfigured default must omit openrouter_key_status"
+        unconfigured_val.get("sandbase_key_status").is_none(),
+        "unconfigured default must omit sandbase_key_status"
     );
 
     // 2. Reject placeholder, empty, and control-char API keys before mutating disk.
@@ -89,7 +89,7 @@ async fn openrouter_save_settings_dark_when_unconfigured_validates_keys_and_paus
             .save_settings_snapshot(
                 SaveSettingsArgs {
                     providers: Some(ProvidersSettingsPatch {
-                        openrouter: Some(OpenRouterSettingsPatch {
+                        sandbase: Some(SandBaseSettingsPatch {
                             api_key: Some(ApiKeyPatch::Set(bad_key.to_string())),
                             ..Default::default()
                         }),
@@ -102,7 +102,7 @@ async fn openrouter_save_settings_dark_when_unconfigured_validates_keys_and_paus
             .await;
         assert!(res.is_err(), "expected rejection for bad key '{bad_key:?}'");
     }
-    assert!(auth_store.load_openrouter().unwrap().is_none());
+    assert!(auth_store.load_sandbase().unwrap().is_none());
 
     // 3. Reject non-HTTPS remote base_url (S3).
     assert!(
@@ -110,7 +110,7 @@ async fn openrouter_save_settings_dark_when_unconfigured_validates_keys_and_paus
             .save_settings_snapshot(
                 SaveSettingsArgs {
                     providers: Some(ProvidersSettingsPatch {
-                        openrouter: Some(OpenRouterSettingsPatch {
+                        sandbase: Some(SandBaseSettingsPatch {
                             base_url: Some("http://evil.example.com/api/v1".to_string()),
                             ..Default::default()
                         }),
@@ -130,7 +130,7 @@ async fn openrouter_save_settings_dark_when_unconfigured_validates_keys_and_paus
         .save_settings_snapshot(
             SaveSettingsArgs {
                 providers: Some(ProvidersSettingsPatch {
-                    openrouter: Some(OpenRouterSettingsPatch {
+                    sandbase: Some(SandBaseSettingsPatch {
                         api_key: Some(ApiKeyPatch::Set(secret.to_string())),
                         base_url: None,
                         enabled_models: Some(Vec::new()),
@@ -144,24 +144,24 @@ async fn openrouter_save_settings_dark_when_unconfigured_validates_keys_and_paus
             None,
         )
         .await
-        .expect("save valid openrouter settings");
-    assert!(saved.config.providers.openrouter.api_key_configured);
+        .expect("save valid sandbase settings");
+    assert!(saved.config.providers.sandbase.api_key_configured);
     assert_eq!(
-        saved.config.providers.openrouter.api_key_hint.as_deref(),
+        saved.config.providers.sandbase.api_key_hint.as_deref(),
         Some("sk-o...9876")
     );
     assert!(
-        saved.config.providers.openrouter.enabled_models.is_empty(),
+        saved.config.providers.sandbase.enabled_models.is_empty(),
         "explicit enabled_models: [] must persist as non-destructive pause"
     );
-    assert_eq!(saved.config.providers.openrouter.timeout_secs, 300);
+    assert_eq!(saved.config.providers.sandbase.timeout_secs, 300);
 
     // Canonical deepseek-v4.1-flash and legacy snapshots normalize cleanly, while arbitrary bare slugs fail.
     let ds_saved = server
         .save_settings_snapshot(
             SaveSettingsArgs {
                 providers: Some(ProvidersSettingsPatch {
-                    openrouter: Some(OpenRouterSettingsPatch {
+                    sandbase: Some(SandBaseSettingsPatch {
                         enabled_models: Some(vec![
                             "deepseek/deepseek-v4.1-flash-1214".to_string(),
                             "deepseek-v4.1-flash".to_string(),
@@ -176,9 +176,9 @@ async fn openrouter_save_settings_dark_when_unconfigured_validates_keys_and_paus
             None,
         )
         .await
-        .expect("canonical and legacy DeepSeek OpenRouter models should normalize");
+        .expect("canonical and legacy DeepSeek SandBase models should normalize");
     assert_eq!(
-        ds_saved.config.providers.openrouter.enabled_models,
+        ds_saved.config.providers.sandbase.enabled_models,
         vec![
             "deepseek-v4.1-flash".to_string(),
             "deepseek/deepseek-v4.1-flash:tee".to_string()
@@ -189,7 +189,7 @@ async fn openrouter_save_settings_dark_when_unconfigured_validates_keys_and_paus
             .save_settings_snapshot(
                 SaveSettingsArgs {
                     providers: Some(ProvidersSettingsPatch {
-                        openrouter: Some(OpenRouterSettingsPatch {
+                        sandbase: Some(SandBaseSettingsPatch {
                             enabled_models: Some(vec!["arbitrary-bare-slug".to_string()]),
                             ..Default::default()
                         }),
@@ -201,19 +201,19 @@ async fn openrouter_save_settings_dark_when_unconfigured_validates_keys_and_paus
             )
             .await
             .is_err(),
-        "arbitrary non-slash OpenRouter slug must still be rejected"
+        "arbitrary non-slash SandBase slug must still be rejected"
     );
 
     let serialized = serde_json::to_string(&saved).expect("serialize saved");
     assert!(
         !serialized.contains(secret) && !serialized.contains("super-secret-live-key"),
-        "plaintext OpenRouter key leaked in SettingsSnapshot"
+        "plaintext SandBase key leaked in SettingsSnapshot"
     );
     let raw_cfg = fs::read_to_string(&cfg_path).expect("read config.json");
     assert!(!raw_cfg.contains(secret));
     assert_eq!(
         auth_store
-            .load_openrouter()
+            .load_sandbase()
             .expect("load auth")
             .expect("saved creds")
             .api_key
@@ -222,7 +222,7 @@ async fn openrouter_save_settings_dark_when_unconfigured_validates_keys_and_paus
     );
     #[cfg(unix)]
     assert_eq!(
-        fs::metadata(auth_store.openrouter_path())
+        fs::metadata(auth_store.sandbase_path())
             .expect("auth file metadata")
             .permissions()
             .mode()
@@ -230,12 +230,12 @@ async fn openrouter_save_settings_dark_when_unconfigured_validates_keys_and_paus
         0o600
     );
 
-    // 5. Clear removes auth/openrouter.json cleanly.
+    // 5. Clear removes auth/sandbase.json cleanly.
     let cleared = server
         .save_settings_snapshot(
             SaveSettingsArgs {
                 providers: Some(ProvidersSettingsPatch {
-                    openrouter: Some(OpenRouterSettingsPatch {
+                    sandbase: Some(SandBaseSettingsPatch {
                         api_key: Some(ApiKeyPatch::Clear),
                         ..Default::default()
                     }),
@@ -246,15 +246,15 @@ async fn openrouter_save_settings_dark_when_unconfigured_validates_keys_and_paus
             None,
         )
         .await
-        .expect("clear openrouter key");
-    assert!(!cleared.config.providers.openrouter.api_key_configured);
-    assert_eq!(cleared.config.providers.openrouter.api_key_hint, None);
-    assert!(auth_store.load_openrouter().unwrap().is_none());
+        .expect("clear sandbase key");
+    assert!(!cleared.config.providers.sandbase.api_key_configured);
+    assert_eq!(cleared.config.providers.sandbase.api_key_hint, None);
+    assert!(auth_store.load_sandbase().unwrap().is_none());
 }
 
 #[tokio::test]
-async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
-    use crate::types::{GetOpenRouterKeyArgs, GetOpenRouterModelsArgs, OpenRouterSettingsPatch};
+async fn sandbase_test_connection_and_get_models_and_key_lifecycle() {
+    use crate::types::{GetSandBaseKeyArgs, GetSandBaseModelsArgs, SandBaseSettingsPatch};
     use axum::response::IntoResponse;
 
     let tmp = TempDir::new().expect("tmp");
@@ -324,7 +324,7 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
                         r#"{"data":[
                             {"id":"anthropic/claude-sonnet-4.6","name":"Anthropic: Claude Sonnet 4.6","context_length":200000,"top_provider":{"max_completion_tokens":32768},"pricing":{"prompt":"0.000003","completion":"0.000015","input_cache_read":"0.0000003"},"supported_parameters":["tools","reasoning","structured_outputs"],"architecture":{"input_modalities":["text","image"]}},
                             {"id":"deepseek/deepseek-r1","name":"DeepSeek: R1","context_length":163840,"top_provider":{"max_completion_tokens":32768},"pricing":{"prompt":"0.00000055","completion":"0.00000219"},"supported_parameters":["reasoning"],"architecture":{"input_modalities":["text"]}},
-                            {"id":"openrouter/auto","name":"Auto Router","context_length":200000,"pricing":{"prompt":"-1","completion":"-1"},"supported_parameters":[],"architecture":{"input_modalities":["text"]}}
+                            {"id":"sandbase/auto","name":"Auto Router","context_length":200000,"pricing":{"prompt":"-1","completion":"-1"},"supported_parameters":[],"architecture":{"input_modalities":["text"]}}
                         ]}"#,
                     )
                         .into_response()
@@ -337,23 +337,23 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
 
     let mut cfg = config_with_port(free_closed_port().await);
     cfg.usage_dir = Some(usage_dir.clone());
-    cfg.providers.openrouter.base_url = format!("http://127.0.0.1:{mock_port}/api/v1");
+    cfg.providers.sandbase.base_url = format!("http://127.0.0.1:{mock_port}/api/v1");
     cfg.save_secure(&cfg_path).expect("save config");
 
     let server = isolated_ui_server(&tmp, cfg_path.clone());
 
-    // 1. Unconfigured: test_connection(OpenRouter) & get_openrouter_key make 0 HTTP calls and never create usage_dir/DB.
+    // 1. Unconfigured: test_connection(SandBase) & get_sandbase_key make 0 HTTP calls and never create usage_dir/DB.
     let unauth_test = server
-        .test_connection_payload(TestConnectionProvider::OpenRouter)
+        .test_connection_payload(TestConnectionProvider::SandBase)
         .await
         .expect("unauth test_connection");
     assert!(!unauth_test.ok);
     assert_eq!(key_hits.load(Ordering::SeqCst), 0);
 
     let unauth_key = server
-        .get_openrouter_key(GetOpenRouterKeyArgs::default())
+        .get_sandbase_key(GetSandBaseKeyArgs::default())
         .await
-        .expect("unauth get_openrouter_key");
+        .expect("unauth get_sandbase_key");
     assert!(!unauth_key.configured);
     assert!(unauth_key.key_status.is_none());
     assert!(!unauth_key.stale);
@@ -361,9 +361,9 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
     assert_eq!(key_hits.load(Ordering::SeqCst), 0);
     assert!(!usage_dir.exists());
 
-    // 2. Public get_openrouter_models works unconfigured without creating openrouter-quota.db, caches, and filters.
+    // 2. Public get_sandbase_models works unconfigured without creating sandbase-quota.db, caches, and filters.
     let models_1 = server
-        .get_openrouter_models(GetOpenRouterModelsArgs::default())
+        .get_sandbase_models(GetSandBaseModelsArgs::default())
         .await
         .expect("models initial fetch");
     assert!(!models_1.cached);
@@ -375,8 +375,8 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
     let auto_model = models_1
         .models
         .iter()
-        .find(|m| m.id == "openrouter/auto")
-        .expect("openrouter/auto");
+        .find(|m| m.id == "sandbase/auto")
+        .expect("sandbase/auto");
     assert_eq!(auto_model.pricing.prompt, None, "'-1' must map to None");
     assert!(
         !usage_dir.exists(),
@@ -384,7 +384,7 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
     );
 
     let filtered = server
-        .get_openrouter_models(GetOpenRouterModelsArgs {
+        .get_sandbase_models(GetSandBaseModelsArgs {
             query: Some("SONNET".to_string()),
             force_refresh: Some(false),
             ..Default::default()
@@ -404,12 +404,12 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
         "cache hit must not hit upstream"
     );
 
-    // 3. Configure API key via save_settings -> test_connection(OpenRouter) 200.
+    // 3. Configure API key via save_settings -> test_connection(SandBase) 200.
     server
         .save_settings_snapshot(
             SaveSettingsArgs {
                 providers: Some(ProvidersSettingsPatch {
-                    openrouter: Some(OpenRouterSettingsPatch {
+                    sandbase: Some(SandBaseSettingsPatch {
                         api_key: Some(ApiKeyPatch::Set(secret.to_string())),
                         ..Default::default()
                     }),
@@ -420,19 +420,19 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
             None,
         )
         .await
-        .expect("save openrouter key");
+        .expect("save sandbase key");
 
     let ok_test = server
-        .test_connection_payload(TestConnectionProvider::OpenRouter)
+        .test_connection_payload(TestConnectionProvider::SandBase)
         .await
         .expect("authed test_connection");
     assert!(ok_test.ok, "expected ok, got: {}", ok_test.message);
-    assert_eq!(ok_test.message, "Connected \u{00b7} OpenRouter");
+    assert_eq!(ok_test.message, "Connected \u{00b7} SandBase");
     assert_eq!(key_hits.load(Ordering::SeqCst), 1);
 
-    // Force-refreshing models while authenticated persists prices into openrouter-quota.db (when sqlite enabled).
+    // Force-refreshing models while authenticated persists prices into sandbase-quota.db (when sqlite enabled).
     let refreshed_models = server
-        .get_openrouter_models(GetOpenRouterModelsArgs {
+        .get_sandbase_models(GetSandBaseModelsArgs {
             query: None,
             force_refresh: Some(true),
             ..Default::default()
@@ -444,32 +444,32 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
 
     #[cfg(feature = "sqlite")]
     {
-        use companion_core::openrouter_quota::OpenRouterQuotaStore;
+        use companion_core::sandbase_quota::SandBaseQuotaStore;
 
-        let store = OpenRouterQuotaStore::new(&usage_dir).expect("quota store");
+        let store = SandBaseQuotaStore::new(&usage_dir).expect("quota store");
         let saved_price = store
             .load_model_price("anthropic/claude-sonnet-4.6")
             .expect("load price")
             .expect("price persisted");
         assert!((saved_price.prompt_usd_per_token.unwrap() - 0.000003).abs() < 1e-12);
 
-        // SettingsSnapshot now carries cached openrouter_key_status from test_connection.
+        // SettingsSnapshot now carries cached sandbase_key_status from test_connection.
         let snap = server
             .get_settings_snapshot(None)
             .await
             .expect("snapshot with key status");
         let status = snap
-            .openrouter_key_status
-            .expect("openrouter_key_status populated");
+            .sandbase_key_status
+            .expect("sandbase_key_status populated");
         assert_eq!(status.label.as_deref(), Some("dev-key"));
         assert_eq!(status.limit_usd, Some(50.0));
         assert_eq!(status.limit_remaining_usd, Some(31.4));
         assert!((status.usage_daily_usd - 1.42).abs() < 1e-9);
         assert_eq!(status.free_model_daily_requests, Some(1000));
 
-        // 4. get_openrouter_key respects 60s cooldown (0 extra HTTP calls when force_refresh is false).
+        // 4. get_sandbase_key respects 60s cooldown (0 extra HTTP calls when force_refresh is false).
         let cached_key = server
-            .get_openrouter_key(GetOpenRouterKeyArgs::default())
+            .get_sandbase_key(GetSandBaseKeyArgs::default())
             .await
             .expect("cooldown cached key");
         assert!(cached_key.configured);
@@ -484,7 +484,7 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
         // 5. force_refresh: true bypasses normal 60s cooldown when NOT in hard backoff.
         *key_mode.lock().unwrap() = "ok_updated";
         let forced_key = server
-            .get_openrouter_key(GetOpenRouterKeyArgs {
+            .get_sandbase_key(GetSandBaseKeyArgs {
                 force_refresh: Some(true),
             })
             .await
@@ -500,7 +500,7 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
         // 6. HTTP 401 on test_connection returns ok=false without leaking secret and preserves prior snapshot.
         *key_mode.lock().unwrap() = "401";
         let rejected = server
-            .test_connection_payload(TestConnectionProvider::OpenRouter)
+            .test_connection_payload(TestConnectionProvider::SandBase)
             .await
             .expect("401 test_connection");
         assert!(!rejected.ok);
@@ -510,7 +510,7 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
         // 7. HTTP 429 triggers hard backoff (>= 120s) -> even force_refresh: true does not hit upstream!
         *key_mode.lock().unwrap() = "429";
         let rate_limited = server
-            .get_openrouter_key(GetOpenRouterKeyArgs {
+            .get_sandbase_key(GetSandBaseKeyArgs {
                 force_refresh: Some(true),
             })
             .await
@@ -530,7 +530,7 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
         assert_eq!(key_hits.load(Ordering::SeqCst), 4);
 
         let blocked_force = server
-            .get_openrouter_key(GetOpenRouterKeyArgs {
+            .get_sandbase_key(GetSandBaseKeyArgs {
                 force_refresh: Some(true),
             })
             .await
@@ -544,12 +544,12 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
             "hard backoff must suppress upstream hit even with force_refresh=true"
         );
 
-        // 8. Clearing key clears openrouter-quota.db key status and omits openrouter_key_status from SettingsSnapshot.
+        // 8. Clearing key clears sandbase-quota.db key status and omits sandbase_key_status from SettingsSnapshot.
         let cleared = server
             .save_settings_snapshot(
                 SaveSettingsArgs {
                     providers: Some(ProvidersSettingsPatch {
-                        openrouter: Some(OpenRouterSettingsPatch {
+                        sandbase: Some(SandBaseSettingsPatch {
                             api_key: Some(ApiKeyPatch::Clear),
                             ..Default::default()
                         }),
@@ -561,7 +561,7 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
             )
             .await
             .expect("clear key");
-        assert!(cleared.openrouter_key_status.is_none());
+        assert!(cleared.sandbase_key_status.is_none());
         assert!(store.load_key_status().expect("load cleared").is_none());
     }
 
@@ -570,13 +570,13 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
 
 #[cfg(feature = "sqlite")]
 #[tokio::test]
-async fn openrouter_key_persisted_rate_limit_blocks_force_refresh_after_restart_in_final_60s() {
+async fn sandbase_key_persisted_rate_limit_blocks_force_refresh_after_restart_in_final_60s() {
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use crate::types::GetOpenRouterKeyArgs;
+    use crate::types::GetSandBaseKeyArgs;
     use axum::response::IntoResponse;
-    use companion_core::OpenRouterCredentials;
-    use companion_core::openrouter_quota::OpenRouterQuotaStore;
+    use companion_core::SandBaseCredentials;
+    use companion_core::sandbase_quota::SandBaseQuotaStore;
 
     let tmp = TempDir::new().expect("tmp");
     let cfg_path = tmp.path().join("config.json");
@@ -599,13 +599,13 @@ async fn openrouter_key_persisted_rate_limit_blocks_force_refresh_after_restart_
 
     let mut cfg = config_with_port(free_closed_port().await);
     cfg.usage_dir = Some(usage_dir.clone());
-    cfg.providers.openrouter.base_url = format!("http://127.0.0.1:{mock_port}/api/v1");
+    cfg.providers.sandbase.base_url = format!("http://127.0.0.1:{mock_port}/api/v1");
     cfg.save_secure(&cfg_path).expect("save config");
 
     let auth_store = FileAuthStore::for_config_path(&cfg_path).expect("auth store");
     auth_store
-        .save_openrouter(&OpenRouterCredentials::parse("sk-or-v1-restart-429-key-7777").unwrap())
-        .expect("save openrouter creds");
+        .save_sandbase(&SandBaseCredentials::parse("sk-or-v1-restart-429-key-7777").unwrap())
+        .expect("save sandbase creds");
 
     let now_ms = u64::try_from(
         SystemTime::now()
@@ -614,21 +614,21 @@ async fn openrouter_key_persisted_rate_limit_blocks_force_refresh_after_restart_
             .as_millis(),
     )
     .unwrap_or(u64::MAX);
-    let rate_limit_msg = "OpenRouter rate limit exceeded while checking API key status";
-    OpenRouterQuotaStore::new(&usage_dir)
+    let rate_limit_msg = "SandBase rate limit exceeded while checking API key status";
+    SandBaseQuotaStore::new(&usage_dir)
         .expect("quota store")
         .record_poll_error(now_ms.saturating_add(30_000), rate_limit_msg)
         .expect("seed 429 cooldown");
 
-    // Fresh CompanionUiServer simulates a restart (`openrouter_key_error_streak == 0`) with
+    // Fresh CompanionUiServer simulates a restart (`sandbase_key_error_streak == 0`) with
     // only 30s remaining in the persisted 429 backoff window (<= 60s min poll interval).
     let fresh_server = isolated_ui_server(&tmp, cfg_path);
     let result = fresh_server
-        .get_openrouter_key(GetOpenRouterKeyArgs {
+        .get_sandbase_key(GetSandBaseKeyArgs {
             force_refresh: Some(true),
         })
         .await
-        .expect("get_openrouter_key during persisted 429 backoff");
+        .expect("get_sandbase_key during persisted 429 backoff");
 
     assert!(result.configured);
     assert!(result.stale);
@@ -643,9 +643,9 @@ async fn openrouter_key_persisted_rate_limit_blocks_force_refresh_after_restart_
 }
 
 #[tokio::test]
-async fn openrouter_zdr_only_patch_and_redacted_config_serde_parity() {
-    use crate::types::OpenRouterSettingsPatch;
-    use companion_core::RedactedOpenRouterConfig;
+async fn sandbase_zdr_only_patch_and_redacted_config_serde_parity() {
+    use crate::types::SandBaseSettingsPatch;
+    use companion_core::RedactedSandBaseConfig;
 
     let tmp = TempDir::new().expect("tmp");
     let cfg_path = tmp.path().join("config.json");
@@ -661,7 +661,7 @@ async fn openrouter_zdr_only_patch_and_redacted_config_serde_parity() {
         .save_settings_snapshot(
             SaveSettingsArgs {
                 providers: Some(ProvidersSettingsPatch {
-                    openrouter: Some(OpenRouterSettingsPatch {
+                    sandbase: Some(SandBaseSettingsPatch {
                         zdr_only: Some(true),
                         ..Default::default()
                     }),
@@ -674,14 +674,14 @@ async fn openrouter_zdr_only_patch_and_redacted_config_serde_parity() {
         .await
         .expect("save zdr_only=true");
 
-    assert!(saved_on.config.providers.openrouter.zdr_only);
-    assert!(!saved_on.config.providers.openrouter.api_key_configured);
-    assert_eq!(saved_on.config.providers.openrouter.api_key_hint, None);
+    assert!(saved_on.config.providers.sandbase.zdr_only);
+    assert!(!saved_on.config.providers.sandbase.api_key_configured);
+    assert_eq!(saved_on.config.providers.sandbase.api_key_hint, None);
 
     let snap_val = serde_json::to_value(&saved_on).expect("serialize snapshot");
-    let or_obj = snap_val["config"]["providers"]["openrouter"]
+    let or_obj = snap_val["config"]["providers"]["sandbase"]
         .as_object()
-        .expect("non-default zdr_only=true must serialize providers.openrouter");
+        .expect("non-default zdr_only=true must serialize providers.sandbase");
     assert_eq!(or_obj.get("zdr_only"), Some(&json!(true)));
     assert_eq!(or_obj.get("api_key_configured"), Some(&json!(false)));
     assert!(
@@ -689,16 +689,16 @@ async fn openrouter_zdr_only_patch_and_redacted_config_serde_parity() {
         "api_key_hint must be omitted when unconfigured (serde parity with TS parser)"
     );
 
-    let roundtrip: RedactedOpenRouterConfig = serde_json::from_value(Value::Object(or_obj.clone()))
-        .expect("roundtrip redacted openrouter");
-    assert_eq!(roundtrip, saved_on.config.providers.openrouter);
+    let roundtrip: RedactedSandBaseConfig = serde_json::from_value(Value::Object(or_obj.clone()))
+        .expect("roundtrip redacted sandbase");
+    assert_eq!(roundtrip, saved_on.config.providers.sandbase);
 
-    // 2. Toggling zdr_only=false returns openrouter to default (omitted from providers JSON).
+    // 2. Toggling zdr_only=false returns sandbase to default (omitted from providers JSON).
     let saved_off = server
         .save_settings_snapshot(
             SaveSettingsArgs {
                 providers: Some(ProvidersSettingsPatch {
-                    openrouter: Some(OpenRouterSettingsPatch {
+                    sandbase: Some(SandBaseSettingsPatch {
                         zdr_only: Some(false),
                         ..Default::default()
                     }),
@@ -710,24 +710,24 @@ async fn openrouter_zdr_only_patch_and_redacted_config_serde_parity() {
         )
         .await
         .expect("save zdr_only=false");
-    assert!(!saved_off.config.providers.openrouter.zdr_only);
+    assert!(!saved_off.config.providers.sandbase.zdr_only);
     let off_val = serde_json::to_value(&saved_off).expect("serialize off snapshot");
     assert!(
         off_val["config"]["providers"]
             .as_object()
             .unwrap()
-            .get("openrouter")
+            .get("sandbase")
             .is_none(),
-        "default unconfigured openrouter with zdr_only=false must remain omitted"
+        "default unconfigured sandbase with zdr_only=false must remain omitted"
     );
 }
 
 #[tokio::test]
-async fn openrouter_models_scope_free_only_zdr_propagation_and_memory_cache_sync() {
+async fn sandbase_models_scope_free_only_zdr_propagation_and_memory_cache_sync() {
     use std::collections::HashMap;
     use std::sync::RwLock;
 
-    use crate::types::{GetOpenRouterModelsArgs, OpenRouterCatalogScope};
+    use crate::types::{GetSandBaseModelsArgs, SandBaseCatalogScope};
     use axum::response::IntoResponse;
 
     let tmp = TempDir::new().expect("tmp");
@@ -744,7 +744,7 @@ async fn openrouter_models_scope_free_only_zdr_propagation_and_memory_cache_sync
                         {"id":"anthropic/claude-opus-5.5","name":"Anthropic: Claude Opus 5.5","context_length":1000000,"top_provider":{"max_completion_tokens":128000},"pricing":{"prompt":"0.000005","completion":"0.000025"},"supported_parameters":["tools","reasoning","structured_outputs"],"architecture":{"input_modalities":["text","image"],"output_modalities":["text"]}},
                         {"id":"anthropic/claude-sonnet-5.5","name":"Anthropic: Claude Sonnet 5.5","context_length":1000000,"top_provider":{"max_completion_tokens":128000},"pricing":{"prompt":"0.000003","completion":"0.000015"},"supported_parameters":["tools","reasoning"],"architecture":{"input_modalities":["text","image"],"output_modalities":["text"]}},
                         {"id":"qwen/qwen4-coder:free","name":"Qwen: Qwen4 Coder (free)","context_length":131072,"top_provider":{"max_completion_tokens":32768},"pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools"],"architecture":{"input_modalities":["text"],"output_modalities":["text"]}},
-                        {"id":"openrouter/auto","name":"Auto Router","context_length":200000,"pricing":{"prompt":"-1","completion":"-1"},"supported_parameters":[],"architecture":{"input_modalities":["text"],"output_modalities":["text"]}},
+                        {"id":"sandbase/auto","name":"Auto Router","context_length":200000,"pricing":{"prompt":"-1","completion":"-1"},"supported_parameters":[],"architecture":{"input_modalities":["text"],"output_modalities":["text"]}},
                         {"id":"black-forest-labs/flux-2-pro","name":"FLUX.2 Pro","context_length":4096,"pricing":{"prompt":"0","completion":"0"},"supported_parameters":[],"architecture":{"input_modalities":["text"],"output_modalities":["image"]}}
                     ]}"#,
                 )
@@ -771,18 +771,18 @@ async fn openrouter_models_scope_free_only_zdr_propagation_and_memory_cache_sync
 
     let mut cfg = config_with_port(free_closed_port().await);
     cfg.usage_dir = Some(usage_dir.clone());
-    cfg.providers.openrouter.base_url = format!("http://127.0.0.1:{mock_port}/api/v1");
+    cfg.providers.sandbase.base_url = format!("http://127.0.0.1:{mock_port}/api/v1");
     cfg.save_secure(&cfg_path).expect("save config");
 
     let shared_cache = Arc::new(RwLock::new(HashMap::new()));
     let server = isolated_ui_server_with(&tmp, cfg_path, |opts| {
-        opts.openrouter_metadata_cache = Some(Arc::clone(&shared_cache));
+        opts.sandbase_metadata_cache = Some(Arc::clone(&shared_cache));
     });
 
     // 1. Omitted scope defaults to All, propagates zdr_fetched/zdr_error/coding_ready_count,
     //    updates shared in-memory metadata cache, and preserves S6 dormant DB when unconfigured.
     let all_res = server
-        .get_openrouter_models(GetOpenRouterModelsArgs::default())
+        .get_sandbase_models(GetSandBaseModelsArgs::default())
         .await
         .expect("all scope fetch");
     assert_eq!(all_res.total_count, 5);
@@ -792,7 +792,7 @@ async fn openrouter_models_scope_free_only_zdr_propagation_and_memory_cache_sync
     assert_eq!(all_res.zdr_error, None);
     assert!(
         !usage_dir.exists(),
-        "unconfigured get_openrouter_models must never create usage_dir or openrouter-quota.db"
+        "unconfigured get_sandbase_models must never create usage_dir or sandbase-quota.db"
     );
     {
         let cache_guard = shared_cache.read().unwrap();
@@ -825,8 +825,8 @@ async fn openrouter_models_scope_free_only_zdr_propagation_and_memory_cache_sync
 
     // 2. scope = Coding filters to coding_ready models while preserving total_count & coding_ready_count.
     let coding_res = server
-        .get_openrouter_models(GetOpenRouterModelsArgs {
-            scope: Some(OpenRouterCatalogScope::Coding),
+        .get_sandbase_models(GetSandBaseModelsArgs {
+            scope: Some(SandBaseCatalogScope::Coding),
             ..Default::default()
         })
         .await
@@ -839,8 +839,8 @@ async fn openrouter_models_scope_free_only_zdr_propagation_and_memory_cache_sync
 
     // 3. scope = Coding + free_only = true returns only free coding-ready models.
     let free_coding = server
-        .get_openrouter_models(GetOpenRouterModelsArgs {
-            scope: Some(OpenRouterCatalogScope::Coding),
+        .get_sandbase_models(GetSandBaseModelsArgs {
+            scope: Some(SandBaseCatalogScope::Coding),
             free_only: Some(true),
             ..Default::default()
         })
@@ -853,27 +853,27 @@ async fn openrouter_models_scope_free_only_zdr_propagation_and_memory_cache_sync
 }
 
 #[test]
-fn openrouter_golden_fixtures_round_trip() {
-    use crate::types::{GetOpenRouterKeyResult, GetOpenRouterModelsResult};
+fn sandbase_golden_fixtures_round_trip() {
+    use crate::types::{GetSandBaseKeyResult, GetSandBaseModelsResult};
 
     const MODELS_FIXTURE: &str =
-        include_str!("../../../../ui/tests/fixtures/openrouter_models_catalog.json");
+        include_str!("../../../../ui/tests/fixtures/sandbase_models_catalog.json");
     const KEY_FIXTURE: &str =
-        include_str!("../../../../ui/tests/fixtures/openrouter_key_status.json");
+        include_str!("../../../../ui/tests/fixtures/sandbase_key_status.json");
 
     let expected_models: Value =
         serde_json::from_str(MODELS_FIXTURE).expect("parse models fixture JSON");
-    let parsed_models: GetOpenRouterModelsResult =
+    let parsed_models: GetSandBaseModelsResult =
         serde_json::from_value(expected_models.clone()).expect("deserialize models fixture");
     assert_eq!(
         serde_json::to_value(&parsed_models).expect("re-serialize models fixture"),
         expected_models,
-        "openrouter_models_catalog.json must round-trip identically through GetOpenRouterModelsResult"
+        "sandbase_models_catalog.json must round-trip identically through GetSandBaseModelsResult"
     );
     assert_eq!(
         parsed_models.curated_models,
-        companion_core::curated_openrouter_model_presets(),
-        "fixture curated_models must match curated_openrouter_model_presets()"
+        companion_core::curated_sandbase_model_presets(),
+        "fixture curated_models must match curated_sandbase_model_presets()"
     );
     assert_eq!(parsed_models.total_count, parsed_models.models.len());
     assert_eq!(
@@ -887,12 +887,12 @@ fn openrouter_golden_fixtures_round_trip() {
     assert!(parsed_models.zdr_fetched);
 
     let expected_key: Value = serde_json::from_str(KEY_FIXTURE).expect("parse key fixture JSON");
-    let parsed_key: GetOpenRouterKeyResult =
+    let parsed_key: GetSandBaseKeyResult =
         serde_json::from_value(expected_key.clone()).expect("deserialize key fixture");
     assert_eq!(
         serde_json::to_value(&parsed_key).expect("re-serialize key fixture"),
         expected_key,
-        "openrouter_key_status.json must round-trip identically through GetOpenRouterKeyResult"
+        "sandbase_key_status.json must round-trip identically through GetSandBaseKeyResult"
     );
     assert!(parsed_key.configured);
     assert!(!parsed_key.stale);
@@ -900,25 +900,25 @@ fn openrouter_golden_fixtures_round_trip() {
 }
 
 #[test]
-fn openrouter_catalog_slot_uses_wall_clock_ttl_and_handles_backward_jump() {
-    use companion_providers::{DEFAULT_OPENROUTER_CATALOG_TTL, OpenRouterProvider};
+fn sandbase_catalog_slot_uses_wall_clock_ttl_and_handles_backward_jump() {
+    use companion_providers::{DEFAULT_SANDBASE_CATALOG_TTL, SandBaseProvider};
 
-    let provider = OpenRouterProvider::new("http://127.0.0.1:9/api/v1", None, 5).unwrap();
-    let mut slot = crate::server::OpenRouterCatalogSlot {
+    let provider = SandBaseProvider::new("http://127.0.0.1:9/api/v1", None, 5).unwrap();
+    let mut slot = crate::server::SandBaseCatalogSlot {
         base_url: "http://127.0.0.1:9/api/v1".to_string(),
         api_key: None,
         cache: provider.catalog_cache().clone(),
         fetched_at_ms: None,
     };
-    assert!(!slot.is_fresh_at(100_000, DEFAULT_OPENROUTER_CATALOG_TTL));
+    assert!(!slot.is_fresh_at(100_000, DEFAULT_SANDBASE_CATALOG_TTL));
 
     slot.fetched_at_ms = Some(100_000);
-    let ttl_ms = u64::try_from(DEFAULT_OPENROUTER_CATALOG_TTL.as_millis()).unwrap();
-    assert!(slot.is_fresh_at(100_000, DEFAULT_OPENROUTER_CATALOG_TTL));
-    assert!(slot.is_fresh_at(100_000 + ttl_ms - 1, DEFAULT_OPENROUTER_CATALOG_TTL));
-    assert!(!slot.is_fresh_at(100_000 + ttl_ms, DEFAULT_OPENROUTER_CATALOG_TTL));
+    let ttl_ms = u64::try_from(DEFAULT_SANDBASE_CATALOG_TTL.as_millis()).unwrap();
+    assert!(slot.is_fresh_at(100_000, DEFAULT_SANDBASE_CATALOG_TTL));
+    assert!(slot.is_fresh_at(100_000 + ttl_ms - 1, DEFAULT_SANDBASE_CATALOG_TTL));
+    assert!(!slot.is_fresh_at(100_000 + ttl_ms, DEFAULT_SANDBASE_CATALOG_TTL));
     assert!(
-        !slot.is_fresh_at(99_999, DEFAULT_OPENROUTER_CATALOG_TTL),
-        "backward clock jump must mark OpenRouterCatalogSlot stale"
+        !slot.is_fresh_at(99_999, DEFAULT_SANDBASE_CATALOG_TTL),
+        "backward clock jump must mark SandBaseCatalogSlot stale"
     );
 }

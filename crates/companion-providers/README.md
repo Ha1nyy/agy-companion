@@ -13,8 +13,8 @@ Upstream LLM provider adapters, translators, Language Server RPC client, and loo
 | `src/responses/` | Reusable `ResponsesAdapter<D>` + `ResponsesDialect`, SSE/unary, `RoutingEffort`, `disable_reasoning`, `S2` |
 | `src/anthropic_messages/` | Reusable `AnthropicMessagesAdapter<D>`; `RoutingEffort`, `ThinkingIntent`, `clamp_anthropic_tool_choice` |
 | `src/tool_args/` | `ToolSchemas`: schema-guided repair of stringified nested tool-call arguments (`parameters` / `input_schema`) |
-| `src/openrouter/` | `OpenRouterProvider` (`ChatCompletionAdapter` + canonical `or--` + ZDR), `/models` + `/endpoints/zdr`, `/key` |
-| `src/openrouter/classify.rs` | Policy 3 coding-fitness tagging (`G1–G8`, `:online`) and active (`status == 0`) `/endpoints/zdr` parser |
+| `src/sandbase/` | `SandBaseProvider` (`ChatCompletionAdapter` + canonical `or--` + ZDR), `/models` + `/endpoints/zdr`, `/key` |
+| `src/sandbase/classify.rs` | Policy 3 coding-fitness tagging (`G1–G8`, `:online`) and active (`status == 0`) `/endpoints/zdr` parser |
 | `src/http_client/` | `RotatingHttpClient`, outbound timeouts/keepalives, `Retry-After`/`RetryInfo`, and pre-commit connect retry |
 | `src/ls_client/mod.rs` | Loopback zero-DNS Antigravity LS RPC client (`LsClient`, `LsSummaryStream`, quota & user-status lookups) |
 | `src/ls_client/tests.rs` | Unit tests for `LsClient` CSRF headers, IPv6 latch, size/redirect guards, Connect streams, and quota DTOs |

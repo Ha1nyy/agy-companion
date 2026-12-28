@@ -28,13 +28,13 @@ MIN_CODEX_TTL_MS = 900_000  # 15 minutes
 SANDBOX_REFRESH_SENTINEL = "sandbox-refresh-disabled"
 SECRET_PREFIXES = ("AIza", "Bearer ")
 SECRET_REGEXES = (
-    ("OpenRouter key", re.compile(r"sk-or-v1-[0-9a-fA-F]{32,}")),
+    ("SandBase key", re.compile(r"sk-or-v1-[0-9a-fA-F]{32,}")),
 )
 DEFAULT_AUTH_FILES = (
     "gemini.json",
     "codex.json",
     "ollama.json",
-    "openrouter.json",
+    "sandbase.json",
     "opencode-go.json",
 )
 
@@ -269,7 +269,7 @@ class LiveSandbox:
             "gemini.json": "gemini",
             "codex.json": "openai-codex",
             "ollama.json": "ollama",
-            "openrouter.json": "openrouter",
+            "sandbase.json": "sandbase",
             "opencode-go.json": "opencode-go",
         }
         for fname in DEFAULT_AUTH_FILES:

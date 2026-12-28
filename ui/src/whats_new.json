@@ -65,7 +65,7 @@
     "highlights": [
       {
         "kind": "new",
-        "title": "OpenRouter provider & live catalog",
+        "title": "SandBase provider & live catalog",
         "detail": "Curated frontier models plus searchable coding-ready, Vision, and :free catalogs with live pricing."
       },
       {
@@ -75,13 +75,13 @@
       },
       {
         "kind": "new",
-        "title": "OpenRouter spend & key-limit tiles",
+        "title": "SandBase spend & key-limit tiles",
         "detail": "Daily and monthly key spend, remaining caps, and BYOK usage right inside Settings."
       },
       {
         "kind": "improved",
         "title": "Monitor & Usage cost visibility",
-        "detail": "Live OpenRouter rate cards alongside inline cost breakdowns and chart hover popovers."
+        "detail": "Live SandBase rate cards alongside inline cost breakdowns and chart hover popovers."
       }
     ]
   },
@@ -93,7 +93,7 @@
       {
         "kind": "new",
         "title": "OpenAI GPT-6.3 Astra",
-        "detail": "Default-enabled in Codex and OpenRouter with Low\u2013XHigh reasoning, 1.05M context, and list-price tracking."
+        "detail": "Default-enabled in Codex and SandBase with Low\u2013XHigh reasoning, 1.05M context, and list-price tracking."
       },
       {
         "kind": "new",
@@ -103,7 +103,7 @@
       {
         "kind": "improved",
         "title": "Unified model-chip tooltips",
-        "detail": "Publisher, vision/thinking badges, context limits, and rate cards across OpenRouter and OpenCode Go."
+        "detail": "Publisher, vision/thinking badges, context limits, and rate cards across SandBase and OpenCode Go."
       },
       {
         "kind": "improved",

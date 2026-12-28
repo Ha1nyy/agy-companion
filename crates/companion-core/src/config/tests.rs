@@ -345,7 +345,7 @@ fn apply_patch_is_transactional_trims_host_and_rolls_back_on_error() {
             codex: None,
             ollama: None,
             ollama_local: None,
-            openrouter: None,
+            sandbase: None,
         }),
         launcher_auto_start: None,
         check_for_updates: None,
@@ -379,7 +379,7 @@ fn apply_patch_is_transactional_trims_host_and_rolls_back_on_error() {
                 codex: None,
                 ollama: None,
                 ollama_local: None,
-                openrouter: None,
+                sandbase: None,
             }),
             launcher_auto_start: None,
             check_for_updates: None,
@@ -1587,7 +1587,7 @@ fn apply_patch_updates_enabled_models_and_launcher_auto_start_transactionally() 
             codex: None,
             ollama: None,
             ollama_local: None,
-            openrouter: None,
+            sandbase: None,
         }),
         launcher_auto_start: Some(Some(false)),
         ..Default::default()
@@ -1610,7 +1610,7 @@ fn apply_patch_updates_enabled_models_and_launcher_auto_start_transactionally() 
             codex: None,
             ollama: None,
             ollama_local: None,
-            openrouter: None,
+            sandbase: None,
         }),
         launcher_auto_start: None,
         ..Default::default()
@@ -1632,7 +1632,7 @@ fn apply_patch_updates_enabled_models_and_launcher_auto_start_transactionally() 
                 codex: None,
                 ollama: None,
                 ollama_local: None,
-                openrouter: None,
+                sandbase: None,
             }),
             launcher_auto_start: Some(Some(true)),
             ..Default::default()
@@ -1723,7 +1723,7 @@ fn codex_config_defaults_additive_v1_load_validation_and_transactional_patch() {
             }),
             ollama: None,
             ollama_local: None,
-            openrouter: None,
+            sandbase: None,
         }),
         ..Default::default()
     })
@@ -1751,7 +1751,7 @@ fn codex_config_defaults_additive_v1_load_validation_and_transactional_patch() {
                 }),
                 ollama: None,
                 ollama_local: None,
-                openrouter: None,
+                sandbase: None,
             }),
             ..Default::default()
         })
@@ -1866,7 +1866,7 @@ fn ollama_config_defaults_additive_v1_load_validation_and_transactional_patch() 
                 timeout_secs: Some(120),
             }),
             ollama_local: None,
-            openrouter: None,
+            sandbase: None,
         }),
         ..Default::default()
     })
@@ -1894,7 +1894,7 @@ fn ollama_config_defaults_additive_v1_load_validation_and_transactional_patch() 
                     ..Default::default()
                 }),
                 ollama_local: None,
-                openrouter: None,
+                sandbase: None,
             }),
             ..Default::default()
         })
@@ -1904,48 +1904,48 @@ fn ollama_config_defaults_additive_v1_load_validation_and_transactional_patch() 
 }
 
 #[test]
-fn openrouter_config_defaults_default_omission_pause_validation_and_transactional_patch() {
+fn sandbase_config_defaults_default_omission_pause_validation_and_transactional_patch() {
     let def = Config::default();
     assert_eq!(
-        def.providers.openrouter.base_url,
-        DEFAULT_OPENROUTER_BASE_URL
+        def.providers.sandbase.base_url,
+        DEFAULT_SANDBASE_BASE_URL
     );
     assert_eq!(
-        def.providers.openrouter.enabled_models,
-        default_enabled_openrouter_models()
+        def.providers.sandbase.enabled_models,
+        default_enabled_sandbase_models()
     );
-    assert_eq!(def.providers.openrouter.timeout_secs, DEFAULT_TIMEOUT_SECS);
-    assert!(!def.providers.openrouter.zdr_only);
-    assert!(def.providers.openrouter.is_default());
-    def.validate().expect("default openrouter config validates");
+    assert_eq!(def.providers.sandbase.timeout_secs, DEFAULT_TIMEOUT_SECS);
+    assert!(!def.providers.sandbase.zdr_only);
+    assert!(def.providers.sandbase.is_default());
+    def.validate().expect("default sandbase config validates");
 
-    // Default OpenRouterConfig is omitted from serialized config.json
+    // Default SandBaseConfig is omitted from serialized config.json
     let def_val = serde_json::to_value(&def).expect("serialize default config");
     assert!(
-        def_val["providers"].get("openrouter").is_none(),
-        "default openrouter config must be omitted from config.json: {def_val}"
+        def_val["providers"].get("sandbase").is_none(),
+        "default sandbase config must be omitted from config.json: {def_val}"
     );
 
-    // Existing v1 JSON omitting `providers.openrouter` loads defaults seamlessly; unknown fields tolerated (forward-compat)
+    // Existing v1 JSON omitting `providers.sandbase` loads defaults seamlessly; unknown fields tolerated (forward-compat)
     let v1_without_or = r#"{
         "schema_version": 1,
         "proxy": { "host": "127.0.0.1", "port": 24141 },
-        "providers": { "openrouter": { "future_field": true } }
+        "providers": { "sandbase": { "future_field": true } }
     }"#;
     let loaded = Config::from_json_str(v1_without_or, Path::new("v1-no-or.json")).unwrap();
-    assert_eq!(loaded.providers.openrouter, OpenRouterConfig::default());
+    assert_eq!(loaded.providers.sandbase, SandBaseConfig::default());
 
     // Explicit `enabled_models: []` is non-destructive pause (is_default() == false, preserved across save/load)
     let paused_json = r#"{
         "schema_version": 1,
-        "providers": { "openrouter": { "enabled_models": [] } }
+        "providers": { "sandbase": { "enabled_models": [] } }
     }"#;
     let paused = Config::from_json_str(paused_json, Path::new("or-paused.json")).unwrap();
-    assert!(paused.providers.openrouter.enabled_models.is_empty());
-    assert!(!paused.providers.openrouter.is_default());
+    assert!(paused.providers.sandbase.enabled_models.is_empty());
+    assert!(!paused.providers.sandbase.is_default());
     let paused_val = serde_json::to_value(&paused).unwrap();
     assert_eq!(
-        paused_val["providers"]["openrouter"]["enabled_models"],
+        paused_val["providers"]["sandbase"]["enabled_models"],
         serde_json::json!([])
     );
 
@@ -1953,9 +1953,9 @@ fn openrouter_config_defaults_default_omission_pause_validation_and_transactiona
     let with_or = r#"{
         "schema_version": 1,
         "providers": {
-            "openrouter": {
+            "sandbase": {
                 "api_key": "sk-or-v1-rogue-field-ignored",
-                "base_url": "https://openrouter.ai/api/v1",
+                "base_url": "https://api.sandbase.ai/v1",
                 "enabled_models": ["openai/gpt-5.4", "anthropic/claude-sonnet-4.6", "openai/gpt-5.4"],
                 "timeout_secs": 300
             }
@@ -1963,43 +1963,43 @@ fn openrouter_config_defaults_default_omission_pause_validation_and_transactiona
     }"#;
     let parsed = Config::from_json_str(with_or, Path::new("or.json")).unwrap();
     assert_eq!(
-        parsed.providers.openrouter.enabled_models,
+        parsed.providers.sandbase.enabled_models,
         vec![
             "openai/gpt-5.4".to_string(),
             "anthropic/claude-sonnet-4.6".to_string()
         ]
     );
-    assert_eq!(parsed.providers.openrouter.timeout_secs, 300);
+    assert_eq!(parsed.providers.sandbase.timeout_secs, 300);
 
     let mut bad_timeout = Config::default();
-    bad_timeout.providers.openrouter.timeout_secs = 0;
+    bad_timeout.providers.sandbase.timeout_secs = 0;
     assert!(matches!(
         bad_timeout.validate(),
         Err(CoreError::InvalidTimeout)
     ));
 
     let mut bad_url = Config::default();
-    bad_url.providers.openrouter.base_url = "http://openrouter.ai/api/v1".to_string();
+    bad_url.providers.sandbase.base_url = "http://api.sandbase.ai/v1".to_string();
     assert!(matches!(
         bad_url.validate(),
         Err(CoreError::InvalidBaseUrl { .. })
     ));
 
     let mut ipv6_http = Config::default();
-    ipv6_http.providers.openrouter.base_url = "http://[::1]:8080/api/v1".to_string();
+    ipv6_http.providers.sandbase.base_url = "http://[::1]:8080/api/v1".to_string();
     assert!(matches!(
         ipv6_http.validate(),
         Err(CoreError::InvalidBaseUrl { .. })
     ));
 
     let mut loopback_http = Config::default();
-    loopback_http.providers.openrouter.base_url = "http://127.0.0.1:8080/api/v1".to_string();
+    loopback_http.providers.sandbase.base_url = "http://127.0.0.1:8080/api/v1".to_string();
     loopback_http
         .validate()
         .expect("127.0.0.1 HTTP allowed per S3");
 
     let mut over_cap = Config::default();
-    over_cap.providers.openrouter.enabled_models = (0..=MAX_OPENROUTER_ENABLED_MODELS)
+    over_cap.providers.sandbase.enabled_models = (0..=MAX_SANDBASE_ENABLED_MODELS)
         .map(|i| format!("org/model-{i}"))
         .collect();
     assert!(matches!(
@@ -2010,22 +2010,22 @@ fn openrouter_config_defaults_default_omission_pause_validation_and_transactiona
     // Explicit `zdr_only: true` marks config non-default, serializes cleanly, and round-trips
     let zdr_json = r#"{
         "schema_version": 1,
-        "providers": { "openrouter": { "zdr_only": true } }
+        "providers": { "sandbase": { "zdr_only": true } }
     }"#;
     let zdr_cfg = Config::from_json_str(zdr_json, Path::new("or-zdr.json")).unwrap();
-    assert!(zdr_cfg.providers.openrouter.zdr_only);
-    assert!(!zdr_cfg.providers.openrouter.is_default());
+    assert!(zdr_cfg.providers.sandbase.zdr_only);
+    assert!(!zdr_cfg.providers.sandbase.is_default());
     let zdr_val = serde_json::to_value(&zdr_cfg).unwrap();
-    assert_eq!(zdr_val["providers"]["openrouter"]["zdr_only"], true);
+    assert_eq!(zdr_val["providers"]["sandbase"]["zdr_only"], true);
     let zdr_redacted = zdr_cfg.redacted_with_all_auth(None, None, None, None);
-    assert!(zdr_redacted.providers.openrouter.zdr_only);
-    assert!(!zdr_redacted.providers.openrouter.is_default());
+    assert!(zdr_redacted.providers.sandbase.zdr_only);
+    assert!(!zdr_redacted.providers.sandbase.is_default());
 
     // Transactional patch trims fields and rolls back completely on failure
     let mut cfg = Config::default();
     cfg.apply_patch(ConfigPatch {
         providers: Some(ProvidersConfigPatch {
-            openrouter: Some(OpenRouterConfigPatch {
+            sandbase: Some(SandBaseConfigPatch {
                 base_url: Some("  http://localhost:9090/api/v1  ".to_string()),
                 enabled_models: Some(vec![
                     "  openai/o3-mini-high  ".to_string(),
@@ -2039,20 +2039,20 @@ fn openrouter_config_defaults_default_omission_pause_validation_and_transactiona
         }),
         ..Default::default()
     })
-    .expect("valid openrouter patch succeeds");
+    .expect("valid sandbase patch succeeds");
     assert_eq!(
-        cfg.providers.openrouter.base_url,
+        cfg.providers.sandbase.base_url,
         "http://localhost:9090/api/v1"
     );
     assert_eq!(
-        cfg.providers.openrouter.enabled_models,
+        cfg.providers.sandbase.enabled_models,
         vec![
             "openai/o3-mini-high".to_string(),
             "meta-llama/llama-4-maverick:free".to_string()
         ]
     );
-    assert_eq!(cfg.providers.openrouter.timeout_secs, 180);
-    assert!(cfg.providers.openrouter.zdr_only);
+    assert_eq!(cfg.providers.sandbase.timeout_secs, 180);
+    assert!(cfg.providers.sandbase.zdr_only);
 
     let before = cfg.clone();
     let err = cfg
@@ -2062,7 +2062,7 @@ fn openrouter_config_defaults_default_omission_pause_validation_and_transactiona
                     timeout_secs: Some(300),
                     ..Default::default()
                 }),
-                openrouter: Some(OpenRouterConfigPatch {
+                sandbase: Some(SandBaseConfigPatch {
                     enabled_models: Some(vec!["invalid-no-slash".to_string()]),
                     zdr_only: Some(false),
                     ..Default::default()
@@ -2071,11 +2071,11 @@ fn openrouter_config_defaults_default_omission_pause_validation_and_transactiona
             }),
             ..Default::default()
         })
-        .expect_err("invalid openrouter model must fail");
+        .expect_err("invalid sandbase model must fail");
     assert!(matches!(err, CoreError::InvalidModel { .. }));
     assert_eq!(
         cfg, before,
-        "failed openrouter patch must roll back completely"
+        "failed sandbase patch must roll back completely"
     );
 }
 
@@ -2248,7 +2248,7 @@ fn deepseek_v4_1_flash_migrates_legacy_snapshots_on_load_patch_and_detects_migra
     assert!(
         missing_cfg
             .providers
-            .openrouter
+            .sandbase
             .enabled_models
             .contains(&"deepseek-v4.1-flash".to_string())
     );
@@ -2272,7 +2272,7 @@ fn deepseek_v4_1_flash_migrates_legacy_snapshots_on_load_patch_and_detects_migra
                     "gemma4:31b"
                 ]
             },
-            "openrouter": {
+            "sandbase": {
                 "enabled_models": [
                     "deepseek/deepseek-v4.1-flash",
                     "deepseek/deepseek-v4.1-flash-1017",
@@ -2301,7 +2301,7 @@ fn deepseek_v4_1_flash_migrates_legacy_snapshots_on_load_patch_and_detects_migra
         vec!["deepseek-v4.1-flash".to_string(), "gemma4:31b".to_string()]
     );
     assert_eq!(
-        legacy_cfg.providers.openrouter.enabled_models,
+        legacy_cfg.providers.sandbase.enabled_models,
         vec![
             "deepseek-v4.1-flash".to_string(),
             "deepseek/deepseek-v4.1-flash:tee".to_string()
@@ -2336,7 +2336,7 @@ fn deepseek_v4_1_flash_migrates_legacy_snapshots_on_load_patch_and_detects_migra
                     ]),
                     ..Default::default()
                 }),
-                openrouter: Some(OpenRouterConfigPatch {
+                sandbase: Some(SandBaseConfigPatch {
                     enabled_models: Some(vec![
                         "deepseek/deepseek-v4.1-flash-1214".to_string(),
                         "deepseek/deepseek-v4.1-flash".to_string(),
@@ -2358,7 +2358,7 @@ fn deepseek_v4_1_flash_migrates_legacy_snapshots_on_load_patch_and_detects_migra
         vec!["deepseek-v4.1-flash".to_string(), "gemma4:31b".to_string()]
     );
     assert_eq!(
-        patched.providers.openrouter.enabled_models,
+        patched.providers.sandbase.enabled_models,
         vec![
             "deepseek-v4.1-flash".to_string(),
             "deepseek/deepseek-v4.1-flash:tee".to_string()

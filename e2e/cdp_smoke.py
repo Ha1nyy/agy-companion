@@ -778,16 +778,16 @@ class MockSidecarHostServer:
         *,
         initial_snapshot: dict[str, Any] | None = None,
         initial_usage: dict[str, Any] | None = None,
-        initial_openrouter_models: dict[str, Any] | None = None,
-        initial_openrouter_key: dict[str, Any] | None = None,
+        initial_sandbase_models: dict[str, Any] | None = None,
+        initial_sandbase_key: dict[str, Any] | None = None,
     ) -> None:
         self._app_html = app_html_bytes
         self._host_html = _MOCK_HOST_HTML.encode("utf-8")
         self._lock = threading.Lock()
         self._snapshot: dict[str, Any] | None = initial_snapshot
         self._usage_by_range: dict[str, Any] = dict(initial_usage or {})
-        self._openrouter_models: dict[str, Any] | None = initial_openrouter_models
-        self._openrouter_key: dict[str, Any] | None = initial_openrouter_key
+        self._sandbase_models: dict[str, Any] | None = initial_sandbase_models
+        self._sandbase_key: dict[str, Any] | None = initial_sandbase_key
         self._opencode_go_status: dict[str, Any] = {
             "api_key_configured": True,
             "api_key_hint": "demo...1234",
@@ -918,11 +918,11 @@ class MockSidecarHostServer:
                     self._send(200, "application/json", body)
                     return
 
-                if path == "/_api/get_openrouter_models":
+                if path == "/_api/get_sandbase_models":
                     with owner._lock:
                         models_payload = (
-                            owner._openrouter_models
-                            if owner._openrouter_models is not None
+                            owner._sandbase_models
+                            if owner._sandbase_models is not None
                             else {
                                 "models": [],
                                 "total_count": 0,
@@ -937,20 +937,20 @@ class MockSidecarHostServer:
                     self._send(200, "application/json", body)
                     return
 
-                if path == "/_api/get_openrouter_key":
+                if path == "/_api/get_sandbase_key":
                     with owner._lock:
-                        if owner._openrouter_key is not None:
-                            key_payload = owner._openrouter_key
+                        if owner._sandbase_key is not None:
+                            key_payload = owner._sandbase_key
                         else:
                             snap = owner._snapshot or {}
                             or_cfg = (
-                                ((snap.get("config") or {}).get("providers") or {}).get("openrouter")
+                                ((snap.get("config") or {}).get("providers") or {}).get("sandbase")
                                 or {}
                             )
                             configured = bool(or_cfg.get("api_key_configured"))
                             key_payload = {
                                 "configured": configured,
-                                "key_status": snap.get("openrouter_key_status") if configured else None,
+                                "key_status": snap.get("sandbase_key_status") if configured else None,
                                 "stale": False,
                             }
                         body = json.dumps(key_payload).encode("utf-8")
@@ -965,7 +965,7 @@ class MockSidecarHostServer:
                             patch_providers = req_json.get("providers")
                             if isinstance(patch_providers, dict):
                                 cfg_providers = cfg.setdefault("providers", {})
-                                for pname in ("gemini", "codex", "ollama", "openrouter"):
+                                for pname in ("gemini", "codex", "ollama", "sandbase"):
                                     p_patch = patch_providers.get(pname)
                                     if not isinstance(p_patch, dict):
                                         continue
@@ -978,13 +978,13 @@ class MockSidecarHostServer:
                                         p_cfg["timeout_secs"] = p_patch["timeout_secs"]
                                     if "enabled_models" in p_patch and isinstance(p_patch["enabled_models"], list):
                                         p_cfg["enabled_models"] = list(p_patch["enabled_models"])
-                                    if pname == "openrouter" and "zdr_only" in p_patch:
+                                    if pname == "sandbase" and "zdr_only" in p_patch:
                                         p_cfg["zdr_only"] = bool(p_patch["zdr_only"])
                                     if p_patch.get("api_key") == "clear":
                                         p_cfg["api_key_configured"] = False
                                         p_cfg["api_key_hint"] = None
-                                        if pname == "openrouter":
-                                            snap["openrouter_key_status"] = None
+                                        if pname == "sandbase":
+                                            snap["sandbase_key_status"] = None
                                         elif pname == "ollama":
                                             snap["ollama_balance"] = None
                                     elif isinstance(p_patch.get("api_key"), dict) and isinstance(
@@ -1308,20 +1308,20 @@ class UiCdpSession:
                 self._app_html,
                 initial_snapshot=self._boot_config.get("initialSnapshot"),
                 initial_usage=self._boot_config.get("initialUsage"),
-                initial_openrouter_models=_pick_boot(
+                initial_sandbase_models=_pick_boot(
                     (
-                        "initial_openrouter_models",
-                        "openrouter_models",
-                        "initialOpenRouterModels",
-                        "openrouterModels",
+                        "initial_sandbase_models",
+                        "sandbase_models",
+                        "initialSandBaseModels",
+                        "sandbaseModels",
                     )
                 ),
-                initial_openrouter_key=_pick_boot(
+                initial_sandbase_key=_pick_boot(
                     (
-                        "initial_openrouter_key",
-                        "openrouter_key",
-                        "initialOpenRouterKey",
-                        "openrouterKey",
+                        "initial_sandbase_key",
+                        "sandbase_key",
+                        "initialSandBaseKey",
+                        "sandbaseKey",
                     )
                 ),
             ).start()
